@@ -1033,8 +1033,8 @@
     <!-- Places (Teleport) Dropdown Panel — Grouped by Valley Sub-lists! -->
     <div id="places-panel">
       <div class="panel-header">
-        <span>📍 Destinations · 6 Régions</span>
-        <span style="opacity:0.65;font-size:10px;">29 lieux · 0–4049m</span>
+        <span>📍 Destinations · 8 Régions</span>
+        <span style="opacity:0.65;font-size:10px;">38 lieux · 0–4049m</span>
       </div>
 
       <details class="valley-group" open>
@@ -1080,6 +1080,20 @@
 
       <details class="valley-group">
         <summary class="valley-summary">
+          <span>🏆 Maurienne · Les 3 Vallées</span>
+          <span class="v-right"><span>5</span><span class="v-chev">▸</span></span>
+        </summary>
+        <div class="valley-list">
+          <button class="place-item" data-spawn="29"><span>30 · Valloire · Galibier-Thabor</span><small>1405 m</small></button>
+          <button class="place-item" data-spawn="30"><span>31 · Val Thorens · Cime Caron</span><small>2401 m</small></button>
+          <button class="place-item" data-spawn="31"><span>32 · Les Menuires · La Masse</span><small>1735 m</small></button>
+          <button class="place-item" data-spawn="32"><span>33 · Méribel · Chaudanne</span><small>1453 m</small></button>
+          <button class="place-item" data-spawn="33"><span>34 · Courchevel 1850 &amp; ✈️ Altiport</span><small>1993 m</small></button>
+        </div>
+      </details>
+
+      <details class="valley-group">
+        <summary class="valley-summary">
           <span>🏔️ Oisans · 2 Alpes · Alpe d'Huez</span>
           <span class="v-right"><span>5</span><span class="v-chev">▸</span></span>
         </summary>
@@ -1103,6 +1117,19 @@
           <button class="place-item" data-spawn="15"><span>16 · Les Orres 1650</span><small>1545 m</small></button>
           <button class="place-item" data-spawn="16"><span>17 · Embrun · Lac &amp; ✈️ Altiport</span><small>800 m</small></button>
           <button class="place-item" data-spawn="17"><span>18 · 🌊 Lac Serre-Ponçon · Savines</span><small>780 m</small></button>
+        </div>
+      </details>
+
+      <details class="valley-group">
+        <summary class="valley-summary">
+          <span>⛰️ Queyras · Izoard · Montgenèvre</span>
+          <span class="v-right"><span>4</span><span class="v-chev">▸</span></span>
+        </summary>
+        <div class="valley-list">
+          <button class="place-item" data-spawn="34"><span>35 · Montgenèvre · Frontière</span><small>1860 m</small></button>
+          <button class="place-item" data-spawn="35"><span>36 · Col d'Izoard · Casse Déserte</span><small>2360 m</small></button>
+          <button class="place-item" data-spawn="36"><span>37 · Saint-Véran · Queyras</span><small>2042 m</small></button>
+          <button class="place-item" data-spawn="37"><span>38 · Vars · Les Claux &amp; KL</span><small>1930 m</small></button>
         </div>
       </details>
 
@@ -1214,9 +1241,11 @@
       </div>
     </div>
     <div class="phone-quickbar">
+      <button class="phone-qbtn" data-map-jump="7800,56000,4.6">🏆 3 Vallées</button>
       <button class="phone-qbtn" data-map-jump="-30200,26000,5.2">🏔️ Oisans</button>
       <button class="phone-qbtn" data-map-jump="-6000,25200,5.0">⛰️ Galibier</button>
       <button class="phone-qbtn" data-map-jump="7200,12200,5.5">⛷️ Serre Che</button>
+      <button class="phone-qbtn" data-map-jump="21000,-3000,4.6">⛰️ Queyras</button>
       <button class="phone-qbtn" data-map-jump="300,800,7.5">🎿 PSV</button>
       <button class="phone-qbtn" data-map-jump="-4500,-32600,4.2">🌊 Serre-Ponçon</button>
       <button class="phone-qbtn" data-map-jump="60500,-126800,4.5">🏖️ Nice / Mer</button>
@@ -1478,9 +1507,9 @@
       let fallbackDem = null;
       let seaFallbackDem = null;
       let oisansFallbackDem = null;
-      let distantHorizonMesh = null;
-      let seaHorizonMesh = null;
-      let oisansHorizonMesh = null;
+      let v3FallbackDem = null;
+      let queyrasFallbackDem = null;
+      let distantHorizonMeshes = [];
       const chunkMap = new Map(); // chunkId -> { meta, status, group, tris, grid }
       let lastStreamChunkKey = '';
       let lastStreamCheckMs = 0;
@@ -1531,20 +1560,15 @@
         return m;
       }
 
-      // Permanent low-poly IGN horizon terrains underneath HD chunks (Oisans + Grand Ecrins + Mercantour/Nice/Mediterranean Sea!)
+      // Permanent low-poly IGN horizon terrains underneath HD chunks (3V + Oisans + Grand Ecrins + Queyras + Mercantour/Nice/Sea!)
       function buildDistantHorizonMesh() {
-        if (distantHorizonMesh) { scene.remove(distantHorizonMesh); distantHorizonMesh.geometry.dispose(); distantHorizonMesh.material.dispose(); distantHorizonMesh = null; }
-        if (seaHorizonMesh) { scene.remove(seaHorizonMesh); seaHorizonMesh.geometry.dispose(); seaHorizonMesh.material.dispose(); seaHorizonMesh = null; }
-        if (oisansHorizonMesh) { scene.remove(oisansHorizonMesh); oisansHorizonMesh.geometry.dispose(); oisansHorizonMesh.material.dispose(); oisansHorizonMesh = null; }
-        if (fallbackDem) {
-          distantHorizonMesh = buildHorizonPlane(fallbackDem, northBounds.xMin, northBounds.xMax, northBounds.zMin, northBounds.zMax, false);
-        }
-        if (seaFallbackDem) {
-          seaHorizonMesh = buildHorizonPlane(seaFallbackDem, seaFallbackDem.xMin, seaFallbackDem.xMax, seaFallbackDem.zMin, seaFallbackDem.zMax, true);
-        }
-        if (oisansFallbackDem) {
-          oisansHorizonMesh = buildHorizonPlane(oisansFallbackDem, oisansFallbackDem.xMin, oisansFallbackDem.xMax, oisansFallbackDem.zMin, oisansFallbackDem.zMax, false);
-        }
+        distantHorizonMeshes.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); });
+        distantHorizonMeshes = [];
+        if (fallbackDem) distantHorizonMeshes.push(buildHorizonPlane(fallbackDem, northBounds.xMin, northBounds.xMax, northBounds.zMin, northBounds.zMax, false));
+        if (seaFallbackDem) distantHorizonMeshes.push(buildHorizonPlane(seaFallbackDem, seaFallbackDem.xMin, seaFallbackDem.xMax, seaFallbackDem.zMin, seaFallbackDem.zMax, true));
+        if (oisansFallbackDem) distantHorizonMeshes.push(buildHorizonPlane(oisansFallbackDem, oisansFallbackDem.xMin, oisansFallbackDem.xMax, oisansFallbackDem.zMin, oisansFallbackDem.zMax, false));
+        if (v3FallbackDem) distantHorizonMeshes.push(buildHorizonPlane(v3FallbackDem, v3FallbackDem.xMin, v3FallbackDem.xMax, v3FallbackDem.zMin, v3FallbackDem.zMax, false));
+        if (queyrasFallbackDem) distantHorizonMeshes.push(buildHorizonPlane(queyrasFallbackDem, queyrasFallbackDem.xMin, queyrasFallbackDem.xMax, queyrasFallbackDem.zMin, queyrasFallbackDem.zMax, false));
       }
 
       function sampleDemGrid(demObj, x0, x1, z0, z1, x, z) {
@@ -1562,6 +1586,12 @@
       }
 
       function sampleFallbackDemHeight(x, z) {
+        if (v3FallbackDem && z > northBounds.zMax && x >= v3FallbackDem.xMin - 2000 && x <= v3FallbackDem.xMax + 2000) {
+          return sampleDemGrid(v3FallbackDem, v3FallbackDem.xMin, v3FallbackDem.xMax, v3FallbackDem.zMin, v3FallbackDem.zMax, x, z);
+        }
+        if (queyrasFallbackDem && x > northBounds.xMax && z >= queyrasFallbackDem.zMin - 2000 && z <= queyrasFallbackDem.zMax + 2000) {
+          return sampleDemGrid(queyrasFallbackDem, queyrasFallbackDem.xMin, queyrasFallbackDem.xMax, queyrasFallbackDem.zMin, queyrasFallbackDem.zMax, x, z);
+        }
         if (oisansFallbackDem && x < northBounds.xMin && z >= oisansFallbackDem.zMin - 2000) {
           return sampleDemGrid(oisansFallbackDem, oisansFallbackDem.xMin, oisansFallbackDem.xMax, oisansFallbackDem.zMin, oisansFallbackDem.zMax, x, z);
         }
@@ -1593,6 +1623,7 @@
             || (name === 'Altiport_SerrePoncon_Deck')
             || (name === 'Altiport_Nice_Deck')
             || (name === 'Altiport_AlpeHuez_Deck')
+            || (name === 'Altiport_Courchevel_Deck')
             || (name === 'Chunk_Lake_Water')
             || (name === 'Chunk_Sea_Water')
             || (name.startsWith('Kicker_') && !name.includes('_Lip') && !name.includes('_Flag') && !name.includes('_Pole'));
@@ -1751,7 +1782,7 @@
         if (!worldManifest) return;
         let loaded = 0;
         chunkMap.forEach(ch => { if (ch.status === 'loaded') loaded++; });
-        document.getElementById('map-source').textContent = `Écrins → Lac Serre-Ponçon → Nice / Mer 1:1 (${loaded}/${worldManifest.chunks.length} chunks)`;
+        document.getElementById('map-source').textContent = `3 Vallées · Oisans · Écrins · Queyras · Nice / Mer 1:1 (${loaded}/${worldManifest.chunks.length} chunks)`;
       }
 
       function distToChunkBox(px, pz, m) {
@@ -1802,7 +1833,7 @@
               gltf.scene.traverse(obj => {
                 if (obj.isMesh) {
                   const nm = obj.name || '';
-                  if (nm === 'Chunk_Terrain' || nm === 'Chunk_Lake_Water' || nm === 'Chunk_Sea_Water' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm === 'Altiport_Vallouise_Deck' || nm === 'Altiport_Briancon_Deck' || nm === 'Altiport_SerrePoncon_Deck' || nm === 'Altiport_Nice_Deck' || nm === 'Altiport_AlpeHuez_Deck' || nm.startsWith('Kicker_')) {
+                  if (nm === 'Chunk_Terrain' || nm === 'Chunk_Lake_Water' || nm === 'Chunk_Sea_Water' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm === 'Altiport_Vallouise_Deck' || nm === 'Altiport_Briancon_Deck' || nm === 'Altiport_SerrePoncon_Deck' || nm === 'Altiport_Nice_Deck' || nm === 'Altiport_AlpeHuez_Deck' || nm === 'Altiport_Courchevel_Deck' || nm.startsWith('Kicker_')) {
                     obj.receiveShadow = true;
                   } else if (nm === 'Chunk_Roads_Lines' || nm === 'Helipad_1800_Markings' || nm.endsWith('_Lines')) {
                     obj.castShadow = false; obj.receiveShadow = false;
@@ -1866,6 +1897,20 @@
       function getZoneName(x, z, alt) {
         if (Math.hypot(x - 1352, z - 548) < 24) return '⛪ Église · Puy-Saint-Vincent';
         if (Math.hypot(x - 162, z - (-485)) < 26) return '🚁 Héliport · Station 1800';
+        // Maurienne + Les 3 Vallees!
+        if (Math.hypot(x - 12239, z - 63901) < 1200) return '✈️ Altiport · Courchevel (2007 m)';
+        if (Math.hypot(x - 12160, z - 65901) < 3400) return 'Courchevel 1850 · Les 3 Vallées';
+        if (Math.hypot(x - 6712,  z - 63790) < 3400) return 'Méribel · Les 3 Vallées';
+        if (Math.hypot(x - 4343,  z - 55788) < 3000) return 'Les Menuires · La Masse';
+        if (Math.hypot(x - 7896,  z - 52899) < 3400) return 'Val Thorens · 2300 m (Cime Caron)';
+        if (Math.hypot(x - (-4106), z - 38118) < 3400) return 'Valloire · Galibier-Thabor';
+        if (z > 28450 && x >= -18160) return 'Maurienne · Les 3 Vallées';
+        // Queyras + Col d'Izoard + Montgenevre + Vars!
+        if (Math.hypot(x - 19345, z - 12113) < 3200) return 'Montgenèvre · Frontière Italie';
+        if (Math.hypot(x - 20135, z - (-222)) < 2800) return 'Col d\'Izoard · Casse Déserte (2360 m)';
+        if (Math.hypot(x - 30636, z - (-13558)) < 3200) return 'Saint-Véran · Queyras (2042 m)';
+        if (Math.hypot(x - 16581, z - (-28228)) < 3200) return 'Vars · Les Claux & KL';
+        if (x > 15002 && z >= -40229) return 'Parc Naturel du Queyras';
         // Vallee de l'Oisans (Les Deux Alpes, Alpe d'Huez, 21 Virages) + Orcieres Merlette!
         if (Math.hypot(x - (-31110), z - 29450) < 1200) return '✈️ Altiport · Alpe d\'Huez';
         if (Math.hypot(x - (-32373), z - 29895) < 3200) return 'Alpe d\'Huez · Grand Domaine';
@@ -2316,6 +2361,10 @@
           { x: -28100, z: 21010,   yaw: 2.25,  color: 0xdc2626 }, // Les Deux Alpes 1650 (Red)
           { x: -35520, z: 25900,   yaw: 0.65,  color: 0x22c55e }, // Le Bourg-d'Oisans · Base of 21 Hairpins! (Green)
           { x: -31170, z: 29490,   yaw: 0.42,  color: 0x2563eb }, // Alpe d'Huez 1860 (Blue)
+          { x: -4095,  z: 38125,   yaw: 0.45,  color: 0xdc2626 }, // Valloire · Galibier North (Red)
+          { x: 12150,  z: 65910,   yaw: 0.55,  color: 0xf59e0b }, // Courchevel 1850 (Gold)
+          { x: 20145,  z: -215,    yaw: 3.05,  color: 0xdc2626 }, // Col d'Izoard 2360m (Red!)
+          { x: 19335,  z: 12120,   yaw: -1.45, color: 0x22c55e }, // Montgenevre (Green)
         ];
         bikeConfigs.forEach((cfg) => {
           const built = buildRoadBikeMesh(cfg.color);
@@ -7207,12 +7256,10 @@
         const northBlk = data.north || data;
         phoneMap.reliefCanvas = renderReliefCanvasForBlock(northBlk, false);
         phoneMap.northBounds = northBlk;
-        if (data.sea) {
-          phoneMap.seaReliefCanvas = renderReliefCanvasForBlock(data.sea, true);
-        }
-        if (data.oisans) {
-          phoneMap.oisansReliefCanvas = renderReliefCanvasForBlock(data.oisans, false);
-        }
+        if (data.sea) phoneMap.seaReliefCanvas = renderReliefCanvasForBlock(data.sea, true);
+        if (data.oisans) phoneMap.oisansReliefCanvas = renderReliefCanvasForBlock(data.oisans, false);
+        if (data.v3) phoneMap.v3ReliefCanvas = renderReliefCanvasForBlock(data.v3, false);
+        if (data.queyras) phoneMap.queyrasReliefCanvas = renderReliefCanvasForBlock(data.queyras, false);
       }
 
       // World (x, z) <-> Phone Canvas Pixel (px, py) — NORTH-UP & EAST-RIGHT!
@@ -7323,6 +7370,18 @@
           const tl = worldToPhone(ob.xMin, ob.zMax);
           const br = worldToPhone(ob.xMax, ob.zMin);
           ctx.drawImage(phoneMap.oisansReliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+        }
+        if (phoneMap.v3ReliefCanvas && phoneMap.data && phoneMap.data.v3) {
+          const vb = phoneMap.data.v3;
+          const tl = worldToPhone(vb.xMin, vb.zMax);
+          const br = worldToPhone(vb.xMax, vb.zMin);
+          ctx.drawImage(phoneMap.v3ReliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+        }
+        if (phoneMap.queyrasReliefCanvas && phoneMap.data && phoneMap.data.queyras) {
+          const qb = phoneMap.data.queyras;
+          const tl = worldToPhone(qb.xMin, qb.zMax);
+          const br = worldToPhone(qb.xMax, qb.zMin);
+          ctx.drawImage(phoneMap.queyrasReliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
         }
 
         // 1.5) Draw REAL Winding Mountain & Village Roads (fast viewport culling!)
@@ -7703,6 +7762,8 @@
         if (meta.northBounds) northBounds = meta.northBounds;
         if (meta.seaFallbackDem) seaFallbackDem = meta.seaFallbackDem;
         if (meta.oisansFallbackDem) oisansFallbackDem = meta.oisansFallbackDem;
+        if (meta.v3FallbackDem) v3FallbackDem = meta.v3FallbackDem;
+        if (meta.queyrasFallbackDem) queyrasFallbackDem = meta.queyrasFallbackDem;
         if (meta.fallbackDem) {
           fallbackDem = meta.fallbackDem;
           buildDistantHorizonMesh();

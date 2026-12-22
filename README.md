@@ -1,8 +1,8 @@
-# 🎿 Pentu — Monde Ouvert 1:1 des Alpes à la Mer (Oisans · Écrins · Serre-Ponçon · Nice)
+# 🎿 Pentu — Monde Ouvert 1:1 des Alpes à la Mer (3 Vallées · Oisans · Écrins · Queyras · Nice)
 
-Jeu de ski, d'hoverboard hypersonique, de conduite & d'aviation en monde ouvert 3D dans le navigateur (inspiré de *Steep*), reconstruit à l'**échelle réelle 1:1 par 86 chunks dynamiques** (**173 km du Nord au Sud**, vraies altitudes **0 m Mer Méditerranée → 4 049 m Barre des Écrins**) depuis les données officielles **IGN RGE ALTI** et **OpenStreetMap**, modélisé dans **Blender** !
+Jeu de ski, d'hoverboard hypersonique, de conduite & d'aviation en monde ouvert 3D dans le navigateur (inspiré de *Steep*), reconstruit à l'**échelle réelle 1:1 par 114 chunks dynamiques** (**~203 km du Nord au Sud**, vraies altitudes **0 m Mer Méditerranée → 4 049 m Barre des Écrins**) depuis les données officielles **IGN RGE ALTI** et **OpenStreetMap**, modélisé dans **Blender** !
 
-Relie **6 grandes régions & massifs** : **Vallée de l'Oisans (Les Deux Alpes, Alpe d'Huez & ses 21 virages)**, **La Grave – Galibier – Lautaret**, **Serre Chevalier Vallée**, **Puy-Saint-Vincent & Pelvoux**, **Orcières Merlette · Risoul · Les Orres · Lac de Serre-Ponçon (780 m)** et **Mercantour (Col de la Bonette 2 802 m, Isola 2000) → Nice & Mer Méditerranée (0 m)** !
+Relie **8 grandes régions & massifs alpins** : **Maurienne & Les 3 Vallées (Valloire, Val Thorens, Les Menuires, Méribel, Courchevel)**, **Vallée de l'Oisans (Les Deux Alpes, Alpe d'Huez & ses 21 virages)**, **La Grave – Galibier – Lautaret**, **Serre Chevalier Vallée**, **Puy-Saint-Vincent & Pelvoux**, **Queyras · Col d'Izoard (2 360 m) · Montgenèvre · Vars · Saint-Véran**, **Orcières Merlette · Risoul · Les Orres · Lac de Serre-Ponçon (780 m)** et **Mercantour (Col de la Bonette 2 802 m, Isola 2000) → Nice & Mer Méditerranée (0 m)** !
 
 ## ▶️ Jouer en ligne
 
@@ -22,12 +22,12 @@ Appuie sur **`X`** (ou clique sur **`🎡 Sports`**) pour ouvrir la **Roue des S
 - Clique sur **`👥 Multi (1/6)`** → **`+ Créer un salon (Max 6)`** et partage le lien ou le **QR Code**.
 - Monte avec **`F`** en passager dans l'**Avion TBM 960 (600 km/h)**, l'**Hélico 6 places (320 km/h)**, le **4×4 (185 km/h)**, la **Moto route (250 km/h)** ou la **Motoneige (170 km/h)** d'un ami, puis **`F`** en vol pour sauter en ski !
 
-## 🏔️ 86 Chunks 1:1 — De l'Oisans et des Écrins à la Côte d'Azur
+## 🏔️ 114 Chunks 1:1 — Des 3 Vallées et de l'Oisans à la Côte d'Azur
 
-- **Streaming universel par distance (86 chunks + horizon 3D continu permanent)** : 50 chunks Grand Écrins / Serre-Ponçon (`chunk_*`) + 24 chunks Corridor Mercantour / Côte d'Azur (`sea_*`) + **12 chunks Vallée de l'Oisans (`oisans_*`)**.
+- **Streaming universel par distance (114 chunks + horizons 3D continus permanents)** : 50 chunks Grand Écrins / Serre-Ponçon + 24 chunks Mercantour / Nice / Mer + 12 chunks Vallée de l'Oisans + **16 chunks Maurienne / Les 3 Vallées** + **12 chunks Queyras / Col d'Izoard / Montgenèvre / Vars**.
 - **🌊 Mer Méditerranée (`0 m`) & Lac de Serre-Ponçon (`780 m`)** : plans d'eau 3D azur & turquoise, plages dorées de la Baie des Anges, Pont de Savines-le-Lac (N94), praticables en Overboard 3 000 km/h !
-- **45 vraies remontées mécaniques jouables (`F`)** : **Les Deux Alpes (5)** (*Jandri I*, *Diable*, *Venosc*, *Super Venosc*, *Belle Étoile*), **Alpe d'Huez (6)** (*Pic Blanc 1/2/3*, *Marmottes 1/2*, *Vaujany-Alpette*), **Orcières Merlette (4)** (*Télémix Rocherousse*, *Drouvet 1 & 2*, *Croze des Hommes*), PSV (7), Pelvoux (3), Serre Chevalier (13), La Grave (2), Risoul (2), Les Orres (2) & Réallon (1).
-- **✈️ 5 Avions Turbopropulseurs Daher TBM 960 (600 km/h · 324 kt)** : sur les **Altiports de l'Alpe d'Huez (`28`)**, **Vallouise (`6`)**, **Briançon (`8`)**, **Embrun / Serre-Ponçon (`17`)** et l'**Aéroport de Nice Côte d'Azur (`22`)** !
+- **64 vraies remontées mécaniques jouables (`F`)** : **Les 3 Vallées & Valloire (12)** (*Cime Caron*, *Funitel Péclet*, *Funitel 3 Vallées*, *Orelle-Caron*, *Pointe de la Masse*, *Saulire 1 & 2*, *Tougnète 1*, *Verdons*, *Vizelle*, *Sétaz*, *Crêt de la Brive*), **Queyras · Montgenèvre · Vars (7)** (*Chalmettes*, *Gondrans*, *Serre Thibaud*, *Rocher de l'Aigle*, *Chabrières V4*, *Sainte-Marie V18*, *Peyrol V16*), **Les Deux Alpes (5)**, **Alpe d'Huez (6)**, **Orcières Merlette (4)**, PSV (7), Pelvoux (3), Serre Chevalier (13), La Grave (2), Risoul (2), Les Orres (2) & Réallon (1).
+- **✈️ 6 Avions Turbopropulseurs Daher TBM 960 (600 km/h · 324 kt)** : sur les **Altiports de Courchevel (`34`)**, **l'Alpe d'Huez (`28`)**, **Vallouise (`6`)**, **Briançon (`8`)**, **Embrun / Serre-Ponçon (`17`)** et l'**Aéroport de Nice Côte d'Azur (`22`)** !
 - **🚁 2 Hélicoptères Alpins 6 places (320 km/h)** : cabine ouverte (`B` debout libre / `N` 6 places) à **Station 1800 (`3`)**.
 - **🚙 4×4 (185 km/h)** · **🏍️ Motos Route 250 km/h** (PSV, Vallouise, Pelvoux, Serre Chevalier, Lautaret, Galibier, La Grave, Risoul, Embrun, Savines, Barcelonnette, Col de la Bonette, Nice Promenade des Anglais) · **🛵 Motoneiges 170 km/h**.
 - **🦌 Faune Alpine vivante** · **⛪ Église PSV** avec **2 Pistolets & 2 Snipers 4×** (tir allié ON).
@@ -44,7 +44,7 @@ Appuie sur **`X`** (ou clique sur **`🎡 Sports`**) pour ouvrir la **Roue des S
 | `Clic Gauche` / `Clic Droit` (`V`) | **Tirer** (tir allié ON) · **Viser / Lunette Sniper 4×** (`T` recharger · `⌫`/`Suppr` poser l'arme) |
 | `P` | **Téléphone GPS** (Nord ↑ · Zoom curseur jusqu'à `38×` · Mode Grande Carte `⛶` · Sauts rapides par vallée jusqu'à **Nice / Mer**) |
 | `Espace` / `Ctrl` ou `E` | Sauter / **Super-Saut Overboard** · **Monter / Cabrer** & **Descendre / Piquer** (Avion & Hélico) |
-| `📍 Lieux ▾` (ou `1` à `7`) | Menu par **6 régions dépliables (29 destinations)** : Vallouise, Serre Chevalier, Lautaret/Galibier/La Grave, **Oisans (2 Alpes / Alpe d'Huez)**, **Orcières / Serre-Ponçon**, **Mercantour / Nice / Mer** |
+| `📍 Lieux ▾` (ou `1` à `7`) | Menu par **8 régions dépliables (38 destinations)** : **Maurienne & 3 Vallées**, Oisans, Vallouise, Serre Chevalier, Lautaret/Galibier/La Grave, **Queyras/Izoard/Montgenèvre**, Orcières/Serre-Ponçon, Mercantour/Nice/Mer |
 | `R` | Respawn · `C` Caméra · `Tab` Physique Newton · `M` Son |
 
 ## 🧊 Pipeline Blender + IGN
@@ -52,4 +52,5 @@ Appuie sur **`X`** (ou clique sur **`🎡 Sports`**) pour ouvrir la **Roue des S
 - **Grand Écrins → Lac de Serre-Ponçon (50 chunks) :** [`blender/fetch_world_chunks.py`](blender/fetch_world_chunks.py) + [`blender/build_world_chunks.py`](blender/build_world_chunks.py)
 - **Corridor Mercantour → Nice / Mer Méditerranée (24 chunks) :** [`blender/fetch_sea_corridor.py`](blender/fetch_sea_corridor.py) + [`blender/build_sea_corridor.py`](blender/build_sea_corridor.py)
 - **Vallée de l'Oisans (12 chunks) + Orcières Merlette :** [`blender/fetch_oisans.py`](blender/fetch_oisans.py) + [`blender/build_oisans.py`](blender/build_oisans.py)
-- **Manifeste & 86 chunks 3D :** [`assets/world-manifest.json`](assets/world-manifest.json) + `assets/chunks/`
+- **Maurienne · Les 3 Vallées (16 chunks) + Queyras · Montgenèvre (12 chunks) :** [`blender/fetch_3v_queyras.py`](blender/fetch_3v_queyras.py) + [`blender/build_3v_queyras.py`](blender/build_3v_queyras.py)
+- **Manifeste & 114 chunks 3D :** [`assets/world-manifest.json`](assets/world-manifest.json) + `assets/chunks/`
