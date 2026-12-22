@@ -723,9 +723,9 @@
   <!-- Bottom Left: Dynamic Controls -->
   <div class="hud-bottom-left" id="controls-hint">
     <div><span class="key">Z/Q/S/D</span> ou <span class="key">Flèches</span> Se déplacer / Carve / Conduire</div>
-    <div><span class="key">F</span> Prendre les Œufs / Motoneige (Conducteur ou Passager)</div>
+    <div><span class="key">F</span> Prendre les Œufs / Moto Route &amp; Motoneige (Conducteur ou Passager)</div>
     <div><span class="key">X</span> Mode Pied ↔ Ski &nbsp;·&nbsp; <span class="key">P</span> Téléphone / Plan des pistes GPS</div>
-    <div><span class="key">Espace</span> Sauter / Turbo Œufs &nbsp;·&nbsp; <span class="key">Shift</span> Sprint / Grab / Turbo 170 km/h</div>
+    <div><span class="key">Espace</span> Sauter / Turbo Œufs &nbsp;·&nbsp; <span class="key">Shift</span> Sprint / Grab / Turbo (170–250 km/h)</div>
   </div>
 
   <!-- Smartphone Ski-GPS App (Plan des pistes Puy-Saint-Vincent + Position live) -->
@@ -1313,6 +1313,108 @@
         return { group: g, skiPivotL, skiPivotR };
       }
 
+      // ============================================================
+      // 6B. PRIMITIVE 250 KM/H SPORT ROAD MOTORBIKES (2-SEATER!)
+      // ============================================================
+      function buildRoadBikeMesh(colorHex) {
+        const g = new THREE.Group();
+        const body = new THREE.Group(); // inner group leans dramatically into corners!
+        g.add(body);
+
+        const paintMat  = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.22, metalness: 0.35 });
+        const tireMat   = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+        const rimMat    = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.85 });
+        const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+        const chromeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.9 });
+        const glassMat  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, transparent: true, opacity: 0.55 });
+        const headMat   = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 1.8 });
+        const tailMat   = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.4 });
+
+        function makeWheel(zPos) {
+          const w = new THREE.Group();
+          w.position.set(0, 0.38, zPos);
+          const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 14), tireMat);
+          tire.rotation.z = Math.PI / 2;
+          tire.castShadow = true;
+          const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.24, 10), rimMat);
+          rim.rotation.z = Math.PI / 2;
+          w.add(tire, rim);
+          return w;
+        }
+
+        const wheelR = makeWheel(-0.82);
+        body.add(wheelR);
+
+        // Front steering fork + spinning front wheel
+        const frontPivot = new THREE.Group();
+        frontPivot.position.set(0, 0.38, 0.86);
+        const wheelF = makeWheel(0);
+        wheelF.position.set(0, 0, 0);
+        frontPivot.add(wheelF);
+        [-0.14, 0.14].forEach(fx => {
+          const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.88, 6), chromeMat);
+          fork.position.set(fx, 0.38, -0.14);
+          fork.rotation.x = -0.34;
+          frontPivot.add(fork);
+        });
+        const bars = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.74, 6), darkMat);
+        bars.rotation.z = Math.PI / 2;
+        bars.position.set(0, 0.78, -0.26);
+        frontPivot.add(bars);
+        body.add(frontPivot);
+
+        // Engine block & frame
+        const engine = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.72), darkMat);
+        engine.position.set(0, 0.50, 0.04);
+        engine.castShadow = true;
+        body.add(engine);
+
+        // Sculpted fuel tank & front aerodynamic sport fairing
+        const tank = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.68), paintMat);
+        tank.position.set(0, 0.86, 0.24);
+        tank.castShadow = true;
+        body.add(tank);
+
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.74), paintMat);
+        nose.position.set(0, 0.84, 0.78);
+        nose.rotation.x = 0.26;
+        nose.castShadow = true;
+        body.add(nose);
+
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.30, 0.06), glassMat);
+        screen.position.set(0, 1.12, 0.86);
+        screen.rotation.x = -0.68;
+        body.add(screen);
+
+        // Stepped 2-seater sport saddle + tail cowl
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 1.12), darkMat);
+        seat.position.set(0, 0.88, -0.48);
+        body.add(seat);
+        const tailCowl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.68), paintMat);
+        tailCowl.position.set(0, 0.84, -0.92);
+        tailCowl.rotation.x = -0.18;
+        tailCowl.castShadow = true;
+        body.add(tailCowl);
+
+        // Twin chrome exhausts
+        [-0.24, 0.24].forEach(ex => {
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.82, 7), chromeMat);
+          pipe.rotation.x = Math.PI / 2 - 0.18;
+          pipe.position.set(ex, 0.50, -0.78);
+          body.add(pipe);
+        });
+
+        // LED Headlight & Taillight
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.08), headMat);
+        head.position.set(0, 0.86, 1.15);
+        body.add(head);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.10, 0.08), tailMat);
+        tail.position.set(0, 0.88, -1.24);
+        body.add(tail);
+
+        return { group: g, body, frontPivot, wheelF, wheelR };
+      }
+
       function setupSnowmobilesFromMeta(list) {
         list.forEach((cfg, idx) => {
           const built = buildSnowmobileMesh(cfg.color || 0xef4444);
@@ -1323,6 +1425,7 @@
 
           snowmobiles.push({
             id: idx,
+            kind: 'snowmobile',
             mesh: built.group,
             skiL: built.skiPivotL,
             skiR: built.skiPivotR,
@@ -1330,7 +1433,46 @@
             vel: new THREE.Vector3(),
             yaw: cfg.yaw || Math.PI,
             grounded: true,
-            steerVis: 0
+            steerVis: 0,
+            leanVis: 0,
+            wheelieVis: 0,
+            wheelRot: 0
+          });
+        });
+
+        // Add 6 Street Sport Road Motorbikes (250 km/h!) along the mountain road:
+        // 2 at Station 1800, 2 at PSV 1400, 2 at Vallouise Village!
+        const bikeConfigs = [
+          { x: 112,  z: -480, yaw: 0.75,  color: 0xdc2626 }, // Station 1800 (Ducati Red)
+          { x: 106,  z: -480, yaw: 0.75,  color: 0x22c55e }, // Station 1800 (Kawasaki Green)
+          { x: 1412, z: 525,  yaw: 0.40,  color: 0x2563eb }, // PSV 1400 (Yamaha Blue)
+          { x: 1418, z: 525,  yaw: 0.40,  color: 0xf59e0b }, // PSV 1400 (Gold/Black)
+          { x: 626,  z: 2708, yaw: 3.10,  color: 0xdc2626 }, // Vallouise Village (Red)
+          { x: 620,  z: 2708, yaw: 3.10,  color: 0x2563eb }, // Vallouise Village (Blue)
+        ];
+        bikeConfigs.forEach((cfg) => {
+          const built = buildRoadBikeMesh(cfg.color);
+          const y = getSurfaceHeight(cfg.x, cfg.z);
+          built.group.position.set(cfg.x, y, cfg.z);
+          built.group.rotation.y = cfg.yaw;
+          scene.add(built.group);
+
+          snowmobiles.push({
+            id: snowmobiles.length,
+            kind: 'bike',
+            mesh: built.group,
+            bikeBody: built.body,
+            frontPivot: built.frontPivot,
+            wheelF: built.wheelF,
+            wheelR: built.wheelR,
+            pos: new THREE.Vector3(cfg.x, y, cfg.z),
+            vel: new THREE.Vector3(),
+            yaw: cfg.yaw,
+            grounded: true,
+            steerVis: 0,
+            leanVis: 0,
+            wheelieVis: 0,
+            wheelRot: 0
           });
         });
       }
@@ -1644,9 +1786,14 @@
         grindGain.gain.setTargetAtTime(state === 'grind' ? 0.075 : 0, t, 0.03);
         if (state === 'grind') grindOsc.frequency.setTargetAtTime(170 + speed * 4, t, 0.04);
 
-        const isMoto = (state === 'snowmobile');
-        engineGain.gain.setTargetAtTime(isMoto ? (0.065 + Math.abs(throttle) * 0.05) : 0, t, 0.05);
-        if (isMoto) engineOsc.frequency.setTargetAtTime(48 + speed * 3.1 + Math.abs(throttle) * 32, t, 0.05);
+        const isMoto = (state === 'snowmobile' || state === 'bike');
+        engineGain.gain.setTargetAtTime(isMoto ? (0.065 + Math.abs(throttle) * 0.055) : 0, t, 0.05);
+        if (state === 'bike') {
+          // High-revving inline-4 sportbike scream up to 250 km/h!
+          engineOsc.frequency.setTargetAtTime(84 + speed * 4.7 + Math.abs(throttle) * 58, t, 0.04);
+        } else if (state === 'snowmobile') {
+          engineOsc.frequency.setTargetAtTime(48 + speed * 3.1 + Math.abs(throttle) * 32, t, 0.05);
+        }
       }
 
       // ============================================================
@@ -1789,11 +1936,14 @@
       }
 
       function updateModeUI() {
+        const isBike = (player.mode === 'snowmobile' && player.moto && player.moto.kind === 'bike');
         const map = {
           foot:       { pill: 'À PIED',    cls: 'mode-pill foot',       btn: 'Mode : À pied (X)' },
           ski:        { pill: 'SKI',       cls: 'mode-pill',            btn: 'Mode : Ski (X)' },
           gondola:    { pill: 'ŒUFS',      cls: 'mode-pill gondola',    btn: 'Dans les Œufs (F)' },
-          snowmobile: { pill: 'MOTONEIGE', cls: 'mode-pill snowmobile', btn: 'Motoneige (F)' },
+          snowmobile: isBike
+            ? { pill: 'MOTO ROUTE', cls: 'mode-pill snowmobile', btn: 'Moto Route (F)' }
+            : { pill: 'MOTONEIGE',  cls: 'mode-pill snowmobile', btn: 'Motoneige (F)' },
           passenger:  { pill: 'PASSAGER',  cls: 'mode-pill snowmobile', btn: 'Passager Moto (F)' }
         };
         const m = map[player.mode];
@@ -1841,11 +1991,12 @@
         if (player.mode === 'gondola') {
           activeInteraction = { type: 'exit_gondola', label: 'Sortir de la cabine (sauter / descendre)' };
         } else if (player.mode === 'snowmobile') {
-          activeInteraction = { type: 'exit_moto', label: 'Descendre de la Motoneige' };
+          const isBike = player.moto && player.moto.kind === 'bike';
+          activeInteraction = { type: 'exit_moto', label: isBike ? 'Descendre de la Moto Route' : 'Descendre de la Motoneige' };
         } else if (player.mode === 'passenger') {
-          activeInteraction = { type: 'exit_passenger', label: 'Sauter de la Motoneige (en ski !)' };
+          activeInteraction = { type: 'exit_passenger', label: 'Sauter de la Moto (en ski !)' };
         } else {
-          // 1) Check if a multiplayer friend is driving a snowmobile nearby -> ride as PASSENGER!
+          // 1) Check if a multiplayer friend is driving a snowmobile or road bike nearby -> ride as PASSENGER!
           let bestFriendMoto = null, bestFriendDist = 8.0;
           mp.remotes.forEach(av => {
             if (av.mode === 'snowmobile') {
@@ -1854,20 +2005,26 @@
             }
           });
           if (bestFriendMoto) {
+            const vLabel = bestFriendMoto.vehKind === 'b' ? 'Moto Route' : 'Motoneige';
             activeInteraction = {
               type: 'board_passenger',
               driver: bestFriendMoto,
-              label: `Monter en passager (Motoneige de ${bestFriendMoto.name})`
+              label: `Monter en passager (${vLabel} de ${bestFriendMoto.name})`
             };
           } else {
-            // 2) Check parked local snowmobiles (within 5.5m)
-            let closestMoto = null, bestMotoDist = 5.5;
+            // 2) Check parked local vehicles (Snowmobiles & 250 km/h Sport Road Motorbikes!)
+            let closestMoto = null, bestMotoDist = 5.8;
             for (let i = 0; i < snowmobiles.length; i++) {
               const d = player.pos.distanceTo(snowmobiles[i].pos);
               if (d < bestMotoDist) { bestMotoDist = d; closestMoto = snowmobiles[i]; }
             }
             if (closestMoto) {
-              activeInteraction = { type: 'moto', target: closestMoto, label: 'Conduire la Motoneige (170 km/h)' };
+              const isBike = closestMoto.kind === 'bike';
+              activeInteraction = {
+                type: 'moto',
+                target: closestMoto,
+                label: isBike ? 'Conduire la Moto Route (250 km/h !)' : 'Conduire la Motoneige (170 km/h)'
+              };
             } else if (gondolaLifts.length > 0) {
               let bestLift = null, bestType = null, bestD = 18.0;
               for (let i = 0; i < gondolaLifts.length; i++) {
@@ -1930,7 +2087,7 @@
           }
           player.pos.y += 0.6;
           playOneShot('pop');
-          showToast('Saut hors de la motoneige — Skis chaussés !', 'good');
+          showToast('Saut hors de la moto — Skis chaussés !', 'good');
           updateModeUI();
           return;
         }
@@ -1945,17 +2102,19 @@
           player.state = 'ground';
           resetTrickState();
           playOneShot('click');
-          showToast('Motoneige 2 places démarrée ! (Shift = Turbo 170 km/h)', 'info');
+          showToast(m.kind === 'bike' ? '🏍️ Moto Route 250 km/h ! (Shift = Turbo)' : '🛵 Motoneige 2 places ! (Shift = Turbo 170 km/h)', 'info');
           updateModeUI();
           return;
         }
 
         if (activeInteraction.type === 'exit_moto') {
           const m = player.moto;
-          // Park snowmobile smoothly at current position
+          // Park vehicle smoothly at current position
           m.pos.copy(player.pos);
           m.vel.set(0, 0, 0);
           m.yaw = player.yaw;
+          m.leanVis = 0;
+          m.wheelieVis = 0;
           player.moto = null;
           // Step player out to the side of the snowmobile, ready on foot (or press X for skis!)
           player.mode = 'foot';
@@ -2360,22 +2519,25 @@
         updateAudio(jumpHeld ? 26 : 12, 0, 'gondola');
       }
 
-      // ---- MODE C: DRIVABLE 2-SEATER SNOWMOBILE (170 KM/H TURBO · CLIMBS ANYWHERE!) ----
+      // ---- MODE C: DRIVABLE 2-SEATER SNOWMOBILE (170 KM/H) & SPORT ROAD BIKE (250 KM/H!) ----
       function stepSnowmobile(dt, inp) {
         const m = player.moto;
         if (!m) return;
         if (jumpBufferTimer > 0) jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
 
+        const isBike = (m.kind === 'bike');
+        const vehMass = isBike ? 195.0 : MOTO_MASS;
         const throttle = (inp.tuck ? 1 : 0) - (inp.brake ? 1 : 0);
-        const turboMult = inp.shift ? 1.42 : 1.0;
-        m.steerVis = THREE.MathUtils.lerp(m.steerVis, inp.steer * 0.45, Math.min(1, dt * 10));
+        m.steerVis = THREE.MathUtils.lerp(m.steerVis, inp.steer * (isBike ? 0.34 : 0.45), Math.min(1, dt * 10));
 
         if (player.state === 'ground') {
           getSurfaceNormal(player.pos.x, player.pos.z, _normal);
           const hSpd = Math.hypot(player.vel.x, player.vel.z);
 
-          // Responsive steering (smooth at high 170 km/h speed, nimble at low speed!)
-          const steerRate = 1.95 * (0.55 + 0.45 * clamp(hSpd / 18, 0, 1)) * (1.0 - clamp((hSpd - 28) / 45, 0, 0.42));
+          // Responsive steering (smooth at high 170-250 km/h speed, nimble in hairpins!)
+          const steerRate = isBike
+            ? (2.15 * (0.48 + 0.52 * clamp(hSpd / 16, 0, 1)) * (1.0 - clamp((hSpd - 32) / 58, 0, 0.54)))
+            : (1.95 * (0.55 + 0.45 * clamp(hSpd / 18, 0, 1)) * (1.0 - clamp((hSpd - 28) / 45, 0, 0.42)));
           const revSign = (throttle < 0 && hSpd > 0.5 && player.vel.dot(_forward) < -0.2) ? -1 : 1;
           player.yaw += inp.steer * steerRate * revSign * dt;
 
@@ -2387,50 +2549,62 @@
           _vTan.copy(player.vel).addScaledVector(_normal, -vInto);
           const vTanMag = _vTan.length();
 
-          // Newtonian forces: High-torque sport snowmobile climbs steep 1:1 alpine slopes & hits 170 km/h!
-          _force.set(0, -MOTO_MASS * tuning.gravity, 0);
+          // Newtonian forces: Sport road bike (250 km/h Turbo / 175 km/h normal) or Snowmobile (170 / 120 km/h)!
+          _force.set(0, -vehMass * tuning.gravity, 0);
           _force.addScaledVector(_normal, -_force.dot(_normal));
 
-          // Max speed: 33.4 m/s (~120 km/h normal), 47.3 m/s (170 km/h Turbo!)
-          const maxSpd = inp.shift ? 47.3 : 33.4;
+          const maxSpd = isBike ? (inp.shift ? 69.5 : 48.6) : (inp.shift ? 47.3 : 33.4);
+          const driveForce = isBike ? (inp.shift ? 11200.0 : 7200.0) : (inp.shift ? 8600.0 : 5800.0);
+          const brakeForce = isBike ? -10800.0 : -5600.0;
           const vFwdCur = _vTan.dot(_forward);
           if (throttle > 0 && vFwdCur < maxSpd) {
-            _force.addScaledVector(_forward, inp.shift ? 8600.0 : 5800.0);
+            _force.addScaledVector(_forward, driveForce);
           } else if (throttle < 0) {
             if (vFwdCur > 1.0) {
-              _force.addScaledVector(_forward, -5600.0);
+              _force.addScaledVector(_forward, brakeForce);
             } else if (vFwdCur > -12.0) {
               _force.addScaledVector(_forward, -2200.0);
             }
           }
 
-          // Track resistance & realistic aero drag tuned so top speed hits 170 km/h cleanly
+          // Tire / track rolling resistance & aero drag tuned so top speed hits 250 km/h (bike) or 170 km/h (moto) cleanly
           if (vTanMag > 0.05) {
             _vHat.copy(_vTan).divideScalar(vTanMag);
-            const fDrag = 0.5 * AIR_DENSITY * 0.44 * vTanMag * vTanMag + 220.0 * Math.tanh(vTanMag / 0.8);
+            const cdA = isBike ? 0.30 : 0.44;
+            const rollDrag = isBike ? 150.0 : 220.0;
+            const fDrag = 0.5 * AIR_DENSITY * cdA * vTanMag * vTanMag + rollDrag * Math.tanh(vTanMag / 0.8);
             _force.addScaledVector(_vHat, -fDrag);
           }
 
-          _vTan.addScaledVector(_force, dt / MOTO_MASS);
+          _vTan.addScaledVector(_force, dt / vehMass);
 
-          // High lateral track & ski grip (prevents sliding sideways down steep slopes!)
+          // High lateral tire / track grip (carves hairpin mountain roads without sliding out!)
           let vFwd = _vTan.dot(_forward);
           let vSide = _vTan.dot(_right);
-          vSide *= Math.exp(-10.0 * dt);
+          vSide *= Math.exp(-(isBike ? 14.5 : 10.0) * dt);
           if (throttle === 0 && Math.abs(vFwd) < 1.5) vFwd *= Math.exp(-5.0 * dt);
-          vFwd = clamp(vFwd, -12.0, 47.3); // hard cap at exact 170 km/h!
+          vFwd = clamp(vFwd, -12.0, isBike ? 69.5 : 47.3); // exact 250 km/h / 170 km/h cap!
 
           player.vel.copy(_forward).multiplyScalar(vFwd).addScaledVector(_right, vSide);
           player.pos.addScaledVector(player.vel, dt);
           player.pos.x = clamp(player.pos.x, X_MIN + 25, X_MAX - 25);
           player.pos.z = clamp(player.pos.z, Z_MIN + 25, Z_MAX - 25);
 
+          // Sportbike dynamic corner leaning (up to 35°) + subtle turbo wheelie + spinning tires!
+          if (isBike) {
+            const targetLean = -inp.steer * clamp(hSpd / 16, 0.12, 1.0) * 0.62;
+            const targetWheelie = (throttle > 0 && inp.shift && vFwd > 2.5 && vFwd < 42) ? 0.16 : 0.0;
+            m.leanVis = THREE.MathUtils.lerp(m.leanVis || 0, targetLean, Math.min(1, dt * 10));
+            m.wheelieVis = THREE.MathUtils.lerp(m.wheelieVis || 0, targetWheelie, Math.min(1, dt * 8));
+            m.wheelRot = (m.wheelRot || 0) + vFwd * dt / 0.38;
+          }
+
           const sy = getSurfaceHeight(player.pos.x, player.pos.z);
           getSurfaceNormal(player.pos.x, player.pos.z, _normalAfter);
 
-          // Jump / hop off crests on snowmobile!
+          // Jump / hop off crests!
           if (jumpBufferTimer > 0) {
-            player.vel.y += 6.8;
+            player.vel.y += isBike ? 6.2 : 6.8;
             player.pos.y = sy + 0.14;
             player.state = 'air';
             player.airTime = 0;
@@ -2447,23 +2621,34 @@
 
           player.gForce = THREE.MathUtils.lerp(player.gForce, 1.0, dt * 8);
 
-          // Rooster-tail snow spray behind track!
-          if (Math.abs(vFwd) > 3 && Math.random() < 0.75) {
+          // Rooster-tail snow spray for snowmobile / subtle speed dust for road bike
+          if (!isBike && Math.abs(vFwd) > 3 && Math.random() < 0.75) {
             spawnParticle(
               player.pos.x - _forward.x * 1.4, player.pos.y + 0.2, player.pos.z - _forward.z * 1.4,
               -_forward.x * 5 + (Math.random() - 0.5) * 2.5, 1.4 + Math.random() * 2.2, -_forward.z * 5 + (Math.random() - 0.5) * 2.5,
               0.35 + Math.random() * 0.25
             );
+          } else if (isBike && Math.abs(vFwd) > 16 && Math.random() < 0.35) {
+            spawnParticle(
+              player.pos.x - _forward.x * 1.15, player.pos.y + 0.18, player.pos.z - _forward.z * 1.15,
+              -_forward.x * 6 + (Math.random() - 0.5) * 1.6, 0.8 + Math.random() * 1.2, -_forward.z * 6 + (Math.random() - 0.5) * 1.6,
+              0.24 + Math.random() * 0.18, 0.82, 0.85, 0.89
+            );
           }
 
           checkObstacles(vTanMag, false);
         } else {
-          // Snowmobile in mid-air (ballistic!)
+          // Vehicle in mid-air (ballistic!)
           player.airTime += dt;
           if (player.takeoffGrace > 0) player.takeoffGrace -= dt;
           player.gForce = 0;
           player.vel.y -= tuning.gravity * dt;
           player.pos.addScaledVector(player.vel, dt);
+          if (isBike) {
+            m.leanVis = THREE.MathUtils.lerp(m.leanVis || 0, -inp.steer * 0.25, Math.min(1, dt * 6));
+            m.wheelieVis = THREE.MathUtils.lerp(m.wheelieVis || 0, 0.08, Math.min(1, dt * 6));
+            m.wheelRot = (m.wheelRot || 0) + Math.hypot(player.vel.x, player.vel.z) * dt / 0.45;
+          }
           const sy = getSurfaceHeight(player.pos.x, player.pos.z);
           getSurfaceNormal(player.pos.x, player.pos.z, _normal);
           if (player.takeoffGrace <= 0 && player.pos.y <= sy && player.vel.dot(_normal) < 0) {
@@ -2478,14 +2663,14 @@
           }
         }
 
-        // Sync snowmobile object transform
+        // Sync vehicle object transform
         m.pos.copy(player.pos);
         m.vel.copy(player.vel);
         m.yaw = player.yaw;
-        updateAudio(player.vel.length(), 0, 'snowmobile', throttle);
+        updateAudio(player.vel.length(), 0, isBike ? 'bike' : 'snowmobile', throttle);
       }
 
-      // ---- MODE C2: PASSENGER ON A FRIEND'S SNOWMOBILE ----
+      // ---- MODE C2: PASSENGER ON A FRIEND'S SNOWMOBILE OR ROAD BIKE ----
       function stepPassenger(dt) {
         const drv = mp.remotes.get(player.passengerOf);
         if (!drv || drv.mode !== 'snowmobile') {
@@ -2504,7 +2689,7 @@
         const spdMs = (drv.speed || 0) / 3.6;
         player.vel.set(Math.sin(drv.yaw) * spdMs, 0, Math.cos(drv.yaw) * spdMs);
         player.gForce = 1.0;
-        updateAudio(spdMs, 0, 'snowmobile', spdMs > 5 ? 0.6 : 0.1);
+        updateAudio(spdMs, 0, drv.vehKind === 'b' ? 'bike' : 'snowmobile', spdMs > 5 ? 0.6 : 0.1);
       }
 
       // ---- MODE D: NEWTONIAN SKIING ----
@@ -2824,7 +3009,7 @@
       const _trickEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
       function updateVisuals(dt) {
-        // Update all Snowmobile meshes aligned cleanly to snow terrain
+        // Update all Snowmobile & Sport Road Bike meshes aligned cleanly to terrain
         snowmobiles.forEach(m => {
           m.mesh.position.copy(m.pos);
           getSurfaceNormal(m.pos.x, m.pos.z, _normal);
@@ -2832,8 +3017,19 @@
           _yawQuat.setFromAxisAngle(_upVec, m.yaw);
           _targetQuat.multiplyQuaternions(_slopeQuat, _yawQuat);
           m.mesh.quaternion.slerp(_targetQuat, Math.min(1, dt * 14));
-          m.skiL.rotation.y = m.steerVis;
-          m.skiR.rotation.y = m.steerVis;
+          if (m.kind === 'bike') {
+            if (player.moto !== m) {
+              m.leanVis = THREE.MathUtils.lerp(m.leanVis || 0, 0, Math.min(1, dt * 8));
+              m.wheelieVis = THREE.MathUtils.lerp(m.wheelieVis || 0, 0, Math.min(1, dt * 8));
+            }
+            m.frontPivot.rotation.y = m.steerVis;
+            m.wheelF.rotation.x = m.wheelRot || 0;
+            m.wheelR.rotation.x = m.wheelRot || 0;
+            m.bikeBody.rotation.set(-(m.wheelieVis || 0), 0, m.leanVis || 0);
+          } else {
+            m.skiL.rotation.y = m.steerVis;
+            m.skiR.rotation.y = m.steerVis;
+          }
         });
 
         // Show/hide skis on feet vs strapped to backpack
@@ -2846,29 +3042,44 @@
         if (player.mode === 'gondola') {
           skierRoot.visible = false;
         } else if (player.mode === 'snowmobile' && player.moto) {
+          const isBike = (player.moto.kind === 'bike');
           skierRoot.visible = (camMode !== 2);
           skierRoot.position.copy(player.moto.mesh.position);
           skierRoot.quaternion.copy(player.moto.mesh.quaternion);
-          skierRoot.translateY(0.45);
-          skierRoot.translateZ(-0.22);
-          skierBody.rotation.set(0, 0, -player.moto.steerVis * 0.35);
-          parts.upperGroup.position.y = 0.64;
-          parts.upperGroup.rotation.x = 0.25;
-          parts.armL.rotation.set(-0.95, 0, -0.1);
-          parts.armR.rotation.set(-0.95, 0, 0.1);
-          parts.legL.rotation.x = -0.35;
-          parts.legR.rotation.x = -0.35;
+          if (isBike) {
+            skierRoot.translateY(0.46);
+            skierRoot.translateZ(-0.24);
+            skierBody.rotation.set(-(player.moto.wheelieVis || 0) * 0.6, 0, player.moto.leanVis || 0);
+            parts.upperGroup.position.y = 0.62;
+            parts.upperGroup.rotation.x = 0.48;
+            parts.armL.rotation.set(-1.12, 0, -0.14);
+            parts.armR.rotation.set(-1.12, 0, 0.14);
+            parts.legL.rotation.x = -0.45;
+            parts.legR.rotation.x = -0.45;
+          } else {
+            skierRoot.translateY(0.45);
+            skierRoot.translateZ(-0.22);
+            skierBody.rotation.set(0, 0, -player.moto.steerVis * 0.35);
+            parts.upperGroup.position.y = 0.64;
+            parts.upperGroup.rotation.x = 0.25;
+            parts.armL.rotation.set(-0.95, 0, -0.1);
+            parts.armR.rotation.set(-0.95, 0, 0.1);
+            parts.legL.rotation.x = -0.35;
+            parts.legR.rotation.x = -0.35;
+          }
         } else if (player.mode === 'passenger' && mp.remotes.has(player.passengerOf)) {
           const drv = mp.remotes.get(player.passengerOf);
+          const isBike = (drv.vehKind === 'b');
+          const seatRef = isBike ? drv.bike.group : drv.moto.group;
           skierRoot.visible = (camMode !== 2);
           // Sit passenger cleanly behind the driver on the rear seat!
-          skierRoot.position.copy(drv.moto.group.position);
-          skierRoot.quaternion.copy(drv.moto.group.quaternion);
-          skierRoot.translateY(0.48);
-          skierRoot.translateZ(-0.96);
-          skierBody.rotation.set(0, 0, -drv.motoSteer * 0.35);
+          skierRoot.position.copy(seatRef.position);
+          skierRoot.quaternion.copy(seatRef.quaternion);
+          skierRoot.translateY(isBike ? 0.50 : 0.48);
+          skierRoot.translateZ(isBike ? -0.82 : -0.96);
+          skierBody.rotation.set(0, 0, isBike ? drv.lean : (-drv.motoSteer * 0.35));
           parts.upperGroup.position.y = 0.64;
-          parts.upperGroup.rotation.x = 0.22;
+          parts.upperGroup.rotation.x = isBike ? 0.36 : 0.22;
           parts.armL.rotation.set(-0.75, 0, -0.18);
           parts.armR.rotation.set(-0.75, 0, 0.18);
           parts.legL.rotation.x = -0.35;
@@ -2957,7 +3168,7 @@
           const eyePos = player.pos.clone().add(new THREE.Vector3(0, eyeY, 0));
           camera.position.copy(eyePos);
           camera.lookAt(eyePos.x + Math.sin(player.yaw) * 18, eyePos.y - 2.2, eyePos.z + Math.cos(player.yaw) * 18);
-          camera.fov = THREE.MathUtils.lerp(camera.fov, 76 + clamp(speed * 0.35, 0, 16), dt * 6);
+          camera.fov = THREE.MathUtils.lerp(camera.fov, 76 + clamp(speed * 0.35, 0, 22), dt * 6);
         } else {
           let camYaw = player.yaw;
           if (player.mode === 'ski' && (player.state === 'air' || player.state === 'crash' || player.state === 'grind')) {
@@ -2965,7 +3176,7 @@
           }
           const dirX = Math.sin(camYaw), dirZ = Math.cos(camYaw);
           const baseDist = player.mode === 'foot' ? 6.5 : (player.mode === 'snowmobile' || player.mode === 'passenger') ? 9.8 : 9.0;
-          const dist = camMode === 0 ? (baseDist + clamp(speed * 0.08, 0, 3.8)) : (baseDist * 0.68 + clamp(speed * 0.05, 0, 2.2));
+          const dist = camMode === 0 ? (baseDist + clamp(speed * 0.08, 0, 4.4)) : (baseDist * 0.68 + clamp(speed * 0.05, 0, 2.5));
           const height = player.mode === 'foot' ? 3.2 : (camMode === 0 ? (4.4 + (player.state === 'air' ? 0.9 : 0)) : 2.9);
 
           const desiredPos = new THREE.Vector3(player.pos.x - dirX * dist, player.pos.y + height, player.pos.z - dirZ * dist);
@@ -2982,13 +3193,13 @@
             camShake = Math.max(0, camShake - dt * 2.4);
           }
           camera.lookAt(camLookSmooth);
-          const targetFov = (camMode === 0 ? 63 : 68) + clamp((speed - 12) * 0.45, 0, 18);
+          const targetFov = (camMode === 0 ? 63 : 68) + clamp((speed - 12) * 0.48, 0, 26);
           camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 5);
         }
         camera.updateProjectionMatrix();
 
         elVignette.style.opacity = (player.mode === 'ski' || player.mode === 'snowmobile' || player.mode === 'passenger')
-          ? clamp((speed - 22) / 26, 0, 0.85).toFixed(2)
+          ? clamp((speed - 22) / 38, 0, 0.90).toFixed(2)
           : '0';
 
         // Telemetry HUD (Real 1:1 IGN Puy-Saint-Vincent altitudes!)
@@ -3001,7 +3212,10 @@
 
         let stText = 'À PIED';
         if (player.mode === 'gondola') stText = 'TÉLÉCABINE';
-        else if (player.mode === 'snowmobile') stText = player.state === 'air' ? 'SAUT MOTO' : (getInputs().shift ? 'TURBO 170' : 'MOTONEIGE');
+        else if (player.mode === 'snowmobile') {
+          const isBike = (player.moto && player.moto.kind === 'bike');
+          stText = player.state === 'air' ? 'SAUT MOTO' : isBike ? (getInputs().shift ? 'TURBO 250' : 'MOTO ROUTE') : (getInputs().shift ? 'TURBO 170' : 'MOTONEIGE');
+        }
         else if (player.mode === 'passenger') stText = 'PASSAGER';
         else if (player.mode === 'ski') {
           stText = { ground: getInputs().brake ? 'FREINAGE' : getInputs().tuck ? 'SCHUSS' : 'CARVING', air: 'EN L\'AIR', grind: 'RAIL GRIND', crash: 'WIPEOUT' }[player.state];
@@ -3157,8 +3371,10 @@
         return { sprite, canvas, tex, lastText: '' };
       }
 
-      function updateNameplate(np, name, colorCss, mode, trickText) {
-        const icon = mode === 'ski' ? '🎿' : (mode === 'snowmobile' || mode === 'passenger') ? '🛵' : mode === 'gondola' ? '🚡' : '🥾';
+      function updateNameplate(np, name, colorCss, mode, trickText, vehKind = 'm') {
+        const icon = mode === 'ski' ? '🎿'
+          : (mode === 'snowmobile' || mode === 'passenger') ? (vehKind === 'b' ? '🏍️' : '🛵')
+          : mode === 'gondola' ? '🚡' : '🥾';
         const key = `${name}|${colorCss}|${icon}|${trickText || ''}`;
         if (np.lastText === key) return;
         np.lastText = key;
@@ -3249,9 +3465,13 @@
         motoBuilt.group.visible = false;
         scene.add(motoBuilt.group);
 
+        const bikeBuilt = buildRoadBikeMesh(hex);
+        bikeBuilt.group.visible = false;
+        scene.add(bikeBuilt.group);
+
         const nameplate = createNameplateSprite();
         root.add(nameplate.sprite);
-        updateNameplate(nameplate, name, css, 'foot', '');
+        updateNameplate(nameplate, name, css, 'foot', '', 'm');
 
         scene.add(root);
 
@@ -3267,6 +3487,9 @@
           legL,
           legR,
           moto: motoBuilt,
+          bike: bikeBuilt,
+          vehKind: 'm',
+          wheelRot: 0,
           nameplate,
           pos: new THREE.Vector3(0, 20, 1898),
           targetPos: new THREE.Vector3(0, 20, 1898),
@@ -3292,6 +3515,7 @@
         if (!av) return;
         scene.remove(av.root);
         scene.remove(av.moto.group);
+        scene.remove(av.bike.group);
         av.nameplate.tex.dispose();
         mp.remotes.delete(id);
       }
@@ -3302,6 +3526,9 @@
 
       function buildLocalStatePacket() {
         const trk = (player.mode === 'ski' && player.state === 'air') ? computeTrickLabelAndPoints().label : '';
+        const isBike = (player.mode === 'snowmobile' && player.moto && player.moto.kind === 'bike');
+        const pDrv = (player.mode === 'passenger' && player.passengerOf) ? mp.remotes.get(player.passengerOf) : null;
+        const leanVal = isBike ? (player.moto.leanVis || 0) : player.carveLean;
         return {
           id: mp.myId,
           name: mp.myName,
@@ -3312,7 +3539,7 @@
           yaw: Math.round(player.yaw * 1000) / 1000,
           p: Math.round(player.airPitch * 1000) / 1000,
           r: Math.round(player.airRoll * 1000) / 1000,
-          ln: Math.round(player.carveLean * 100) / 100,
+          ln: Math.round(leanVal * 100) / 100,
           cr: Math.round(player.crouch * 100) / 100,
           m: player.mode,
           st: player.state,
@@ -3321,7 +3548,8 @@
           trk,
           wp: Math.round(player.walkPhase * 100) / 100,
           ms: player.moto ? Math.round(player.moto.steerVis * 100) / 100 : 0,
-          po: player.passengerOf || ''
+          po: player.passengerOf || '',
+          vk: (isBike || (pDrv && pDrv.vehKind === 'b')) ? 'b' : 'm'
         };
       }
 
@@ -3353,8 +3581,9 @@
         av.walkPhase = s.wp || 0;
         av.motoSteer = s.ms || 0;
         av.passengerOf = s.po || '';
+        av.vehKind = s.vk || 'm';
         av.lastSeen = performance.now();
-        updateNameplate(av.nameplate, av.name, PLAYER_CSS[av.colorIdx % PLAYER_CSS.length], av.mode, av.trick);
+        updateNameplate(av.nameplate, av.name, PLAYER_CSS[av.colorIdx % PLAYER_CSS.length], av.mode, av.trick, av.vehKind);
       }
 
       function teleportToFriend(id) {
@@ -3656,12 +3885,14 @@
 
           const isSki  = av.mode === 'ski';
           const isMoto = av.mode === 'snowmobile';
+          const isBike = isMoto && (av.vehKind === 'b');
           const isGond = av.mode === 'gondola';
 
           av.root.visible = !isGond;
           av.skiGroup.visible = isSki;
           av.backSkis.visible = !isSki;
-          av.moto.group.visible = isMoto;
+          av.moto.group.visible = isMoto && !isBike;
+          av.bike.group.visible = isBike;
 
           // Scale nameplate slightly with camera distance so friends stay readable across the massif!
           const camDist = camera.position.distanceTo(av.pos);
@@ -3670,35 +3901,51 @@
           av.nameplate.sprite.position.y = 2.6 + npScale * 0.35;
 
           if (isMoto) {
-            av.moto.group.position.copy(av.pos);
+            const vehGroup = isBike ? av.bike.group : av.moto.group;
+            vehGroup.position.copy(av.pos);
             getSurfaceNormal(av.pos.x, av.pos.z, _remNormal);
             _remSlopeQ.setFromUnitVectors(_upVec, _remNormal);
             _remYawQ.setFromAxisAngle(_upVec, av.yaw);
             _remTargetQ.multiplyQuaternions(_remSlopeQ, _remYawQ);
-            av.moto.group.quaternion.slerp(_remTargetQ, lerpRot);
-            av.moto.skiPivotL.rotation.y = av.motoSteer;
-            av.moto.skiPivotR.rotation.y = av.motoSteer;
+            vehGroup.quaternion.slerp(_remTargetQ, lerpRot);
+            if (isBike) {
+              av.bike.frontPivot.rotation.y = av.motoSteer;
+              av.bike.body.rotation.z = av.lean;
+              av.wheelRot = (av.wheelRot || 0) + (av.speed / 3.6) * dt / 0.38;
+              av.bike.wheelF.rotation.x = av.wheelRot;
+              av.bike.wheelR.rotation.x = av.wheelRot;
+            } else {
+              av.moto.skiPivotL.rotation.y = av.motoSteer;
+              av.moto.skiPivotR.rotation.y = av.motoSteer;
+            }
 
-            av.root.position.copy(av.moto.group.position);
-            av.root.quaternion.copy(av.moto.group.quaternion);
-            av.root.translateY(0.45);
-            av.root.translateZ(-0.22);
-            av.body.rotation.set(0, 0, -av.motoSteer * 0.3);
-            av.legL.rotation.x = -0.35; av.legR.rotation.x = -0.35;
+            av.root.position.copy(vehGroup.position);
+            av.root.quaternion.copy(vehGroup.quaternion);
+            av.root.translateY(isBike ? 0.46 : 0.45);
+            av.root.translateZ(isBike ? -0.24 : -0.22);
+            av.body.rotation.set(0, 0, isBike ? av.lean : (-av.motoSteer * 0.3));
+            av.upper.rotation.x = isBike ? 0.46 : 0.25;
+            av.legL.rotation.x = isBike ? -0.45 : -0.35; av.legR.rotation.x = isBike ? -0.45 : -0.35;
           } else if (av.mode === 'passenger') {
-            // Remote passenger riding on our local snowmobile OR another friend's snowmobile!
-            let seatRef = null;
+            // Remote passenger riding on our local vehicle OR another friend's snowmobile / road bike!
+            let seatRef = null, seatIsBike = false, seatLean = 0;
             if (av.passengerOf === mp.myId && player.mode === 'snowmobile' && player.moto) {
               seatRef = player.moto.mesh;
+              seatIsBike = (player.moto.kind === 'bike');
+              seatLean = seatIsBike ? (player.moto.leanVis || 0) : 0;
             } else if (mp.remotes.has(av.passengerOf)) {
-              seatRef = mp.remotes.get(av.passengerOf).moto.group;
+              const drv = mp.remotes.get(av.passengerOf);
+              seatIsBike = (drv.vehKind === 'b');
+              seatRef = seatIsBike ? drv.bike.group : drv.moto.group;
+              seatLean = seatIsBike ? drv.lean : 0;
             }
             if (seatRef) {
               av.root.position.copy(seatRef.position);
               av.root.quaternion.copy(seatRef.quaternion);
-              av.root.translateY(0.48);
-              av.root.translateZ(-0.96);
-              av.body.rotation.set(0, 0, 0);
+              av.root.translateY(seatIsBike ? 0.50 : 0.48);
+              av.root.translateZ(seatIsBike ? -0.82 : -0.96);
+              av.body.rotation.set(0, 0, seatLean);
+              av.upper.rotation.x = seatIsBike ? 0.36 : 0.22;
               av.legL.rotation.x = -0.35; av.legR.rotation.x = -0.35;
             } else {
               av.root.position.copy(av.pos);
