@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOUNTAIN PARK — Prototype Ski (Steep Feeling)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #8ec5fc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+    }
+
+    /* Speed lines overlay */
+    #speed-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 52%, rgba(255,255,255,0.22) 100%);
+      opacity: 0;
+      transition: opacity 0.12s linear;
+    }
+
+    /* HUD */
+    .hud-top-left {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .title-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(12, 22, 38, 0.58);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px 14px;
+      border-radius: 12px;
+      width: fit-content;
+    }
+    .title-badge h1 {
+      font-size: 14px;
+      letter-spacing: 2px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    .zone-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: #ff6b35;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .score-box {
+      background: rgba(12, 22, 38, 0.52);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 10px 14px;
+      border-radius: 12px;
+      min-width: 190px;
+    }
+    .score-label {
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      opacity: 0.7;
+    }
+    .score-value {
+      font-size: 28px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .best-line {
+      font-size: 11px;
+      opacity: 0.78;
+      margin-top: 2px;
+    }
+
+    /* Center trick display */
+    #trick-feed {
+      position: fixed;
+      top: 15%;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    #trick-live {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.55);
+      color: #ffe066;
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity 0.12s, transform 0.12s;
+    }
+    #trick-live.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+    #trick-points {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+    #trick-points.active { opacity: 1; }
+    #trick-toast {
+      margin-top: 6px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    #trick-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #trick-toast.good { background: rgba(34, 197, 94, 0.9); color: #fff; }
+    #trick-toast.epic { background: rgba(245, 158, 11, 0.95); color: #fff; }
+    #trick-toast.fail { background: rgba(239, 68, 68, 0.92); color: #fff; }
+
+    /* Jump charge bar */
+    #charge-wrap {
+      position: fixed;
+      bottom: 112px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 140px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(10, 20, 35, 0.55);
+      border: 1px solid rgba(255,255,255,0.28);
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.1s;
+      pointer-events: none;
+    }
+    #charge-wrap.visible { opacity: 1; }
+    #charge-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #fde047, #f97316);
+      border-radius: 999px;
+    }
+
+    /* Bottom-right telemetry */
+    .hud-bottom-right {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .speed-card {
+      background: rgba(12, 22, 38, 0.62);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 16px;
+      padding: 12px 18px;
+      text-align: right;
+      min-width: 145px;
+    }
+    .speed-num {
+      font-size: 46px;
+      font-weight: 900;
+      line-height: 0.95;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -1px;
+    }
+    .speed-unit {
+      font-size: 11px;
+      letter-spacing: 2px;
+      opacity: 0.72;
+      margin-top: 4px;
+    }
+    .meta-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .meta-pill {
+      background: rgba(12, 22, 38, 0.54);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .meta-pill span {
+      opacity: 0.65;
+      font-weight: 600;
+      margin-right: 6px;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    /* Top-right controls / drop points / tuning */
+    .hud-top-right {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .hud-btn {
+      background: rgba(12, 22, 38, 0.62);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .hud-btn:hover { background: rgba(30, 52, 84, 0.85); }
+    .hud-btn:active { transform: scale(0.96); }
+    .hud-btn.active {
+      background: #ff6b35;
+      border-color: rgba(255,255,255,0.45);
+    }
+
+    /* Tuning drawer */
+    #tuning-panel {
+      width: 270px;
+      background: rgba(10, 18, 32, 0.84);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px;
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    }
+    #tuning-panel.open { display: flex; }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #93c5fd;
+    }
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .preset-btn {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .preset-btn:hover { background: rgba(255,255,255,0.2); }
+    .preset-btn.selected { background: #38bdf8; color: #082032; border-color: #7dd3fc; }
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      opacity: 0.9;
+    }
+    .slider-group input[type="range"] {
+      width: 100%;
+      accent-color: #ff6b35;
+      cursor: pointer;
+    }
+
+    /* Bottom-left controls hint */
+    .hud-bottom-left {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      background: rgba(12, 22, 38, 0.52);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 11.5px;
+      line-height: 1.65;
+      pointer-events: none;
+    }
+    .key {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 5px;
+      padding: 0 5px;
+      font-weight: 800;
+      font-size: 10.5px;
+      margin-right: 3px;
+    }
+
+    /* Error fallback if offline & CDN fails */
+    #error-banner {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      z-index: 999;
+      padding: 24px;
+      text-align: center;
+    }
+    #error-banner div {
+      max-width: 460px;
+      background: #1e293b;
+      padding: 24px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="speed-vignette"></div>
+
+  <!-- Top Left: Title & Score -->
+  <div class="hud-top-left">
+    <div class="title-badge">
+      <h1>Mountain Park</h1>
+      <span class="zone-pill" id="zone-name">Sommet</span>
+    </div>
+    <div class="score-box">
+      <div class="score-label">Score de descente</div>
+      <div class="score-value" id="score-val">0</div>
+      <div class="best-line">Meilleur trick : <strong id="best-val">0</strong></div>
+    </div>
+  </div>
+
+  <!-- Center: Tricks & Landing Feedback -->
+  <div id="trick-feed">
+    <div id="trick-live">360 + INDY GRAB</div>
+    <div id="trick-points">+850</div>
+    <div id="trick-toast">STOMPED!</div>
+  </div>
+
+  <!-- Jump Charge -->
+  <div id="charge-wrap"><div id="charge-bar"></div></div>
+
+  <!-- Top Right: Drop-ins & Feeling Panel -->
+  <div class="hud-top-right">
+    <div class="btn-row">
+      <button class="hud-btn active" data-spawn="0" title="Touche 1">1 · Sommet</button>
+      <button class="hud-btn" data-spawn="1" title="Touche 2">2 · Snowpark</button>
+      <button class="hud-btn" data-spawn="2" title="Touche 3">3 · Big Air</button>
+      <button class="hud-btn" data-spawn="3" title="Touche 4">4 · Halfpipe</button>
+    </div>
+    <div class="btn-row">
+      <button class="hud-btn" id="btn-cam">Cam : Chase (C)</button>
+      <button class="hud-btn" id="btn-audio">Son : ON (M)</button>
+      <button class="hud-btn" id="btn-tune">⚙ Feeling (Tab)</button>
+    </div>
+
+    <div id="tuning-panel">
+      <div class="panel-header">
+        <span>Réglages Feeling</span>
+        <span style="opacity:0.6;font-size:10px;">Temps réel</span>
+      </div>
+      <div class="preset-row">
+        <button class="preset-btn selected" data-preset="steep">Steep</button>
+        <button class="preset-btn" data-preset="arcade">Arcade</button>
+        <button class="preset-btn" data-preset="sim">Lourd</button>
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Accroche Carving</span><strong id="val-grip">7.5</strong></div>
+        <input type="range" id="sl-grip" min="2.5" max="15" step="0.5" value="7.5" />
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Puissance du Saut (Pop)</span><strong id="val-pop">13.5</strong></div>
+        <input type="range" id="sl-pop" min="7" max="22" step="0.5" value="13.5" />
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Gravité</span><strong id="val-grav">24</strong></div>
+        <input type="range" id="sl-grav" min="14" max="36" step="1" value="24" />
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Vitesse Rotation Air</span><strong id="val-spin">1.0</strong></div>
+        <input type="range" id="sl-spin" min="0.5" max="1.9" step="0.1" value="1.0" />
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Vitesse Max (Glisse)</span><strong id="val-speed">1.0</strong></div>
+        <input type="range" id="sl-speed" min="0.7" max="1.5" step="0.05" value="1.0" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Left: Controls -->
+  <div class="hud-bottom-left">
+    <div><span class="key">Q/D</span> ou <span class="key">A/D</span> / <span class="key">←→</span> Carve &amp; Spin en l'air</div>
+    <div><span class="key">Z/W</span> ou <span class="key">↑</span> Schuss (Tuck) / Frontflip &nbsp;·&nbsp; <span class="key">S</span> / <span class="key">↓</span> Freiner / Backflip</div>
+    <div><span class="key">Espace</span> Maintenir = charger, relâcher = Sauter (Pop)</div>
+    <div><span class="key">Shift</span> / <span class="key">E</span> Grab en l'air &nbsp;·&nbsp; <span class="key">R</span> Respawn &nbsp;·&nbsp; <span class="key">1-4</span> Zones &nbsp;·&nbsp; <span class="key">C</span> Caméra</div>
+  </div>
+
+  <!-- Bottom Right: Speed & Altitude -->
+  <div class="hud-bottom-right">
+    <div class="meta-stack">
+      <div class="meta-pill"><span>Alt</span><strong id="alt-val">2450 m</strong></div>
+      <div class="meta-pill"><span>Air</span><strong id="air-val">0.0 s</strong></div>
+      <div class="meta-pill"><span>État</span><strong id="state-val">GLISSE</strong></div>
+    </div>
+    <div class="speed-card">
+      <div class="speed-num" id="speed-val">0</div>
+      <div class="speed-unit">KM / H</div>
+    </div>
+  </div>
+
+  <div id="error-banner">
+    <div>
+      <h2 style="margin-bottom:10px;">Three.js n'a pas pu charger</h2>
+      <p style="font-size:14px;opacity:0.85;line-height:1.5;">
+        Ce prototype charge Three.js depuis un CDN (jsdelivr/unpkg). Vérifie ta connexion internet puis recharge la page.
+      </p>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"
+          onerror="loadFallbackThree()"></script>
+  <script>
+    function loadFallbackThree() {
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/three@0.146.0/build/three.min.js';
+      s.onload = () => initGame();
+      s.onerror = () => {
+        document.getElementById('error-banner').style.display = 'flex';
+      };
+      document.head.appendChild(s);
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.THREE) initGame();
+    });
+
+    function initGame() {
+      if (window.__mountainParkStarted) return;
+      window.__mountainParkStarted = true;
+
+      // ============================================================
+      // 1. TUNING / FEELING PARAMETERS
+      // ============================================================
+      const tuning = {
+        carveGrip: 7.5,
+        popPower: 13.5,
+        gravity: 24.0,
+        airSpinMult: 1.0,
+        speedMult: 1.0,
+        autoLevel: true
+      };
+
+      const PRESETS = {
+        steep:  { carveGrip: 7.5, popPower: 13.5, gravity: 24, airSpinMult: 1.0, speedMult: 1.0 },
+        arcade: { carveGrip: 11.5, popPower: 17.5, gravity: 20, airSpinMult: 1.45, speedMult: 1.2 },
+        sim:    { carveGrip: 5.0, popPower: 10.5, gravity: 30, airSpinMult: 0.75, speedMult: 0.9 }
+      };
+
+      // ============================================================
+      // 2. MOUNTAIN LAYOUT, FEATURES, JUMPS, RAILS, SPAWNS
+      // ============================================================
+      const MOUNTAIN_LENGTH = 2350;
+      const MOUNTAIN_HALF_W = 230;
+
+      // Snowpark Kickers (ramp + flat/gap + clean lip)
+      // Each kicker lifts the snow surface smoothly and has a matching crisp 3D mesh
+      const KICKERS = [
+        // Warmup rollers / medium park line
+        { name: 'Petit Kicker',  x: 0,    z: 210,  w: 14, len: 20, h: 3.4, color: 0x38bdf8 },
+        { name: 'Park Hip',      x: -18,  z: 330,  w: 16, len: 24, h: 4.8, color: 0xf97316 },
+        { name: 'Tabletop Pro',  x: 10,   z: 455,  w: 16, len: 26, h: 5.6, color: 0x38bdf8 },
+        { name: 'Step-Up',       x: -6,   z: 590,  w: 18, len: 28, h: 6.4, color: 0xf97316 },
+
+        // BIG AIR ZONE (z: 750 - 1100)
+        { name: 'Mega Big Air',  x: 0,    z: 830,  w: 24, len: 36, h: 11.5, color: 0xef4444 },
+        { name: 'Side Boot',     x: 42,   z: 865,  w: 15, len: 24, h: 6.2, color: 0x38bdf8 },
+        { name: 'Canyon Sender', x: -12,  z: 1030, w: 22, len: 34, h: 9.8, color: 0xef4444 },
+
+        // Lower Freeride / Finish Jumps
+        { name: 'Pipe Exit Pop', x: 0,    z: 1715, w: 18, len: 24, h: 5.5, color: 0x22c55e },
+        { name: 'Chalet Finale', x: 0,    z: 1920, w: 22, len: 30, h: 8.0, color: 0xf59e0b },
+
+        // Off-piste natural lips
+        { name: 'Natural Lip L', x: -72,  z: 420,  w: 16, len: 22, h: 5.2, color: 0x94a3b8 },
+        { name: 'Natural Lip R', x: 76,   z: 670,  w: 18, len: 26, h: 6.5, color: 0x94a3b8 }
+      ];
+
+      // Grindable Rails & Boxes (defined by x0, z0 -> x1, z1, heightOffset above snow)
+      const RAILS = [
+        { name: 'Box Débutant',  x0: 18,  z0: 255, x1: 18,  z1: 295, hOff: 0.75, width: 1.5, color: 0xfacc15, isBox: true },
+        { name: 'Down Rail',     x0: -14, z0: 385, x1: -10, z1: 428, hOff: 1.15, width: 0.35, color: 0xef4444, isBox: false },
+        { name: 'Rail Long',     x0: 22,  z0: 515, x1: 18,  z1: 568, hOff: 1.25, width: 0.35, color: 0x38bdf8, isBox: false },
+        { name: 'Funbox Park',   x0: -20, z0: 660, x1: -20, z1: 705, hOff: 0.9,  width: 1.8, color: 0x22c55e, isBox: true },
+        { name: 'Rail Big Air',  x0: -32, z0: 935, x1: -26, z1: 985, hOff: 1.25, width: 0.35, color: 0xf97316, isBox: false },
+        { name: 'Rail Sortie',   x0: 14,  z0: 1775, x1: 10, z1: 1835, hOff: 1.2, width: 0.35, color: 0xef4444, isBox: false },
+        { name: 'Box Finale',    x0: -16, z0: 1800, x1: -16, z1: 1850, hOff: 0.85, width: 1.7, color: 0xfacc15, isBox: true }
+      ];
+
+      // Drop-in points (1-4)
+      const SPAWNS = [
+        { name: 'Sommet',   x: 0,  z: 28,   yaw: 0 },
+        { name: 'Snowpark', x: 0,  z: 165,  yaw: 0 },
+        { name: 'Big Air',  x: 0,  z: 735,  yaw: 0 },
+        { name: 'Halfpipe', x: 0,  z: 1175, yaw: 0 }
+      ];
+
+      let currentSpawnIndex = 0;
+
+      // Smooth helper
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      function smoothstep(edge0, edge1, x) {
+        const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+
+      // Base mountain height (without kickers)
+      function getBaseTerrainHeight(x, z) {
+        // Varying downhill profile: steep summit -> park -> steep big air drop -> pipe -> flat finish
+        let y = 520;
+        if (z < 0) {
+          y += -z * 0.45;
+        } else {
+          // Piecewise smooth slope integral approximation
+          y -= z * 0.255;
+          // Extra steep drop at summit (0..180)
+          y -= 22 * smoothstep(0, 180, z);
+          // Extra steep speed drop before Big Air (700..900)
+          y -= 36 * smoothstep(700, 920, z);
+          // Gentle runout at bottom (2020..2350)
+          const runout = smoothstep(2000, 2280, z);
+          y += runout * (z - 2000) * 0.21;
+        }
+
+        // Canyon side walls (natural bowl that funnels you back toward the mountain)
+        const absX = Math.abs(x);
+        const bowl = Math.pow(Math.max(0, absX - 55) / 110, 2.15) * 42;
+        y += bowl;
+
+        // Organic alpine hills & rollers (damped inside the central groomed snowpark corridor)
+        const parkClear = smoothstep(26, 75, absX);
+        const organic =
+          Math.sin(x * 0.028 + z * 0.011) * 5.2 +
+          Math.cos(x * 0.062 - z * 0.021) * 2.3 +
+          Math.sin(z * 0.018) * 1.8 * (1 - parkClear * 0.5);
+        y += organic * (0.22 + 0.78 * parkClear);
+
+        // Sculpted Halfpipe section (z: 1190 .. 1640)
+        const pipeMask = smoothstep(1180, 1235, z) * (1 - smoothstep(1600, 1660, z));
+        if (pipeMask > 0.001) {
+          const pipeHalfW = 24;
+          const flatBottom = 7;
+          const d = Math.abs(x);
+          let pipeY = 0;
+          if (d < pipeHalfW) {
+            // Smooth U-shape walls
+            const wallT = clamp((d - flatBottom) / (pipeHalfW - flatBottom), 0, 1);
+            pipeY = (Math.pow(wallT, 2.3) * 10.5) - 6.5;
+          } else {
+            // Outer deck gently blends back
+            const deckT = smoothstep(pipeHalfW, pipeHalfW + 18, d);
+            pipeY = (1 - deckT) * 4.0;
+          }
+          y += pipeY * pipeMask;
+        }
+
+        // Landing bowls after major kickers (subtle dip then clean downslope)
+        return y;
+      }
+
+      // Single kicker surface lift
+      function evalKickerLift(k, x, z) {
+        const dx = Math.abs(x - k.x);
+        const halfW = k.w * 0.5;
+        if (dx > halfW + 3.0) return 0;
+
+        // z relative to start of ramp
+        const zStart = k.z - k.len;
+        const zLip = k.z;
+        const zBackEnd = k.z + 5.5; // steep back wall after takeoff lip
+        if (z < zStart || z > zBackEnd) return 0;
+
+        const sideMask = 1 - smoothstep(halfW - 1.2, halfW + 2.5, dx);
+        if (z <= zLip) {
+          // Smoothly curving ski-jump transition (quadratic-cubic ramp up to crisp lip)
+          const t = (z - zStart) / k.len;
+          const profile = Math.pow(t, 1.85);
+          return k.h * profile * sideMask;
+        } else {
+          // Sharp drop off the back of the lip so you fly into air!
+          const t = (z - zLip) / (zBackEnd - zLip);
+          const drop = Math.pow(1 - t, 2.4);
+          return k.h * drop * sideMask;
+        }
+      }
+
+      // Full physical surface height
+      function getSurfaceHeight(x, z) {
+        let y = getBaseTerrainHeight(x, z);
+        for (let i = 0; i < KICKERS.length; i++) {
+          const lift = evalKickerLift(KICKERS[i], x, z);
+          if (lift > 0) y += lift;
+        }
+        return y;
+      }
+
+      // Surface normal via central finite differences
+      const _tmpNormal = new THREE.Vector3();
+      function getSurfaceNormal(x, z, out = _tmpNormal) {
+        const eps = 0.65;
+        const hL = getSurfaceHeight(x - eps, z);
+        const hR = getSurfaceHeight(x + eps, z);
+        const hD = getSurfaceHeight(x, z - eps);
+        const hU = getSurfaceHeight(x, z + eps);
+        out.set(hL - hR, 2 * eps, hD - hU).normalize();
+        return out;
+      }
+
+      function getZoneName(z) {
+        if (z < 155) return 'Sommet Alpin';
+        if (z < 710) return 'Snowpark Line';
+        if (z < 1160) return 'Big Air Arena';
+        if (z < 1680) return 'Halfpipe Canyon';
+        if (z < 2040) return 'Descente Finale';
+        return 'Village / Chalet';
+      }
+
+      // ============================================================
+      // 3. THREE.JS SCENE, LIGHTING, SKY
+      // ============================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x9fd3ff);
+      scene.fog = new THREE.FogExp2(0xc4e2fb, 0.00145);
+
+      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.2, 1600);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      container.appendChild(renderer.domElement);
+
+      // Crisp Alpine Sunlight + Cool Snow Bounce
+      const hemiLight = new THREE.HemisphereLight(0xdff2ff, 0x6f96c4, 0.78);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff6e5, 1.15);
+      sunLight.position.set(120, 220, -60);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      const dShadow = 85;
+      sunLight.shadow.camera.left = -dShadow;
+      sunLight.shadow.camera.right = dShadow;
+      sunLight.shadow.camera.top = dShadow;
+      sunLight.shadow.camera.bottom = -dShadow;
+      sunLight.shadow.camera.near = 20;
+      sunLight.shadow.camera.far = 520;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+      scene.add(sunLight.target);
+
+      // Sun Disc + Distant Alpine Peaks (pure primitives for Steep horizon vibe)
+      const sunDisc = new THREE.Mesh(
+        new THREE.SphereGeometry(28, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfff8d6, fog: false })
+      );
+      sunDisc.position.set(420, 480, 900);
+      scene.add(sunDisc);
+
+      function buildDistantPeaks() {
+        const peakGroup = new THREE.Group();
+        const peakMat = new THREE.MeshStandardMaterial({
+          color: 0xdcebf9,
+          roughness: 0.9,
+          flatShading: true
+        });
+        const rockMat = new THREE.MeshStandardMaterial({
+          color: 0x6e85a1,
+          roughness: 0.95,
+          flatShading: true
+        });
+        const peakConfigs = [
+          [-480, 120, 500, 220, 310],
+          [520,  110, 620, 250, 340],
+          [-520, -10, 1300, 260, 380],
+          [540,  -30, 1450, 280, 400],
+          [-320, -280, 2550, 340, 460],
+          [240,  -260, 2680, 360, 510],
+          [0,    -290, 2780, 390, 480]
+        ];
+        peakConfigs.forEach(([px, py, pz, r, h]) => {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), rockMat);
+          cone.position.set(px, py, pz);
+          peakGroup.add(cone);
+
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.56, h * 0.56, 6), peakMat);
+          cap.position.set(px, py + h * 0.225, pz);
+          peakGroup.add(cap);
+        });
+        scene.add(peakGroup);
+      }
+      buildDistantPeaks();
+
+      // ============================================================
+      // 4. TERRAIN MESH + PRIMITIVE SNOWPARK PROPS
+      // ============================================================
+      function buildTerrain() {
+        const segX = 148;
+        const segZ = 520;
+        const width = MOUNTAIN_HALF_W * 2;
+        const length = MOUNTAIN_LENGTH + 120;
+        const zMin = -60;
+
+        const geo = new THREE.PlaneGeometry(width, length, segX, segZ);
+        geo.rotateX(-Math.PI / 2);
+
+        const pos = geo.attributes.position;
+        const colors = new Float32Array(pos.count * 3);
+        const colSnow = new THREE.Color(0xf6faff);
+        const colPark = new THREE.Color(0xe6f2ff);
+        const colPipe = new THREE.Color(0xd7ecff);
+        const colRock = new THREE.Color(0x7c8ca1);
+        const colLip  = new THREE.Color(0x38bdf8);
+        const tmpCol = new THREE.Color();
+        const nrm = new THREE.Vector3();
+
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i) + length / 2 + zMin;
+          pos.setZ(i, z);
+
+          const y = getSurfaceHeight(x, z);
+          pos.setY(i, y);
+
+          getSurfaceNormal(x, z, nrm);
+
+          // Determine vertex tint
+          tmpCol.copy(colSnow);
+
+          // Subtle groomed snowpark lane tint
+          if (Math.abs(x) < 30 && z > 140 && z < 1980) {
+            tmpCol.lerp(colPark, 0.45);
+          }
+
+          // Halfpipe blue ice-groomed walls
+          if (z > 1190 && z < 1650 && Math.abs(x) < 26) {
+            tmpCol.lerp(colPipe, 0.65);
+            if (Math.abs(Math.abs(x) - 22.5) < 1.8) {
+              tmpCol.lerp(colLip, 0.55); // coping stripe!
+            }
+          }
+
+          // Steep cliff sides look rocky
+          const steepness = 1 - nrm.y;
+          if (steepness > 0.24 && Math.abs(x) > 45) {
+            tmpCol.lerp(colRock, clamp((steepness - 0.24) * 4.0, 0, 0.85));
+          }
+
+          // Subtle snow variation
+          const grain = (Math.sin(x * 0.25) * Math.cos(z * 0.25)) * 0.015;
+          colors[i * 3]     = clamp(tmpCol.r + grain, 0, 1);
+          colors[i * 3 + 1] = clamp(tmpCol.g + grain, 0, 1);
+          colors[i * 3 + 2] = clamp(tmpCol.b + grain, 0, 1);
+        }
+
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+
+        const mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.78,
+          metalness: 0.02
+        });
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+      }
+      buildTerrain();
+
+      // Visual markers for Kickers (lip paint, banners, landing zone chevrons)
+      function buildKickerMarkers() {
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+
+        KICKERS.forEach(k => {
+          // Crisp high-res snow mesh for each kicker so takeoff lips match physics to the centimeter
+          const kW = k.w + 6.5;
+          const kL = k.len + 8.0;
+          const kGeo = new THREE.PlaneGeometry(kW, kL, 14, 18);
+          kGeo.rotateX(-Math.PI / 2);
+          const kPos = kGeo.attributes.position;
+          for (let i = 0; i < kPos.count; i++) {
+            const vx = k.x + kPos.getX(i);
+            const vz = (k.z - k.len * 0.5 + 2.5) + kPos.getZ(i);
+            kPos.setXYZ(i, vx, getSurfaceHeight(vx, vz) + 0.03, vz);
+          }
+          kGeo.computeVertexNormals();
+          const kMesh = new THREE.Mesh(
+            kGeo,
+            new THREE.MeshStandardMaterial({ color: 0xf4f9ff, roughness: 0.72, metalness: 0.02 })
+          );
+          kMesh.receiveShadow = true;
+          scene.add(kMesh);
+
+          const accentMat = new THREE.MeshStandardMaterial({
+            color: k.color,
+            roughness: 0.45,
+            emissive: k.color,
+            emissiveIntensity: 0.12
+          });
+
+          // Painted snow lip stripe across the takeoff edge
+          const lipSegs = 8;
+          const lipPts = [];
+          for (let i = 0; i <= lipSegs; i++) {
+            const tx = k.x - k.w * 0.48 + (i / lipSegs) * (k.w * 0.96);
+            const ty = getSurfaceHeight(tx, k.z - 0.4) + 0.08;
+            lipPts.push(new THREE.Vector3(tx, ty, k.z - 0.4));
+          }
+          const lipCurve = new THREE.CatmullRomCurve3(lipPts);
+          const lipMesh = new THREE.Mesh(
+            new THREE.TubeGeometry(lipCurve, 12, 0.22, 6, false),
+            accentMat
+          );
+          scene.add(lipMesh);
+
+          // Two flags flanking the takeoff lip
+          [-1, 1].forEach(side => {
+            const fx = k.x + side * (k.w * 0.5 + 1.2);
+            const fz = k.z - 0.8;
+            const fy = getSurfaceHeight(fx, fz);
+
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.4, 6), poleMat);
+            pole.position.set(fx, fy + 2.2, fz);
+            pole.castShadow = true;
+            scene.add(pole);
+
+            const flag = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 0.08), accentMat);
+            flag.position.set(fx + side * 0.8, fy + 3.85, fz);
+            flag.castShadow = true;
+            scene.add(flag);
+          });
+
+          // Side approach guide poles
+          [-1, 1].forEach(side => {
+            const fx = k.x + side * (k.w * 0.5 + 1.4);
+            const fz = k.z - k.len * 0.75;
+            const fy = getSurfaceHeight(fx, fz);
+            const marker = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 6), whiteMat);
+            marker.position.set(fx, fy + 1.1, fz);
+            scene.add(marker);
+          });
+        });
+      }
+      buildKickerMarkers();
+
+      // Build Grindable Rails & Funboxes (and store 3D endpoints for exact grinding physics!)
+      const railRuntime = [];
+      function buildRails() {
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.4 });
+        const topBoxMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.2 });
+
+        RAILS.forEach(r => {
+          const y0 = getSurfaceHeight(r.x0, r.z0) + r.hOff;
+          const y1 = getSurfaceHeight(r.x1, r.z1) + r.hOff;
+          const p0 = new THREE.Vector3(r.x0, y0, r.z0);
+          const p1 = new THREE.Vector3(r.x1, y1, r.z1);
+          const dir = new THREE.Vector3().subVectors(p1, p0);
+          const len = dir.length();
+          const dirNorm = dir.clone().normalize();
+          const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+
+          const railMat = new THREE.MeshStandardMaterial({
+            color: r.color,
+            roughness: 0.28,
+            metalness: 0.65
+          });
+
+          if (r.isBox) {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(r.width, 0.35, len), railMat);
+            box.position.copy(mid);
+            box.lookAt(p1);
+            box.castShadow = true;
+            box.receiveShadow = true;
+            scene.add(box);
+
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(r.width * 0.84, 0.06, len), topBoxMat);
+            deck.position.copy(mid).add(new THREE.Vector3(0, 0.19, 0));
+            deck.lookAt(p1.clone().add(new THREE.Vector3(0, 0.19, 0)));
+            scene.add(deck);
+          } else {
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, len, 10), railMat);
+            bar.position.copy(mid);
+            bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirNorm);
+            bar.castShadow = true;
+            scene.add(bar);
+          }
+
+          // Support legs
+          const legCount = Math.max(2, Math.floor(len / 12) + 1);
+          for (let i = 0; i < legCount; i++) {
+            const t = i / (legCount - 1);
+            const lx = r.x0 + (r.x1 - r.x0) * t;
+            const lz = r.z0 + (r.z1 - r.z0) * t;
+            const lyTop = y0 + (y1 - y0) * t;
+            const lyBot = getSurfaceHeight(lx, lz) - 0.5;
+            const lh = Math.max(0.5, lyTop - lyBot);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, lh, 6), legMat);
+            leg.position.set(lx, lyBot + lh * 0.5, lz);
+            scene.add(leg);
+          }
+
+          railRuntime.push({
+            name: r.name,
+            p0,
+            p1,
+            dir: dirNorm,
+            len,
+            width: r.width,
+            isBox: r.isBox
+          });
+        });
+      }
+      buildRails();
+
+      // Primitive Trees, Rocks, Start Gate & Bottom Chalet
+      const obstacles = []; // { x, z, r, type }
+
+      function buildEnvironmentProps() {
+        // Start Gate at Summit
+        const gateZ = 34;
+        const gateY = getSurfaceHeight(0, gateZ);
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4a2d, roughness: 0.85 });
+        const bannerMat = new THREE.MeshStandardMaterial({ color: 0xff6b35, roughness: 0.5 });
+
+        [-7, 7].forEach(gx => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.2, 0.6), woodMat);
+          post.position.set(gx, getSurfaceHeight(gx, gateZ) + 3.0, gateZ);
+          post.castShadow = true;
+          scene.add(post);
+        });
+        const topBeam = new THREE.Mesh(new THREE.BoxGeometry(15.2, 1.3, 0.5), bannerMat);
+        topBeam.position.set(0, gateY + 5.6, gateZ);
+        topBeam.castShadow = true;
+        scene.add(topBeam);
+
+        // Simple Chalet / Lodge at Bottom (z = 2135)
+        const cz = 2145;
+        const cy = getSurfaceHeight(0, cz);
+        const chalet = new THREE.Group();
+        const walls = new THREE.Mesh(new THREE.BoxGeometry(22, 8, 14), woodMat);
+        walls.position.y = 4;
+        walls.castShadow = true;
+        walls.receiveShadow = true;
+        chalet.add(walls);
+
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(17.5, 6.5, 4),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 })
+        );
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 11.2;
+        roof.castShadow = true;
+        chalet.add(roof);
+
+        const winMat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.75
+        });
+        [-5, 0, 5].forEach(wx => {
+          const w = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.2, 0.3), winMat);
+          w.position.set(wx, 4.2, -7.05);
+          chalet.add(w);
+        });
+        chalet.position.set(0, cy - 0.5, cz);
+        scene.add(chalet);
+        obstacles.push({ x: 0, z: cz, r: 12, type: 'chalet' });
+
+        // Instanced Low-Poly Pine Trees (fast rendering!)
+        const trunkGeo = new THREE.CylinderGeometry(0.32, 0.5, 2.8, 6);
+        const foliage1Geo = new THREE.ConeGeometry(2.6, 5.2, 6);
+        const foliage2Geo = new THREE.ConeGeometry(2.0, 4.4, 6);
+        const snowCapGeo = new THREE.ConeGeometry(1.35, 2.8, 6);
+
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+        const pineMat  = new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.85, flatShading: true });
+        const capMat   = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.8, flatShading: true });
+
+        // Deterministic pseudo-random so the park layout is consistent
+        let seed = 421337;
+        function rand() {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        }
+
+        const treePositions = [];
+        for (let i = 0; i < 620; i++) {
+          const z = 45 + rand() * 2120;
+          let x = (rand() - 0.5) * 370;
+
+          // Keep central snowpark corridor & halfpipe clear!
+          const corridorW = (z > 1160 && z < 1680) ? 38 : 34;
+          if (Math.abs(x) < corridorW) {
+            x = (x < 0 ? -1 : 1) * (corridorW + 6 + rand() * 110);
+          }
+
+          // Keep away from off-piste kickers & rails
+          let blocked = false;
+          for (const k of KICKERS) {
+            if (Math.abs(x - k.x) < k.w * 0.8 + 8 && Math.abs(z - k.z) < k.len + 18) {
+              blocked = true; break;
+            }
+          }
+          if (blocked) continue;
+
+          const scale = 0.78 + rand() * 0.85;
+          const y = getSurfaceHeight(x, z);
+          treePositions.push({ x, y, z, scale, rot: rand() * Math.PI * 2 });
+          obstacles.push({ x, z, r: 1.05 * scale, type: 'tree' });
+        }
+
+        const count = treePositions.length;
+        const mTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
+        const mFol1   = new THREE.InstancedMesh(foliage1Geo, pineMat, count);
+        const mFol2   = new THREE.InstancedMesh(foliage2Geo, pineMat, count);
+        const mCap    = new THREE.InstancedMesh(snowCapGeo, capMat, count);
+        mFol1.castShadow = true;
+        mFol2.castShadow = true;
+
+        const dummy = new THREE.Object3D();
+        treePositions.forEach((t, idx) => {
+          dummy.scale.setScalar(t.scale);
+          dummy.rotation.set(0, t.rot, 0);
+
+          dummy.position.set(t.x, t.y + 1.1 * t.scale, t.z);
+          dummy.updateMatrix();
+          mTrunks.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(t.x, t.y + 4.0 * t.scale, t.z);
+          dummy.updateMatrix();
+          mFol1.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(t.x, t.y + 6.7 * t.scale, t.z);
+          dummy.updateMatrix();
+          mFol2.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(t.x, t.y + 8.6 * t.scale, t.z);
+          dummy.updateMatrix();
+          mCap.setMatrixAt(idx, dummy.matrix);
+        });
+        scene.add(mTrunks, mFol1, mFol2, mCap);
+
+        // Primitive Rocks (off-piste)
+        const rockGeo = new THREE.DodecahedronGeometry(1.6, 0);
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true });
+        const rockList = [];
+        for (let i = 0; i < 110; i++) {
+          const z = 70 + rand() * 2050;
+          let x = (rand() - 0.5) * 350;
+          if (Math.abs(x) < 42) x = (x < 0 ? -1 : 1) * (46 + rand() * 100);
+          const s = 0.8 + rand() * 1.9;
+          rockList.push({ x, y: getSurfaceHeight(x, z), z, s, rx: rand() * 3, ry: rand() * 3 });
+          obstacles.push({ x, z, r: 1.45 * s, type: 'rock' });
+        }
+        const mRocks = new THREE.InstancedMesh(rockGeo, rockMat, rockList.length);
+        mRocks.castShadow = true;
+        mRocks.receiveShadow = true;
+        rockList.forEach((rk, idx) => {
+          dummy.position.set(rk.x, rk.y + rk.s * 0.45, rk.z);
+          dummy.scale.set(rk.s * 1.2, rk.s * 0.85, rk.s);
+          dummy.rotation.set(rk.rx, rk.ry, 0);
+          dummy.updateMatrix();
+          mRocks.setMatrixAt(idx, dummy.matrix);
+        });
+        scene.add(mRocks);
+
+        // Slalom / Park boundary poles along main snowpark for great speed perception!
+        const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.0, 5);
+        const bluePoleMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.5 });
+        const orangePoleMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+        for (let z = 140; z <= 1980; z += 45) {
+          const span = (z > 1180 && z < 1660) ? 26 : 31;
+          [-span, span].forEach((px, sIdx) => {
+            const py = getSurfaceHeight(px, z);
+            const p = new THREE.Mesh(poleGeo, sIdx === 0 ? bluePoleMat : orangePoleMat);
+            p.position.set(px, py + 0.9, z);
+            scene.add(p);
+          });
+        }
+      }
+      buildEnvironmentProps();
+
+      // ============================================================
+      // 5. EXPRESSIVE PRIMITIVE SKIER CHARACTER
+      // ============================================================
+      const skierRoot = new THREE.Group();
+      scene.add(skierRoot);
+
+      // Inner pivot for air tricks (yaw/pitch/roll) & carving lean
+      const skierBody = new THREE.Group();
+      skierRoot.add(skierBody);
+
+      const skierRig = new THREE.Group();
+      skierBody.add(skierRig);
+
+      function buildSkier() {
+        const jacketMat = new THREE.MeshStandardMaterial({ color: 0xff5722, roughness: 0.55 });
+        const pantsMat  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+        const helmetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+        const visorMat  = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.15, metalness: 0.8 });
+        const skiMat    = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.25 });
+        const packMat   = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+        const poleMat   = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4, metalness: 0.6 });
+
+        // Skis (two slim boxes with upturned tips)
+        const skiGroup = new THREE.Group();
+        [-0.24, 0.24].forEach(sx => {
+          const ski = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 1.95), skiMat);
+          ski.position.set(sx, 0.04, 0.05);
+          ski.castShadow = true;
+          skiGroup.add(ski);
+
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.26), skiMat);
+          tip.position.set(sx, 0.09, 1.1);
+          tip.rotation.x = -0.45;
+          skiGroup.add(tip);
+        });
+        skierRig.add(skiGroup);
+
+        // Upper body pivot (crouches down when tucking or charging jump!)
+        const upperGroup = new THREE.Group();
+        upperGroup.position.y = 0.72;
+        skierRig.add(upperGroup);
+
+        // Legs
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.68, 0.2), pantsMat);
+        legL.position.set(-0.22, 0.38, 0);
+        legL.castShadow = true;
+        const legR = legL.clone();
+        legR.position.x = 0.22;
+        skierRig.add(legL, legR);
+
+        // Torso
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.34), jacketMat);
+        torso.position.y = 0.34;
+        torso.castShadow = true;
+        upperGroup.add(torso);
+
+        // Backpack
+        const pack = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.46, 0.18), packMat);
+        pack.position.set(0, 0.36, -0.24);
+        pack.castShadow = true;
+        upperGroup.add(pack);
+
+        // Head + Helmet + Goggles
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), helmetMat);
+        head.position.set(0, 0.88, 0.04);
+        head.castShadow = true;
+        upperGroup.add(head);
+
+        const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.16), visorMat);
+        goggles.position.set(0, 0.88, 0.21);
+        upperGroup.add(goggles);
+
+        // Arms + Ski Poles
+        const armL = new THREE.Group();
+        armL.position.set(-0.36, 0.56, 0);
+        const armMeshL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.16), jacketMat);
+        armMeshL.position.y = -0.22;
+        armL.add(armMeshL);
+        const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 1.25, 5), poleMat);
+        poleL.position.set(0, -0.42, -0.32);
+        poleL.rotation.x = 0.95;
+        armL.add(poleL);
+        upperGroup.add(armL);
+
+        const armR = armL.clone();
+        armR.position.x = 0.36;
+        upperGroup.add(armR);
+
+        return { skiGroup, upperGroup, legL, legR, armL, armR };
+      }
+      const parts = buildSkier();
+
+      // ============================================================
+      // 6. SNOW PARTICLES & CARVED SKI TRACKS
+      // ============================================================
+      const PARTICLE_COUNT = 260;
+      const pPos = new Float32Array(PARTICLE_COUNT * 3);
+      const pVel = new Float32Array(PARTICLE_COUNT * 3);
+      const pLife = new Float32Array(PARTICLE_COUNT);
+      const pCol = new Float32Array(PARTICLE_COUNT * 3);
+      let pCursor = 0;
+
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+      const pMat = new THREE.PointsMaterial({
+        size: 0.45,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false
+      });
+      const particles = new THREE.Points(pGeo, pMat);
+      particles.frustumCulled = false;
+      scene.add(particles);
+
+      function spawnParticle(x, y, z, vx, vy, vz, life, r = 0.96, g = 0.99, b = 1.0) {
+        const i = pCursor;
+        pCursor = (pCursor + 1) % PARTICLE_COUNT;
+        pPos[i * 3] = x;
+        pPos[i * 3 + 1] = y;
+        pPos[i * 3 + 2] = z;
+        pVel[i * 3] = vx;
+        pVel[i * 3 + 1] = vy;
+        pVel[i * 3 + 2] = vz;
+        pLife[i] = life;
+        pCol[i * 3] = r;
+        pCol[i * 3 + 1] = g;
+        pCol[i * 3 + 2] = b;
+      }
+
+      function burstParticles(pos, count, speed, isSpark = false) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = speed * (0.4 + Math.random() * 0.9);
+          spawnParticle(
+            pos.x + (Math.random() - 0.5) * 0.6,
+            pos.y + 0.15 + Math.random() * 0.3,
+            pos.z + (Math.random() - 0.5) * 0.6,
+            Math.cos(a) * sp,
+            1.5 + Math.random() * sp * 0.8,
+            Math.sin(a) * sp,
+            0.35 + Math.random() * 0.45,
+            isSpark ? 1.0 : 0.95,
+            isSpark ? 0.72 : 0.98,
+            isSpark ? 0.2 : 1.0
+          );
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          if (pLife[i] > 0) {
+            pLife[i] -= dt;
+            pVel[i * 3 + 1] -= 11 * dt;
+            pPos[i * 3]     += pVel[i * 3] * dt;
+            pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt;
+            pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+          } else {
+            pPos[i * 3 + 1] = -9999;
+          }
+        }
+        pGeo.attributes.position.needsUpdate = true;
+        pGeo.attributes.color.needsUpdate = true;
+      }
+
+      // Carved ski track ribbon (simple line segments behind left & right ski)
+      const TRACK_MAX = 220;
+      function makeTrackLine() {
+        const arr = new Float32Array(TRACK_MAX * 3);
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+        const mat = new THREE.LineBasicMaterial({ color: 0xa8c8ea, transparent: true, opacity: 0.65 });
+        const line = new THREE.Line(geo, mat);
+        line.frustumCulled = false;
+        scene.add(line);
+        return { arr, geo, count: 0 };
+      }
+      const trackL = makeTrackLine();
+      const trackR = makeTrackLine();
+      let lastTrackPos = new THREE.Vector3(9999, 0, 9999);
+
+      function resetTracks() {
+        trackL.count = 0;
+        trackR.count = 0;
+        trackL.geo.setDrawRange(0, 0);
+        trackR.geo.setDrawRange(0, 0);
+        lastTrackPos.set(9999, 0, 9999);
+      }
+
+      function pushTrackPoint(track, x, y, z) {
+        if (track.count < TRACK_MAX) {
+          const i = track.count * 3;
+          track.arr[i] = x; track.arr[i + 1] = y; track.arr[i + 2] = z;
+          track.count++;
+        } else {
+          track.arr.copyWithin(0, 3);
+          const i = (TRACK_MAX - 1) * 3;
+          track.arr[i] = x; track.arr[i + 1] = y; track.arr[i + 2] = z;
+        }
+        track.geo.setDrawRange(0, track.count);
+        track.geo.attributes.position.needsUpdate = true;
+      }
+
+      // ============================================================
+      // 7. PROCEDURAL WEB AUDIO (Snow carve, wind, pop, grind, thud)
+      // ============================================================
+      let audioEnabled = true;
+      let audioCtx = null;
+      let carveGain = null, carveFilter = null;
+      let windGain = null, windFilter = null;
+      let grindGain = null, grindOsc = null;
+
+      function ensureAudio() {
+        if (!audioEnabled || audioCtx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+
+        // White noise buffer for snow & wind
+        const bufLen = audioCtx.sampleRate * 2;
+        const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+
+        // Snow carve hiss
+        const carveSrc = audioCtx.createBufferSource();
+        carveSrc.buffer = buf;
+        carveSrc.loop = true;
+        carveFilter = audioCtx.createBiquadFilter();
+        carveFilter.type = 'bandpass';
+        carveFilter.frequency.value = 1100;
+        carveFilter.Q.value = 0.8;
+        carveGain = audioCtx.createGain();
+        carveGain.gain.value = 0;
+        carveSrc.connect(carveFilter).connect(carveGain).connect(audioCtx.destination);
+        carveSrc.start();
+
+        // Air wind rush
+        const windSrc = audioCtx.createBufferSource();
+        windSrc.buffer = buf;
+        windSrc.loop = true;
+        windFilter = audioCtx.createBiquadFilter();
+        windFilter.type = 'lowpass';
+        windFilter.frequency.value = 350;
+        windGain = audioCtx.createGain();
+        windGain.gain.value = 0;
+        windSrc.connect(windFilter).connect(windGain).connect(audioCtx.destination);
+        windSrc.start();
+
+        // Metallic rail grind
+        grindOsc = audioCtx.createOscillator();
+        grindOsc.type = 'sawtooth';
+        grindOsc.frequency.value = 185;
+        const gFilter = audioCtx.createBiquadFilter();
+        gFilter.type = 'bandpass';
+        gFilter.frequency.value = 1400;
+        gFilter.Q.value = 3.0;
+        grindGain = audioCtx.createGain();
+        grindGain.gain.value = 0;
+        grindOsc.connect(gFilter).connect(grindGain).connect(audioCtx.destination);
+        grindOsc.start();
+      }
+
+      function playOneShot(type) {
+        if (!audioEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain).connect(audioCtx.destination);
+
+        if (type === 'pop') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(340, now + 0.1);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now); osc.stop(now + 0.13);
+        } else if (type === 'land') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(115, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now); osc.stop(now + 0.17);
+        } else if (type === 'rail') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(620, now);
+          osc.frequency.exponentialRampToValueAtTime(310, now + 0.08);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'crash') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(130, now);
+          osc.frequency.exponentialRampToValueAtTime(32, now + 0.3);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now); osc.stop(now + 0.33);
+        }
+      }
+
+      function updateAudio(speed, carveIntensity, state) {
+        if (!audioCtx || !audioEnabled) {
+          if (carveGain) carveGain.gain.value = 0;
+          if (windGain) windGain.gain.value = 0;
+          if (grindGain) grindGain.gain.value = 0;
+          return;
+        }
+        const t = audioCtx.currentTime;
+        const speedN = clamp(speed / 45, 0, 1);
+
+        const targetCarve = (state === 'ground')
+          ? clamp(speedN * 0.06 + carveIntensity * 0.11, 0, 0.18)
+          : 0;
+        carveGain.gain.setTargetAtTime(targetCarve, t, 0.05);
+        carveFilter.frequency.setTargetAtTime(750 + speed * 32 + carveIntensity * 900, t, 0.06);
+
+        const targetWind = clamp((speed - 12) / 55, 0, 1) * (state === 'air' ? 0.15 : 0.075);
+        windGain.gain.setTargetAtTime(targetWind, t, 0.08);
+        windFilter.frequency.setTargetAtTime(220 + speed * 14, t, 0.08);
+
+        const targetGrind = (state === 'grind') ? 0.075 : 0;
+        grindGain.gain.setTargetAtTime(targetGrind, t, 0.03);
+        if (state === 'grind') grindOsc.frequency.setTargetAtTime(170 + speed * 4, t, 0.04);
+      }
+
+      // ============================================================
+      // 8. INPUT HANDLING (AZERTY + QWERTY + ARROWS)
+      // ============================================================
+      const keys = {};
+      let jumpHeld = false;
+      let jumpCharge = 0;
+      let jumpJustReleased = false;
+      let jumpReleaseCharge = 0;
+
+      window.addEventListener('keydown', (e) => {
+        ensureAudio();
+        const code = e.code;
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(code)) {
+          e.preventDefault();
+        }
+        if (code === 'Space' && !keys[code]) {
+          jumpHeld = true;
+          jumpCharge = 0;
+        }
+        if (code === 'KeyR' && !keys[code]) respawnAt(currentSpawnIndex);
+        if (code === 'Digit1' && !keys[code]) respawnAt(0);
+        if (code === 'Digit2' && !keys[code]) respawnAt(1);
+        if (code === 'Digit3' && !keys[code]) respawnAt(2);
+        if (code === 'Digit4' && !keys[code]) respawnAt(3);
+        if (code === 'KeyC' && !keys[code]) cycleCamera();
+        if (code === 'KeyM' && !keys[code]) toggleAudio();
+        if (code === 'Tab' && !keys[code]) toggleTuningPanel();
+
+        keys[code] = true;
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const code = e.code;
+        if (code === 'Space' && jumpHeld) {
+          jumpHeld = false;
+          jumpJustReleased = true;
+          jumpReleaseCharge = jumpCharge;
+          jumpCharge = 0;
+        }
+        keys[code] = false;
+      });
+
+      function getInputs() {
+        // Supports both AZERTY (KeyQ/KeyD/KeyZ/KeyS) and QWERTY (KeyA/KeyD/KeyW/KeyS) + Arrows!
+        // Note: e.code uses physical key position: KeyA is physical Q on AZERTY, KeyW is physical Z on AZERTY!
+        // That means checking e.code for KeyA/KeyD/KeyW/KeyS automatically maps to Q/D/Z/S on AZERTY AND A/D/W/S on QWERTY!
+        const left  = !!(keys['KeyA'] || keys['ArrowLeft']);
+        const right = !!(keys['KeyD'] || keys['ArrowRight']);
+        const up    = !!(keys['KeyW'] || keys['ArrowUp']);
+        const down  = !!(keys['KeyS'] || keys['ArrowDown']);
+        const grab  = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyE'] || keys['KeyF']);
+        return {
+          steer: (left ? 1 : 0) - (right ? 1 : 0), // +1 turns left (+X), -1 turns right (-X) when facing +Z
+          pitch: (up ? 1 : 0) - (down ? 1 : 0),
+          tuck: up,
+          brake: down,
+          grab
+        };
+      }
+
+      // ============================================================
+      // 9. PLAYER PHYSICS & TRICK STATE
+      // ============================================================
+      const player = {
+        pos: new THREE.Vector3(0, 500, 28),
+        vel: new THREE.Vector3(0, 0, 12),
+        yaw: 0,           // 0 = looking straight downhill (+Z)
+        airPitch: 0,      // radians
+        airRoll: 0,       // radians
+        carveLean: 0,     // visual lean angle
+        slipAngle: 0,     // visual hockey-stop yaw offset
+        crouch: 0,        // 0..1
+
+        state: 'ground',  // 'ground' | 'air' | 'grind' | 'crash'
+        coyoteTimer: 0,
+        airTime: 0,
+        crashTimer: 0,
+        grindCooldown: 0,
+
+        // Active rail
+        rail: null,
+        railT: 0,
+        railDirSign: 1,
+        grindTime: 0,
+
+        // Trick tracking
+        spinAccum: 0,     // radians
+        flipAccum: 0,     // radians
+        grabTime: 0,
+        grabName: '',
+        trickScore: 0,
+        totalScore: 0,
+        bestTrick: 0,
+        didGrindInCombo: false
+      };
+
+      let camShake = 0;
+
+      // UI Elements
+      const elSpeed = document.getElementById('speed-val');
+      const elAlt   = document.getElementById('alt-val');
+      const elAir   = document.getElementById('air-val');
+      const elState = document.getElementById('state-val');
+      const elZone  = document.getElementById('zone-name');
+      const elScore = document.getElementById('score-val');
+      const elBest  = document.getElementById('best-val');
+      const elTrickLive = document.getElementById('trick-live');
+      const elTrickPts  = document.getElementById('trick-points');
+      const elToast     = document.getElementById('trick-toast');
+      const elChargeWrap = document.getElementById('charge-wrap');
+      const elChargeBar  = document.getElementById('charge-bar');
+      const elVignette   = document.getElementById('speed-vignette');
+
+      let toastTimer = 0;
+      function showToast(text, style = 'good') {
+        elToast.textContent = text;
+        elToast.className = 'show ' + style;
+        toastTimer = 2.0;
+      }
+
+      function resetTrickState() {
+        player.spinAccum = 0;
+        player.flipAccum = 0;
+        player.grabTime = 0;
+        player.grabName = '';
+        player.trickScore = 0;
+        player.didGrindInCombo = false;
+        elTrickLive.classList.remove('active');
+        elTrickPts.classList.remove('active');
+      }
+
+      function computeTrickLabelAndPoints() {
+        const spinDeg = Math.round(Math.abs(player.spinAccum * 180 / Math.PI) / 180) * 180;
+        const flips = Math.round(Math.abs(player.flipAccum) / (Math.PI * 1.75));
+        const partsText = [];
+        let pts = 0;
+
+        if (player.didGrindInCombo) {
+          partsText.push('RAIL GRIND');
+          pts += Math.round(player.grindTime * 420);
+        }
+
+        if (flips > 0 && spinDeg >= 360) {
+          const prefix = flips > 1 ? 'DOUBLE CORK' : 'CORK';
+          partsText.push(`${prefix} ${spinDeg}`);
+          pts += flips * 750 + spinDeg * 1.8;
+        } else {
+          if (flips > 0) {
+            const dir = player.flipAccum > 0 ? 'FRONTFLIP' : 'BACKFLIP';
+            partsText.push(flips > 1 ? `${flips}x ${dir}` : dir);
+            pts += flips * 650;
+          }
+          if (spinDeg >= 180) {
+            partsText.push(`${spinDeg}°`);
+            pts += spinDeg * 1.5;
+          }
+        }
+
+        if (player.grabTime > 0.14) {
+          partsText.push(player.grabName || 'INDY GRAB');
+          pts += Math.round(player.grabTime * 460);
+        }
+
+        if (player.airTime > 1.2) {
+          pts += Math.round(player.airTime * 120);
+        }
+
+        return {
+          label: partsText.join(' + '),
+          points: Math.round(pts)
+        };
+      }
+
+      function respawnAt(idx) {
+        currentSpawnIndex = idx;
+        const sp = SPAWNS[idx];
+        const y = getSurfaceHeight(sp.x, sp.z);
+        player.pos.set(sp.x, y + 0.15, sp.z);
+        player.vel.set(0, 0, idx === 0 ? 6 : 16);
+        player.yaw = sp.yaw;
+        player.airPitch = 0;
+        player.airRoll = 0;
+        player.carveLean = 0;
+        player.slipAngle = 0;
+        player.state = 'ground';
+        player.airTime = 0;
+        player.crashTimer = 0;
+        player.rail = null;
+        player.grindTime = 0;
+        resetTrickState();
+        resetTracks();
+
+        document.querySelectorAll('[data-spawn]').forEach(b => {
+          b.classList.toggle('active', Number(b.dataset.spawn) === idx);
+        });
+        showToast(`Drop : ${sp.name}`, 'good');
+      }
+
+      // ============================================================
+      // 10. CAMERA MODES (Chase / Dynamic Close / GoPro FPV)
+      // ============================================================
+      const CAM_MODES = ['Chase', 'Steep Proche', 'GoPro FPV'];
+      let camMode = 0;
+      const camPosSmooth = new THREE.Vector3(0, 520, 15);
+      const camLookSmooth = new THREE.Vector3(0, 515, 35);
+
+      function cycleCamera() {
+        camMode = (camMode + 1) % CAM_MODES.length;
+        document.getElementById('btn-cam').textContent = `Cam : ${CAM_MODES[camMode]} (C)`;
+      }
+
+      function toggleAudio() {
+        audioEnabled = !audioEnabled;
+        if (audioEnabled) ensureAudio();
+        document.getElementById('btn-audio').textContent = `Son : ${audioEnabled ? 'ON' : 'OFF'} (M)`;
+      }
+
+      function toggleTuningPanel() {
+        document.getElementById('tuning-panel').classList.toggle('open');
+      }
+
+      // Bind UI buttons & sliders
+      document.querySelectorAll('[data-spawn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ensureAudio();
+          respawnAt(Number(btn.dataset.spawn));
+          btn.blur();
+        });
+      });
+      document.getElementById('btn-cam').addEventListener('click', (e) => { cycleCamera(); e.target.blur(); });
+      document.getElementById('btn-audio').addEventListener('click', (e) => { toggleAudio(); e.target.blur(); });
+      document.getElementById('btn-tune').addEventListener('click', (e) => { toggleTuningPanel(); e.target.blur(); });
+
+      function syncSlidersFromTuning() {
+        document.getElementById('sl-grip').value = tuning.carveGrip;
+        document.getElementById('val-grip').textContent = tuning.carveGrip.toFixed(1);
+        document.getElementById('sl-pop').value = tuning.popPower;
+        document.getElementById('val-pop').textContent = tuning.popPower.toFixed(1);
+        document.getElementById('sl-grav').value = tuning.gravity;
+        document.getElementById('val-grav').textContent = tuning.gravity.toFixed(0);
+        document.getElementById('sl-spin').value = tuning.airSpinMult;
+        document.getElementById('val-spin').textContent = tuning.airSpinMult.toFixed(1);
+        document.getElementById('sl-speed').value = tuning.speedMult;
+        document.getElementById('val-speed').textContent = tuning.speedMult.toFixed(2);
+      }
+
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.dataset.preset];
+          Object.assign(tuning, p);
+          syncSlidersFromTuning();
+          document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          btn.blur();
+        });
+      });
+
+      const sliderMap = [
+        ['sl-grip', 'carveGrip', 'val-grip', 1],
+        ['sl-pop',  'popPower',  'val-pop',  1],
+        ['sl-grav', 'gravity',   'val-grav', 0],
+        ['sl-spin', 'airSpinMult', 'val-spin', 1],
+        ['sl-speed', 'speedMult', 'val-speed', 2]
+      ];
+      sliderMap.forEach(([id, prop, valId, dec]) => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          tuning[prop] = parseFloat(el.value);
+          document.getElementById(valId).textContent = tuning[prop].toFixed(dec);
+          document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('selected'));
+        });
+      });
+
+      // ============================================================
+      // 11. MAIN SIMULATION STEP
+      // ============================================================
+      const _forward = new THREE.Vector3();
+      const _right = new THREE.Vector3();
+      const _normal = new THREE.Vector3();
+      const _grav = new THREE.Vector3();
+      const _tmp = new THREE.Vector3();
+
+      function triggerWipeout(reason = 'WIPEOUT!') {
+        if (player.state === 'crash') return;
+        player.state = 'crash';
+        player.crashTimer = 1.45;
+        player.rail = null;
+        player.vel.multiplyScalar(0.45);
+        player.vel.y = Math.max(player.vel.y, 4.5);
+        camShake = 0.65;
+        burstParticles(player.pos, 42, 9.0, false);
+        playOneShot('crash');
+        resetTrickState();
+        showToast(reason, 'fail');
+      }
+
+      function tryLatchOntoRail() {
+        if (player.grindCooldown > 0) return false;
+        const speed = Math.hypot(player.vel.x, player.vel.z);
+        if (speed < 4) return false;
+
+        for (let i = 0; i < railRuntime.length; i++) {
+          const r = railRuntime[i];
+          // Quick bounding check
+          const minZ = Math.min(r.p0.z, r.p1.z) - 2;
+          const maxZ = Math.max(r.p0.z, r.p1.z) + 2;
+          if (player.pos.z < minZ || player.pos.z > maxZ) continue;
+
+          // Project player onto rail segment
+          _tmp.subVectors(player.pos, r.p0);
+          const proj = _tmp.dot(r.dir);
+          if (proj < 0 || proj > r.len) continue;
+
+          const closestX = r.p0.x + r.dir.x * proj;
+          const closestY = r.p0.y + r.dir.y * proj;
+          const closestZ = r.p0.z + r.dir.z * proj;
+
+          const horizDist = Math.hypot(player.pos.x - closestX, player.pos.z - closestZ);
+          const vertDist = player.pos.y - closestY;
+
+          const latchWidth = r.isBox ? (r.width * 0.65 + 0.6) : 1.15;
+          if (horizDist < latchWidth && vertDist > -0.65 && vertDist < 1.35 && player.vel.y <= 3.5) {
+            player.state = 'grind';
+            player.rail = r;
+            player.railT = proj;
+            player.railDirSign = (player.vel.x * r.dir.x + player.vel.z * r.dir.z) >= 0 ? 1 : -1;
+            player.didGrindInCombo = true;
+            player.airPitch = 0;
+            player.airRoll = 0;
+            player.pos.set(closestX, closestY + 0.16, closestZ);
+            playOneShot('rail');
+            burstParticles(player.pos, 16, 5.5, true);
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function stepPhysics(dt) {
+        const inp = getInputs();
+        if (player.grindCooldown > 0) player.grindCooldown -= dt;
+
+        // Jump preload bar
+        if (jumpHeld && (player.state === 'ground' || player.state === 'grind' || player.coyoteTimer > 0)) {
+          jumpCharge = clamp(jumpCharge + dt * 2.1, 0, 1);
+          elChargeWrap.classList.add('visible');
+          elChargeBar.style.width = (jumpCharge * 100) + '%';
+        } else {
+          elChargeWrap.classList.remove('visible');
+        }
+
+        // ---- CRASH STATE ----
+        if (player.state === 'crash') {
+          player.crashTimer -= dt;
+          player.vel.y -= tuning.gravity * dt;
+          player.pos.addScaledVector(player.vel, dt);
+          const sy = getSurfaceHeight(player.pos.x, player.pos.z);
+          if (player.pos.y < sy + 0.25) {
+            player.pos.y = sy + 0.25;
+            player.vel.y = Math.abs(player.vel.y) * 0.2;
+            player.vel.x *= Math.pow(0.08, dt);
+            player.vel.z *= Math.pow(0.08, dt);
+          }
+          player.airPitch += 6.5 * dt;
+          player.airRoll += 4.2 * dt;
+
+          if (player.crashTimer <= 0) {
+            player.state = 'ground';
+            player.airPitch = 0;
+            player.airRoll = 0;
+            player.vel.set(Math.sin(player.yaw) * 6, 0, Math.cos(player.yaw) * 6);
+          }
+          jumpJustReleased = false;
+          return;
+        }
+
+        // ---- GRIND STATE ----
+        if (player.state === 'grind') {
+          const r = player.rail;
+          const curSpeed = Math.max(15, player.vel.length());
+          const gSpeed = clamp(curSpeed + (r.dir.y < 0 ? 5.5 * dt : -1.5 * dt), 13, 44 * tuning.speedMult);
+
+          player.railT += gSpeed * player.railDirSign * dt;
+          player.grindTime += dt;
+
+          player.pos.set(
+            r.p0.x + r.dir.x * player.railT,
+            r.p0.y + r.dir.y * player.railT + 0.16,
+            r.p0.z + r.dir.z * player.railT
+          );
+          player.vel.copy(r.dir).multiplyScalar(gSpeed * player.railDirSign);
+
+          // Stylish boardslide / 50-50 twist on rail
+          player.carveLean = THREE.MathUtils.lerp(player.carveLean, inp.steer * 0.28, dt * 8);
+          player.slipAngle = THREE.MathUtils.lerp(player.slipAngle, r.isBox ? 0.55 : 1.15, dt * 10);
+
+          // Sparks!
+          if (Math.random() < 0.75) {
+            spawnParticle(
+              player.pos.x, player.pos.y - 0.1, player.pos.z,
+              (Math.random() - 0.5) * 4, 1.5 + Math.random() * 2.5, (Math.random() - 0.5) * 4,
+              0.25 + Math.random() * 0.2, 1.0, 0.78, 0.22
+            );
+          }
+
+          // Pop off rail OR ride off end
+          const offEnd = player.railT < 0 || player.railT > r.len;
+          if (jumpJustReleased || offEnd) {
+            const pop = jumpJustReleased ? tuning.popPower * (0.65 + 0.35 * jumpReleaseCharge) : 5.0;
+            player.state = 'air';
+            player.rail = null;
+            player.grindCooldown = 0.28;
+            player.vel.y = Math.max(player.vel.y, 0) + pop;
+            if (jumpJustReleased) playOneShot('pop');
+            jumpJustReleased = false;
+          }
+          return;
+        }
+
+        // ---- GROUND STATE ----
+        if (player.state === 'ground') {
+          player.coyoteTimer = 0.14;
+          getSurfaceNormal(player.pos.x, player.pos.z, _normal);
+
+          // Speed-adaptive carving turn rate
+          const horizSpeed = Math.hypot(player.vel.x, player.vel.z);
+          const turnRate = (inp.brake ? 2.85 : 2.15) * (0.75 + 0.35 * clamp(horizSpeed / 25, 0, 1));
+          player.yaw += inp.steer * turnRate * dt;
+
+          // Forward & right vectors projected onto slope plane
+          _forward.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+          _forward.addScaledVector(_normal, -_forward.dot(_normal)).normalize();
+          _right.crossVectors(_normal, _forward).normalize();
+
+          // Gravity projected onto slope plane
+          _grav.set(0, -tuning.gravity * (0.88 + 0.22 * tuning.speedMult), 0);
+          _grav.addScaledVector(_normal, -_grav.dot(_normal));
+          player.vel.addScaledVector(_grav, dt);
+
+          // Extra push if tucking on gentle slopes so you always keep flow
+          if (inp.tuck && horizSpeed < 34 * tuning.speedMult) {
+            player.vel.addScaledVector(_forward, 6.2 * tuning.speedMult * dt);
+          }
+
+          // Decompose velocity into forward glide + sideways skid
+          let vFwd = player.vel.dot(_forward);
+          let vSide = player.vel.dot(_right);
+
+          // Carving grip transfers a bit of lateral edge pressure into forward momentum!
+          const grip = inp.brake ? tuning.carveGrip * 0.45 : tuning.carveGrip;
+          const prevSide = vSide;
+          vSide *= Math.exp(-grip * dt);
+          const carvedDelta = Math.abs(prevSide - vSide);
+          if (!inp.brake && vFwd > 0) {
+            vFwd += carvedDelta * 0.18;
+          }
+
+          // Snow friction & aero drag
+          const baseDrag = inp.tuck ? 0.0052 : 0.0082;
+          const aero = (baseDrag / tuning.speedMult) * Math.abs(vFwd) * vFwd;
+          vFwd -= aero * dt;
+
+          // Gentle snow rolling resistance
+          const snowFric = inp.tuck ? 0.45 : 0.95;
+          if (Math.abs(vFwd) > 0.1) vFwd -= Math.sign(vFwd) * snowFric * dt;
+
+          // Powerslide braking (S / Down)
+          if (inp.brake) {
+            vFwd *= Math.exp(-3.2 * dt);
+          }
+
+          // Soft speed cap
+          const maxSpd = (inp.tuck ? 52 : 44) * tuning.speedMult;
+          vFwd = clamp(vFwd, -10, maxSpd);
+
+          // Reconstruct 3D velocity along slope
+          player.vel.copy(_forward).multiplyScalar(vFwd).addScaledVector(_right, vSide);
+
+          // Visual carve lean & hockey-stop slip
+          const targetLean = -inp.steer * clamp(horizSpeed / 22, 0.15, 1) * 0.52;
+          player.carveLean = THREE.MathUtils.lerp(player.carveLean, targetLean, dt * 10);
+          const targetSlip = inp.brake ? (inp.steer !== 0 ? inp.steer * 0.95 : 0.85) : clamp(-vSide * 0.04, -0.35, 0.35);
+          player.slipAngle = THREE.MathUtils.lerp(player.slipAngle, targetSlip, dt * 9);
+          player.crouch = THREE.MathUtils.lerp(player.crouch, (jumpHeld ? 0.95 : inp.tuck ? 0.72 : 0.12), dt * 12);
+
+          // Advance position
+          player.pos.addScaledVector(player.vel, dt);
+
+          // Keep within mountain walls
+          if (Math.abs(player.pos.x) > MOUNTAIN_HALF_W - 14) {
+            player.pos.x = Math.sign(player.pos.x) * (MOUNTAIN_HALF_W - 14);
+            player.vel.x *= -0.4;
+          }
+          // Loop gently if skier passes the chalet
+          if (player.pos.z > MOUNTAIN_LENGTH - 20) {
+            respawnAt(0);
+            return;
+          }
+
+          // Check ground contact vs natural lip launch!
+          const surfY = getSurfaceHeight(player.pos.x, player.pos.z);
+          const gap = player.pos.y - surfY;
+
+          // Natural takeoff over kicker lip or steep drop when moving fast!
+          if (gap > 0.42 && horizSpeed > 11) {
+            player.state = 'air';
+            player.airTime = 0;
+            // Subtle upward kick from steep kicker lips
+            if (player.vel.y > 1.5) player.vel.y += 1.6;
+          } else {
+            player.pos.y = surfY;
+          }
+
+          // Explicit Jump / Ollie on Space release!
+          if (jumpJustReleased) {
+            const pop = tuning.popPower * (0.58 + 0.42 * jumpReleaseCharge);
+            player.state = 'air';
+            player.airTime = 0;
+            player.coyoteTimer = 0;
+            player.vel.y = Math.max(player.vel.y, 0) + pop * 0.92;
+            player.vel.addScaledVector(_normal, pop * 0.25);
+            burstParticles(player.pos, 14, 4.5, false);
+            playOneShot('pop');
+            jumpJustReleased = false;
+          }
+
+          // Snow spray when carving hard or braking
+          const sprayAmt = clamp((Math.abs(vSide) * 0.18) + (inp.brake && horizSpeed > 5 ? 0.9 : 0), 0, 1.2);
+          if (sprayAmt > 0.22 && Math.random() < sprayAmt) {
+            const sideSign = inp.steer !== 0 ? -inp.steer : 1;
+            spawnParticle(
+              player.pos.x + _right.x * sideSign * 0.3,
+              player.pos.y + 0.1,
+              player.pos.z + _right.z * sideSign * 0.3,
+              _right.x * sideSign * (2.5 + Math.random() * 3) + player.vel.x * 0.2,
+              1.0 + Math.random() * 2.2,
+              _right.z * sideSign * (2.5 + Math.random() * 3) + player.vel.z * 0.2,
+              0.35 + Math.random() * 0.3
+            );
+          }
+
+          // Update audio for ground
+          updateAudio(horizSpeed, sprayAmt, 'ground');
+
+          // Carved ski tracks
+          if (lastTrackPos.distanceToSquared(player.pos) > 1.1) {
+            const offset = 0.24;
+            const rx = Math.cos(player.yaw) * offset;
+            const rz = -Math.sin(player.yaw) * offset;
+            pushTrackPoint(trackL, player.pos.x - rx, surfY + 0.06, player.pos.z - rz);
+            pushTrackPoint(trackR, player.pos.x + rx, surfY + 0.06, player.pos.z + rz);
+            lastTrackPos.copy(player.pos);
+          }
+
+          // Also allow hopping directly onto low boxes from ground
+          tryLatchOntoRail();
+
+          // Obstacle collisions (trees / rocks)
+          checkObstacles(horizSpeed);
+          return;
+        }
+
+        // ---- AIR STATE ----
+        if (player.state === 'air') {
+          player.airTime += dt;
+          if (player.coyoteTimer > 0) {
+            player.coyoteTimer -= dt;
+            if (jumpJustReleased) {
+              const pop = tuning.popPower * (0.58 + 0.42 * jumpReleaseCharge);
+              player.vel.y = Math.max(player.vel.y, 0) + pop;
+              player.coyoteTimer = 0;
+              playOneShot('pop');
+              jumpJustReleased = false;
+            }
+          }
+          jumpJustReleased = false;
+
+          // Ballistic gravity & mild air drag
+          player.vel.y -= tuning.gravity * dt;
+          player.vel.x *= Math.exp(-0.04 * dt);
+          player.vel.z *= Math.exp(-0.04 * dt);
+          player.pos.addScaledVector(player.vel, dt);
+
+          // Air Trick Rotations!
+          const spinSpeed = 5.4 * tuning.airSpinMult;
+          const flipSpeed = 4.9 * tuning.airSpinMult;
+
+          if (inp.steer !== 0) {
+            const dYaw = inp.steer * spinSpeed * dt;
+            player.yaw += dYaw;
+            player.spinAccum += dYaw;
+          }
+          if (inp.pitch !== 0) {
+            const dPitch = inp.pitch * flipSpeed * dt;
+            player.airPitch += dPitch;
+            player.flipAccum += dPitch;
+          }
+
+          // Subtle cork roll when combining spin + flip
+          const targetRoll = (inp.steer !== 0 && inp.pitch !== 0) ? -inp.steer * 0.42 : 0;
+          player.airRoll = THREE.MathUtils.lerp(player.airRoll, targetRoll, dt * 6);
+
+          // Gentle auto-level assist when player releases pitch controls (makes Steep landings feel rewarding!)
+          if (inp.pitch === 0 && tuning.autoLevel) {
+            // Snap gently toward nearest full flip (multiple of 2*PI)
+            const nearest = Math.round(player.airPitch / (Math.PI * 2)) * Math.PI * 2;
+            const diff = nearest - player.airPitch;
+            if (Math.abs(diff) < 1.15) {
+              player.airPitch += diff * Math.min(1, dt * 4.5);
+            }
+          }
+
+          // Grab!
+          if (inp.grab && player.airTime > 0.12) {
+            player.grabTime += dt;
+            if (!player.grabName) {
+              player.grabName = inp.steer > 0 ? 'MUTE GRAB' : inp.steer < 0 ? 'TAIL GRAB' : 'INDY GRAB';
+            }
+            player.crouch = THREE.MathUtils.lerp(player.crouch, 1.0, dt * 14);
+          } else {
+            player.crouch = THREE.MathUtils.lerp(player.crouch, 0.25, dt * 8);
+          }
+
+          player.carveLean = THREE.MathUtils.lerp(player.carveLean, 0, dt * 5);
+          player.slipAngle = THREE.MathUtils.lerp(player.slipAngle, 0, dt * 5);
+
+          // Update live trick HUD
+          const trk = computeTrickLabelAndPoints();
+          if (trk.label && trk.points > 0) {
+            elTrickLive.textContent = trk.label;
+            elTrickPts.textContent = `+${trk.points}`;
+            elTrickLive.classList.add('active');
+            elTrickPts.classList.add('active');
+          }
+
+          updateAudio(player.vel.length(), 0, 'air');
+
+          // Try catching a rail mid-air!
+          if (tryLatchOntoRail()) return;
+
+          // Check landing!
+          const surfY = getSurfaceHeight(player.pos.x, player.pos.z);
+          if (player.pos.y <= surfY && player.vel.y < 0) {
+            player.pos.y = surfY;
+            handleLanding();
+          }
+        }
+      }
+
+      function handleLanding() {
+        // Normalize pitch distance to upright (multiple of 2*PI)
+        const pitchMod = ((player.airPitch % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const pitchErr = Math.min(pitchMod, Math.PI * 2 - pitchMod);
+
+        // Check yaw alignment with horizontal velocity (allow forward OR switch 180°!)
+        const hSpd = Math.hypot(player.vel.x, player.vel.z);
+        let yawErr = 0;
+        if (hSpd > 6) {
+          const velYaw = Math.atan2(player.vel.x, player.vel.z);
+          let diff = ((player.yaw - velYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+          if (diff < -Math.PI) diff += Math.PI * 2;
+          // Allow landing regular OR switch (backwards)
+          yawErr = Math.min(Math.abs(diff), Math.abs(Math.abs(diff) - Math.PI));
+        }
+
+        const impactSpeed = Math.abs(player.vel.y);
+        const isCrash = (pitchErr > 0.98) || (impactSpeed > 26 && pitchErr > 0.65);
+
+        if (isCrash) {
+          triggerWipeout('CRASH ATTERRISSAGE!');
+          return;
+        }
+
+        // Clean landing!
+        player.state = 'ground';
+        player.airPitch = 0;
+        player.airRoll = 0;
+
+        // If landed switch (backwards), smoothly realign forward direction with travel
+        if (hSpd > 5) {
+          const velYaw = Math.atan2(player.vel.x, player.vel.z);
+          let diff = ((player.yaw - velYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+          if (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) > Math.PI * 0.55) {
+            player.yaw = velYaw; // snap clean out of switch
+          }
+        }
+
+        // Project velocity onto landing slope for smooth flow!
+        getSurfaceNormal(player.pos.x, player.pos.z, _normal);
+        const intoSlope = player.vel.dot(_normal);
+        if (intoSlope < 0) {
+          player.vel.addScaledVector(_normal, -intoSlope);
+        }
+
+        // Feedback & score
+        const trk = computeTrickLabelAndPoints();
+        const heavy = clamp(impactSpeed / 18, 0.2, 1.0);
+        camShake = Math.max(camShake, heavy * 0.35);
+        burstParticles(player.pos, Math.round(14 + heavy * 22), 4 + heavy * 5, false);
+        playOneShot('land');
+
+        if (trk.points > 0 && trk.label) {
+          const bonus = (pitchErr < 0.25 && yawErr < 0.35) ? 1.25 : 1.0;
+          const finalPts = Math.round(trk.points * bonus);
+          player.totalScore += finalPts;
+          if (finalPts > player.bestTrick) player.bestTrick = finalPts;
+          elScore.textContent = player.totalScore.toLocaleString('fr-FR');
+          elBest.textContent = player.bestTrick.toLocaleString('fr-FR');
+          const tag = bonus > 1.1 ? `STOMPED! ${trk.label} (+${finalPts})` : `${trk.label} (+${finalPts})`;
+          showToast(tag, finalPts >= 1200 ? 'epic' : 'good');
+        }
+
+        player.grindTime = 0;
+        resetTrickState();
+        lastTrackPos.set(9999, 0, 9999);
+      }
+
+      function checkObstacles(speed) {
+        for (let i = 0; i < obstacles.length; i++) {
+          const o = obstacles[i];
+          if (Math.abs(o.z - player.pos.z) > 15) continue;
+          const dx = player.pos.x - o.x;
+          const dz = player.pos.z - o.z;
+          const distSq = dx * dx + dz * dz;
+          const minDist = o.r + 0.55;
+          if (distSq < minDist * minDist) {
+            const dist = Math.sqrt(distSq) || 0.01;
+            const nx = dx / dist;
+            const nz = dz / dist;
+            player.pos.x = o.x + nx * minDist;
+            player.pos.z = o.z + nz * minDist;
+
+            if (speed > 17) {
+              triggerWipeout(o.type === 'tree' ? 'SAPIN!' : 'ROCHER!');
+            } else {
+              // Gentle bounce off
+              player.vel.x += nx * 6;
+              player.vel.z += nz * 6;
+              camShake = 0.25;
+              playOneShot('land');
+            }
+            break;
+          }
+        }
+      }
+
+      // ============================================================
+      // 12. VISUAL UPDATE (SKIER RIG + CAMERA + HUD)
+      // ============================================================
+      const _upVec = new THREE.Vector3(0, 1, 0);
+      const _slopeQuat = new THREE.Quaternion();
+      const _targetQuat = new THREE.Quaternion();
+      const _yawQuat = new THREE.Quaternion();
+      const _trickEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+      function updateVisuals(dt) {
+        skierRoot.position.copy(player.pos);
+
+        if (player.state === 'ground') {
+          getSurfaceNormal(player.pos.x, player.pos.z, _normal);
+          _slopeQuat.setFromUnitVectors(_upVec, _normal);
+          _yawQuat.setFromAxisAngle(_upVec, player.yaw + player.slipAngle);
+          _targetQuat.multiplyQuaternions(_slopeQuat, _yawQuat);
+          skierRoot.quaternion.slerp(_targetQuat, Math.min(1, dt * 16));
+
+          skierBody.rotation.set(0, 0, player.carveLean);
+        } else if (player.state === 'grind') {
+          const railYaw = Math.atan2(player.rail.dir.x * player.railDirSign, player.rail.dir.z * player.railDirSign);
+          _yawQuat.setFromAxisAngle(_upVec, railYaw + player.slipAngle);
+          skierRoot.quaternion.slerp(_yawQuat, Math.min(1, dt * 18));
+          skierBody.rotation.set(0, 0, player.carveLean);
+        } else {
+          // Air or crash: full 3D trick orientation!
+          _trickEuler.set(player.airPitch, player.yaw, player.airRoll, 'YXZ');
+          _targetQuat.setFromEuler(_trickEuler);
+          skierRoot.quaternion.slerp(_targetQuat, Math.min(1, dt * 18));
+          skierBody.rotation.set(0, 0, 0);
+        }
+
+        // Procedural skier pose (crouch, tuck, grab)
+        const c = player.crouch;
+        parts.upperGroup.position.y = 0.72 - c * 0.26;
+        parts.upperGroup.rotation.x = c * 0.55;
+        parts.legL.scale.y = 1 - c * 0.25;
+        parts.legR.scale.y = 1 - c * 0.25;
+
+        const isGrabbing = (player.state === 'air' && getInputs().grab && player.airTime > 0.12);
+        parts.armL.rotation.x = isGrabbing ? -1.15 : (c * 0.65);
+        parts.armR.rotation.x = isGrabbing ? -1.15 : (c * 0.65);
+        parts.armL.rotation.z = isGrabbing ? 0.35 : -0.18 - Math.abs(player.carveLean) * 0.6;
+        parts.armR.rotation.z = isGrabbing ? -0.35 : 0.18 + Math.abs(player.carveLean) * 0.6;
+
+        // Hide skier head in GoPro FPV mode
+        skierRoot.visible = (camMode !== 2);
+
+        // Move shadow light with skier so shadows stay razor sharp everywhere on the mountain!
+        sunLight.position.set(player.pos.x + 85, player.pos.y + 150, player.pos.z - 55);
+        sunLight.target.position.copy(player.pos);
+        sunLight.target.updateMatrixWorld();
+
+        // Camera follow
+        const speed = player.vel.length();
+        const kmh = Math.round(speed * 3.6);
+
+        // Travel direction for smooth chase camera (stabilized during air spins!)
+        let camYaw = player.yaw;
+        if (player.state === 'air' || player.state === 'crash' || player.state === 'grind') {
+          if (Math.hypot(player.vel.x, player.vel.z) > 2.5) {
+            camYaw = Math.atan2(player.vel.x, player.vel.z);
+          }
+        }
+        const dirX = Math.sin(camYaw);
+        const dirZ = Math.cos(camYaw);
+
+        if (camMode === 2) {
+          // GoPro First-Person View!
+          const eyePos = player.pos.clone().add(new THREE.Vector3(0, 1.55 - c * 0.3, 0));
+          camera.position.copy(eyePos);
+          const look = eyePos.clone().add(new THREE.Vector3(Math.sin(player.yaw) * 18, -3.5, Math.cos(player.yaw) * 18));
+          camera.lookAt(look);
+          camera.fov = THREE.MathUtils.lerp(camera.fov, 76 + clamp(speed * 0.35, 0, 18), dt * 6);
+        } else {
+          // Chase (0) or Steep Close (1)
+          const dist   = camMode === 0 ? (9.0 + clamp(speed * 0.08, 0, 3.8)) : (6.0 + clamp(speed * 0.05, 0, 2.2));
+          const height = camMode === 0 ? (4.4 + (player.state === 'air' ? 0.9 : 0)) : 2.9;
+          const lookAhead = camMode === 0 ? 11.0 : 9.0;
+
+          const desiredPos = new THREE.Vector3(
+            player.pos.x - dirX * dist,
+            player.pos.y + height,
+            player.pos.z - dirZ * dist
+          );
+          // Prevent camera from clipping under snow
+          const camGround = getSurfaceHeight(desiredPos.x, desiredPos.z) + 1.3;
+          if (desiredPos.y < camGround) desiredPos.y = camGround;
+
+          const desiredLook = new THREE.Vector3(
+            player.pos.x + dirX * lookAhead,
+            player.pos.y + 1.4,
+            player.pos.z + dirZ * lookAhead
+          );
+
+          camPosSmooth.lerp(desiredPos, Math.min(1, dt * 8.5));
+          camLookSmooth.lerp(desiredLook, Math.min(1, dt * 11));
+
+          camera.position.copy(camPosSmooth);
+          if (camShake > 0.001) {
+            camera.position.x += (Math.random() - 0.5) * camShake;
+            camera.position.y += (Math.random() - 0.5) * camShake;
+            camShake = Math.max(0, camShake - dt * 2.4);
+          }
+          camera.lookAt(camLookSmooth);
+
+          // Dynamic speed FOV (Steep sensation of speed!)
+          const targetFov = (camMode === 0 ? 63 : 68) + clamp((speed - 12) * 0.48, 0, 19);
+          camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 5);
+        }
+        camera.updateProjectionMatrix();
+
+        // Speed vignette
+        elVignette.style.opacity = clamp((speed - 24) / 26, 0, 0.85).toFixed(2);
+
+        // HUD telemetry
+        elSpeed.textContent = kmh;
+        elAlt.textContent = Math.round(1950 + player.pos.y) + ' m';
+        elAir.textContent = player.state === 'air' ? player.airTime.toFixed(1) + ' s' : '0.0 s';
+        elZone.textContent = getZoneName(player.pos.z);
+
+        const stateLabels = {
+          ground: getInputs().brake ? 'FREINAGE' : getInputs().tuck ? 'SCHUSS' : 'CARVING',
+          air: 'EN L\'AIR',
+          grind: 'RAIL GRIND',
+          crash: 'WIPEOUT'
+        };
+        elState.textContent = stateLabels[player.state];
+
+        if (toastTimer > 0) {
+          toastTimer -= dt;
+          if (toastTimer <= 0) elToast.classList.remove('show');
+        }
+      }
+
+      // ============================================================
+      // 13. RESIZE & ANIMATION LOOP
+      // ============================================================
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Spawn at Summit & snap camera immediately
+      respawnAt(0);
+      camPosSmooth.set(player.pos.x, player.pos.y + 5, player.pos.z - 10);
+      camLookSmooth.set(player.pos.x, player.pos.y + 1, player.pos.z + 12);
+
+      let lastTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // Fixed substeps for rock-solid ski physics
+        const steps = 2;
+        const subDt = dt / steps;
+        for (let i = 0; i < steps; i++) {
+          stepPhysics(subDt);
+        }
+        updateParticles(dt);
+        updateVisuals(dt);
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(animate);
+    }
+  </script>
+</body>
+</html>
