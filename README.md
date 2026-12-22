@@ -1,6 +1,6 @@
 # 🎿 Pentu — Puy-Saint-Vincent 1:1 (IGN RGE ALTI + OSM)
 
-Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), reconstruit à l'**échelle réelle 1:1** (~4,4 km × 4,4 km, vraies altitudes **1400 m → 2749 m**) depuis les données officielles **IGN RGE ALTI** et **OpenStreetMap**, modélisé dans **Blender**, avec **multijoueur P2P (max 6 joueurs)**, **7 vraies remontées mécaniques**, **motoneiges 2 places à 170 km/h** à la station 1800, **mode passager** et **mode à pied**.
+Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), reconstruit à l'**échelle réelle 1:1** (**6,0 km × 6,7 km**, vraies altitudes **1100 m Vallouise → 2749 m La Pendine**) depuis les données officielles **IGN RGE ALTI** et **OpenStreetMap**, modélisé dans **Blender**, avec **routes de montagne complètes jusqu'au village de Vallouise**, **multijoueur P2P (max 6 joueurs)**, **7 vraies remontées mécaniques**, **motoneiges 2 places à 170 km/h**, **mode passager**, **mode à pied** et **Téléphone GPS** !
 
 ## ▶️ Jouer en ligne
 
@@ -17,9 +17,9 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 
 ## 🏔️ Le vrai massif de Puy-Saint-Vincent (échelle 1:1)
 
-- **Relief réel IGN RGE ALTI** (`data.geopf.fr`, exact au mètre près de 1400 m à 2749 m) + **95 vraies pistes** OpenStreetMap peintes sur la neige et balisées par couleur (vert, bleu, rouge, noir, snowpark).
+- **Relief réel IGN RGE ALTI** (`data.geopf.fr`, exact au mètre près de 1100 m en vallée de Vallouise jusqu'à 2749 m à La Pendine) + **95 vraies pistes** OpenStreetMap + **routes de montagne réelles** (lacets 1800 → 1600 → 1400 → Les Alberts → Le Puy → **Vallouise Village**) + **520+ bâtiments réels** et le clocher de Vallouise.
 - **7 vraies remontées jouables en Œufs (`F`)** : *Les Prés*, *Crête des Bans*, *Pendine*, *Bergerie*, *Escapade*, *Rocher Noir* et *TSF Lauzes* (`Espace` = Turbo en cabine).
-- **Station 1800 (Les Prés) — Parking Motoneiges** : **4 motoneiges 2 places** capables de grimper n'importe où sur le massif et d'atteindre **170 km/h** avec `Shift` (Turbo).
+- **Motoneiges 2 places à 170 km/h (`Shift` Turbo)** : **4 motoneiges** garées à la **Station 1800** + **2 motoneiges** au village de **Vallouise (1168 m)** pour descendre ou monter toute la montagne par les routes ou en hors-piste !
 - **Snowpark réel (~2290 m)** + kickers et rails sur le domaine.
 
 ## 🎮 Commandes (AZERTY / QWERTY / Flèches)
@@ -33,7 +33,7 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 | `Espace` | Sauter (instantané, maintenir = plus haut) / **Turbo Télécabine** |
 | `Shift` / `E` | Sprint (à pied) · **Grab** (ski en l'air) · **Turbo 170 km/h** (motoneige) |
 | `S` / `↓` en l'air | Backflip (`Z` relâché puis ré-appuyé en l'air = Frontflip) |
-| `1` `2` `3` `4` `5` | Téléportation (`PSV 1400` / `PSV 1600` / `PSV 1800 Motos` / `Snowpark` / `La Pendine`) |
+| `1` `2` `3` `4` `5` `6` | Téléportation (`PSV 1400` / `PSV 1600` / `PSV 1800 Motos` / `Snowpark` / `La Pendine` / `Vallouise`) |
 | `R` | Respawn · `C` Caméra · `Tab` Physique Newton · `M` Son |
 
 ## 🧊 Pipeline Blender + IGN

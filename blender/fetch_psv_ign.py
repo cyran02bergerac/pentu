@@ -1,8 +1,8 @@
 """
-Fetch REAL Puy-Saint-Vincent (05, Hautes-Alpes) geographic data:
-  1. Official IGN Geoplateforme RGE ALTI (ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES)
-     as 32-bit float GeoTIFF via WMS-Raster (data.geopf.fr) — exact real altitudes in meters!
-  2. Real ski pistes, aerialways (lifts), and station villages from OpenStreetMap API.
+Fetch EXPANDED 1:1 Puy-Saint-Vincent + Vallouise Valley geographic data (~6.0 km x 6.7 km):
+  1. Official IGN Geoplateforme RGE ALTI (224x224 Float32 GeoTIFF, exact real heights 1100m -> 2750m!)
+  2. Real OpenStreetMap ski pistes, lifts, MOUNTAIN ROADS (1800 -> 1600 -> 1400 -> Village -> Vallouise),
+     village buildings, and landmarks!
 """
 
 import os
@@ -16,11 +16,12 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(SCRIPT_DIR, "psv_real_data")
 os.makedirs(OUT_DIR, exist_ok=True)
 
-LAT_MIN, LAT_MAX = 44.796, 44.836
-LON_MIN, LON_MAX = 6.450,  6.506
+# Expanded 6.0 km x 6.7 km bounding box covering the ENTIRE massif + winding mountain roads + Vallouise village!
+LAT_MIN, LAT_MAX = 44.792, 44.852
+LON_MIN, LON_MAX = 6.442,  6.518
 
-GRID_W = 192
-GRID_H = 192
+GRID_W = 224
+GRID_H = 224
 
 LAT_CENTER = 0.5 * (LAT_MIN + LAT_MAX)
 LON_CENTER = 0.5 * (LON_MIN + LON_MAX)
@@ -62,13 +63,13 @@ def parse_uncompressed_float32_tiff(data):
     raw = b''.join(data[o:o + c] for o, c in zip(strip_offsets, strip_counts))
     vals = list(struct.unpack(endian + ('f' * (width * height)), raw[:width * height * 4]))
     valid = [v for v in vals if 500.0 < v < 4500.0]
-    fallback = sum(valid) / len(valid) if valid else 1900.0
+    fallback = sum(valid) / len(valid) if valid else 1600.0
     vals = [round(v, 2) if (500.0 < v < 4500.0) else round(fallback, 2) for v in vals]
     return width, height, vals
 
 
 def fetch_ign_dem():
-    print("[1/2] Fetching IGN RGE ALTI GeoTIFF from data.geopf.fr ...")
+    print("[1/2] Fetching expanded 6.0x6.7 km IGN RGE ALTI GeoTIFF from data.geopf.fr ...")
     params = urllib.parse.urlencode({
         "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap",
         "LAYERS": "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES", "STYLES": "",
@@ -76,7 +77,7 @@ def fetch_ign_dem():
         "WIDTH": str(GRID_W), "HEIGHT": str(GRID_H), "FORMAT": "image/geotiff"
     })
     req = urllib.request.Request(f"https://data.geopf.fr/wms-r/wms?{params}", headers={"User-Agent": "PentuSkiGame/1.0"})
-    with urllib.request.urlopen(req, timeout=45) as resp:
+    with urllib.request.urlopen(req, timeout=50) as resp:
         raw = resp.read()
     with open(os.path.join(OUT_DIR, "ign_dem.tif"), "wb") as f:
         f.write(raw)
@@ -93,45 +94,42 @@ def fetch_ign_dem():
     }
     with open(os.path.join(OUT_DIR, "dem_grid.json"), "w", encoding="utf-8") as f:
         json.dump(dem_obj, f)
-    print(f"      IGN DEM {w}x{h} | Altitudes: {dem_obj['minAlt']}m -> {dem_obj['maxAlt']}m")
+    print(f"      IGN DEM {w}x{h} | Alt: {dem_obj['minAlt']}m -> {dem_obj['maxAlt']}m | Span: {x_max-x_min:.0f}m x {z_max-z_min:.0f}m")
     return dem_obj
 
 
-def fetch_osm_ski_data():
-    print("[2/2] Fetching real Puy-Saint-Vincent pistes & lifts from OpenStreetMap API ...")
-    osm = None
-    osm_url = f"https://api.openstreetmap.org/api/0.6/map.json?bbox={LON_MIN},{LAT_MIN},{LON_MAX},{LAT_MAX}"
-    try:
+def fetch_osm_data():
+    print("[2/2] Fetching real pistes, lifts, ROADS, and village buildings (2x2 OSM tiles) ...")
+    # Split into 2x2 sub-boxes to stay well under OSM's 50,000-node per-request limit!
+    lat_mid = 0.5 * (LAT_MIN + LAT_MAX)
+    lon_mid = 0.5 * (LON_MIN + LON_MAX)
+    tiles = [
+        (LON_MIN, LAT_MIN, lon_mid, lat_mid),
+        (lon_mid, LAT_MIN, LON_MAX, lat_mid),
+        (LON_MIN, lat_mid, lon_mid, LAT_MAX),
+        (lon_mid, lat_mid, LON_MAX, LAT_MAX),
+    ]
+    elem_map = {}
+    for ti, (x0, y0, x1, y1) in enumerate(tiles):
+        osm_url = f"https://api.openstreetmap.org/api/0.6/map.json?bbox={x0},{y0},{x1},{y1}"
         req = urllib.request.Request(osm_url, headers={"User-Agent": "PentuSkiGame/1.0"})
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            osm = json.loads(resp.read().decode("utf-8"))
-            print(f"      OSM API fetched: {len(osm.get('elements', []))} elements")
-    except Exception as e:
-        print(f"      OSM map.json failed: {e}")
-
-    if not osm:
-        bbox = f"{LAT_MIN},{LON_MIN},{LAT_MAX},{LON_MAX}"
-        query = f'[out:json][timeout:25];(way["piste:type"]({bbox});way["aerialway"]({bbox});node["place"]({bbox});node["natural"="peak"]({bbox}););out body;>;out skel qt;'
-        data = urllib.parse.urlencode({"data": query}).encode("utf-8")
-        for ep in ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter"]:
-            try:
-                req = urllib.request.Request(ep, data=data, headers={"User-Agent": "PentuSkiGame/1.0"})
-                with urllib.request.urlopen(req, timeout=35) as resp:
-                    osm = json.loads(resp.read().decode("utf-8"))
-                    print(f"      Overpass fetched from {ep}: {len(osm.get('elements', []))} elements")
-                    break
-            except Exception as e:
-                print(f"      Overpass {ep} failed: {e}")
-
-    if not osm:
-        raise RuntimeError("Could not fetch OSM data")
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            chunk = json.loads(resp.read().decode("utf-8"))
+            elems = chunk.get("elements", [])
+            for el in elems:
+                elem_map[(el.get("type"), el.get("id"))] = el
+            print(f"      Tile {ti+1}/4: {len(elems)} elements")
+    osm = {"elements": list(elem_map.values())}
+    print(f"      Merged unique OSM elements: {len(osm['elements'])}")
 
     nodes = {}
     for el in osm.get("elements", []):
         if el.get("type") == "node":
             nodes[el["id"]] = (el["lat"], el["lon"], el.get("tags", {}))
 
-    pistes, lifts, places = [], [], []
+    pistes, lifts, roads, buildings, places = [], [], [], [], []
+    road_types = {"primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service"}
+
     for el in osm.get("elements", []):
         t = el.get("tags", {})
         if el.get("type") == "way":
@@ -143,6 +141,7 @@ def fetch_osm_ski_data():
                     pts.append([round(x, 1), round(z, 1)])
             if len(pts) < 2:
                 continue
+
             if "piste:type" in t and t.get("piste:type") in ("downhill", "snow_park", "sled"):
                 pistes.append({
                     "name": t.get("name") or t.get("piste:name") or "Piste",
@@ -156,6 +155,24 @@ def fetch_osm_ski_data():
                     "kind": t.get("aerialway"),
                     "pts": pts
                 })
+            elif t.get("highway") in road_types:
+                # Skip tiny private driveways (< 18m)
+                length = sum(math.hypot(pts[i+1][0]-pts[i][0], pts[i+1][1]-pts[i][1]) for i in range(len(pts)-1))
+                if t.get("highway") == "service" and length < 35.0:
+                    continue
+                roads.append({
+                    "name": t.get("name") or t.get("ref") or "",
+                    "kind": t.get("highway"),
+                    "pts": pts
+                })
+            elif "building" in t and len(pts) >= 4:
+                # Compute compact centroid + approximate footprint size for primitive village houses!
+                xs = [p[0] for p in pts]
+                zs = [p[1] for p in pts]
+                cx, cz = sum(xs) / len(xs), sum(zs) / len(zs)
+                w = clamp(max(xs) - min(xs), 6.0, 32.0)
+                d = clamp(max(zs) - min(zs), 6.0, 26.0)
+                buildings.append([round(cx, 1), round(cz, 1), round(w, 1), round(d, 1)])
         elif el.get("type") == "node" and ("place" in t or t.get("natural") == "peak"):
             x, z = latlon_to_xz(el["lat"], el["lon"])
             places.append({
@@ -165,21 +182,28 @@ def fetch_osm_ski_data():
                 "x": round(x, 1), "z": round(z, 1)
             })
 
-    out = {"pistes": pistes, "lifts": lifts, "places": places}
+    out = {"pistes": pistes, "lifts": lifts, "roads": roads, "buildings": buildings, "places": places}
     with open(os.path.join(OUT_DIR, "osm_ski.json"), "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=2)
-    print(f"      Saved OSM ski data: {len(pistes)} pistes, {len(lifts)} lifts, {len(places)} landmarks")
-    for lf in lifts:
-        print(f"        Lift: {lf['name']} ({lf['kind']}) [{len(lf['pts'])} pts] {lf['pts'][0]} -> {lf['pts'][-1]}")
+        json.dump(out, f, ensure_ascii=False)
+    print(f"      Saved: {len(pistes)} pistes, {len(lifts)} lifts, {len(roads)} roads, {len(buildings)} village buildings, {len(places)} landmarks")
     for pl in places:
         if pl["name"]:
             print(f"        Place: {pl['name']} ({pl['kind']} {pl['ele']}m) at ({pl['x']}, {pl['z']})")
     return out
 
 
+def clamp(v, a, b):
+    return max(a, min(b, v))
+
+
 if __name__ == "__main__":
-    if not os.path.exists(os.path.join(OUT_DIR, "dem_grid.json")):
-        fetch_ign_dem()
+    dem_path = os.path.join(OUT_DIR, "dem_grid.json")
+    if os.path.exists(dem_path):
+        d_chk = json.load(open(dem_path, encoding="utf-8"))
+        if d_chk.get("width") == GRID_W and d_chk.get("latMax") == LAT_MAX:
+            print("[1/2] Using cached 6.0x6.7 km IGN DEM")
+        else:
+            fetch_ign_dem()
     else:
-        print("[1/2] Using cached IGN DEM (dem_grid.json)")
-    fetch_osm_ski_data()
+        fetch_ign_dem()
+    fetch_osm_data()

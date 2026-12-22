@@ -1,15 +1,13 @@
 """
-Pentu — REAL 1:1 Puy-Saint-Vincent Massif Builder for Blender (5.x)
+Pentu — FULL 1:1 Puy-Saint-Vincent + Vallouise Valley Massif Builder for Blender (5.x)
+Span: ~6.0 km x 6.7 km (Altitudes: 1098m Vallouise Valley -> 2749m La Pendine)
 Uses REAL official data cached in blender/psv_real_data/:
-  - dem_grid.json : Official IGN Geoplateforme RGE ALTI (192x192, 4422m x 4445m, 1120m -> 2742m)
-  - osm_ski.json  : 95 real ski pistes, 10 real lifts, and real village coordinates from OpenStreetMap
+  - dem_grid.json : IGN Geoplateforme RGE ALTI (224x224 Float32 DEM)
+  - osm_ski.json  : 95 real pistes, 10 real lifts, 426 real mountain roads, 2377 real buildings!
 
 Generates:
-  - blender/mountain.blend  (editable 1:1 Puy-Saint-Vincent scene)
-  - assets/mountain.glb     (lightweight runtime GLB loaded by mountain-park.html)
-
-Run headless:
-  blender --background --python blender/generate_mountain.py
+  - blender/mountain.blend
+  - assets/mountain.glb
 """
 
 import os
@@ -27,13 +25,12 @@ GLB_OUT = os.path.join(REPO_ROOT, "assets", "mountain.glb")
 
 os.makedirs(os.path.dirname(GLB_OUT), exist_ok=True)
 
-# Load real IGN DEM & OSM ski data
 with open(os.path.join(DATA_DIR, "dem_grid.json"), "r", encoding="utf-8") as f:
     DEM = json.load(f)
 with open(os.path.join(DATA_DIR, "osm_ski.json"), "r", encoding="utf-8") as f:
     OSM = json.load(f)
 
-ALT_BASE = 1100.0  # World Y = real_IGN_altitude - 1100.0 (1:1 exact meters!)
+ALT_BASE = 1050.0  # World Y = real_IGN_altitude - 1050.0 (1:1 exact meters!)
 X_MIN, X_MAX = DEM["xMin"], DEM["xMax"]
 Z_MIN, Z_MAX = DEM["zMin"], DEM["zMax"]
 DEM_W, DEM_H = DEM["width"], DEM["height"]
@@ -49,9 +46,7 @@ def clamp(v, a, b):
 
 
 def sample_ign_alt(x, z):
-    """Bilinearly interpolated REAL IGN RGE ALTI elevation in meters."""
     u = clamp((x - X_MIN) / (X_MAX - X_MIN), 0.0, 1.0)
-    # Row 0 of GeoTIFF is North (Z_MAX), Row H-1 is South (Z_MIN)
     v = clamp((Z_MAX - z) / (Z_MAX - Z_MIN), 0.0, 1.0)
     fx = u * (DEM_W - 1)
     fy = v * (DEM_H - 1)
@@ -71,7 +66,7 @@ def get_world_y(x, z):
 
 
 def get_world_normal(x, z):
-    e = 4.0
+    e = 5.0
     hL = get_world_y(x - e, z)
     hR = get_world_y(x + e, z)
     hD = get_world_y(x, z - e)
@@ -84,16 +79,16 @@ def get_world_normal(x, z):
 def get_downhill_dir_xz(x, z):
     n = get_world_normal(x, z)
     d = Vector((n.x, n.z))
-    if d.length < 1e-4:
-        return Vector((0.7, 0.7))
-    return d.normalized()
+    return d.normalized() if d.length > 1e-4 else Vector((0.7, 0.7))
 
 
 # ============================================================
-# FAST SPATIAL HASH FOR 95 REAL OSM SKI PISTES
+# SPATIAL HASHES FOR PISTES & ROADS
 # ============================================================
-PISTE_CELL = 40.0
+HASH_CELL = 45.0
 piste_buckets = {}
+road_buckets = {}
+
 for p in OSM["pistes"]:
     pts = p["pts"]
     diff = p.get("difficulty", "intermediate")
@@ -101,36 +96,51 @@ for p in OSM["pistes"]:
     for i in range(len(pts) - 1):
         ax, az = pts[i]
         bx, bz = pts[i + 1]
-        min_cx = int(math.floor((min(ax, bx) - 26.0) / PISTE_CELL))
-        max_cx = int(math.floor((max(ax, bx) + 26.0) / PISTE_CELL))
-        min_cz = int(math.floor((min(az, bz) - 26.0) / PISTE_CELL))
-        max_cz = int(math.floor((max(az, bz) + 26.0) / PISTE_CELL))
         seg = (ax, az, bx, bz, diff, ptype)
-        for cx in range(min_cx, max_cx + 1):
-            for cz in range(min_cz, max_cz + 1):
+        for cx in range(int(math.floor((min(ax, bx) - 26) / HASH_CELL)), int(math.floor((max(ax, bx) + 26) / HASH_CELL)) + 1):
+            for cz in range(int(math.floor((min(az, bz) - 26) / HASH_CELL)), int(math.floor((max(az, bz) + 26) / HASH_CELL)) + 1):
                 piste_buckets.setdefault((cx, cz), []).append(seg)
+
+for r in OSM.get("roads", []):
+    pts = r["pts"]
+    kind = r.get("kind", "unclassified")
+    for i in range(len(pts) - 1):
+        ax, az = pts[i]
+        bx, bz = pts[i + 1]
+        seg = (ax, az, bx, bz, kind)
+        for cx in range(int(math.floor((min(ax, bx) - 18) / HASH_CELL)), int(math.floor((max(ax, bx) + 18) / HASH_CELL)) + 1):
+            for cz in range(int(math.floor((min(az, bz) - 18) / HASH_CELL)), int(math.floor((max(az, bz) + 18) / HASH_CELL)) + 1):
+                road_buckets.setdefault((cx, cz), []).append(seg)
 
 
 def nearest_piste_info(x, z):
-    cx = int(math.floor(x / PISTE_CELL))
-    cz = int(math.floor(z / PISTE_CELL))
-    segs = piste_buckets.get((cx, cz))
+    segs = piste_buckets.get((int(math.floor(x / HASH_CELL)), int(math.floor(z / HASH_CELL))))
     if not segs:
         return 999.0, None, None
-    best_d2 = 1e12
-    best_diff = None
-    best_type = None
+    best_d2, best_diff, best_type = 1e12, None, None
     for ax, az, bx, bz, diff, ptype in segs:
         dx, dz = bx - ax, bz - az
         l2 = dx * dx + dz * dz
         t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0.0, 1.0) if l2 > 1e-4 else 0.0
-        px, pz = ax + t * dx, az + t * dz
-        d2 = (x - px) ** 2 + (z - pz) ** 2
+        d2 = (x - (ax + t * dx)) ** 2 + (z - (az + t * dz)) ** 2
+        if d2 < best_d2:
+            best_d2, best_diff, best_type = d2, diff, ptype
+    return math.sqrt(best_d2), best_diff, best_type
+
+
+def nearest_road_dist(x, z):
+    segs = road_buckets.get((int(math.floor(x / HASH_CELL)), int(math.floor(z / HASH_CELL))))
+    if not segs:
+        return 999.0
+    best_d2 = 1e12
+    for ax, az, bx, bz, _ in segs:
+        dx, dz = bx - ax, bz - az
+        l2 = dx * dx + dz * dz
+        t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0.0, 1.0) if l2 > 1e-4 else 0.0
+        d2 = (x - (ax + t * dx)) ** 2 + (z - (az + t * dz)) ** 2
         if d2 < best_d2:
             best_d2 = d2
-            best_diff = diff
-            best_type = ptype
-    return math.sqrt(best_d2), best_diff, best_type
+    return math.sqrt(best_d2)
 
 
 # ============================================================
@@ -193,15 +203,14 @@ def create_box(name, col, center_g, size_g, mat, rot_z=0.0):
 
 
 def create_cylinder_between(name, col, p0_g, p1_g, radius, segments, mat):
-    a = to_blender(*p0_g)
-    b = to_blender(*p1_g)
+    a, b = to_blender(*p0_g), to_blender(*p1_g)
     diff = b - a
-    length = diff.length
-    if length < 1e-4:
+    L = diff.length
+    if L < 1e-4:
         return None
     mid = (a + b) * 0.5
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=length)
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=radius, radius2=radius, depth=L)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -217,7 +226,7 @@ def create_cylinder_between(name, col, p0_g, p1_g, radius, segments, mat):
 def create_empty(name, col, pos_g, extra_props=None):
     obj = bpy.data.objects.new(name, None)
     obj.empty_display_type = 'PLAIN_AXES'
-    obj.empty_display_size = 5.0
+    obj.empty_display_size = 6.0
     obj.location = to_blender(*pos_g)
     if extra_props:
         for k, v in extra_props.items():
@@ -227,11 +236,10 @@ def create_empty(name, col, pos_g, extra_props=None):
 
 
 # ============================================================
-# 1. REAL 1:1 IGN TERRAIN MESH WITH PAINTED OSM PISTES
+# 1. FULL 6.0 x 6.7 KM REAL IGN TERRAIN MESH
 # ============================================================
 def build_real_ign_terrain(col, mat_terrain):
-    seg_x = 160
-    seg_z = 160
+    seg_x, seg_z = 180, 180
     bm = bmesh.new()
     grid = []
     for iz in range(seg_z + 1):
@@ -254,7 +262,6 @@ def build_real_ign_terrain(col, mat_terrain):
     mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
 
     vcol = mesh.color_attributes.new(name="Color", type='BYTE_COLOR', domain='CORNER')
-
     piste_tints = {
         "novice":       (0.84, 0.97, 0.88),
         "easy":         (0.83, 0.92, 1.00),
@@ -268,26 +275,29 @@ def build_real_ign_terrain(col, mat_terrain):
         nrm = get_world_normal(x, z)
         r, g, b = 0.95, 0.97, 1.00
 
-        # Lower valley (< 1380m) gets hints of alpine pine/valley floor
-        if alt < 1380.0:
-            vt = clamp((1380.0 - alt) / 220.0, 0.0, 0.55)
-            r = r * (1 - vt) + 0.68 * vt
-            g = g * (1 - vt) + 0.74 * vt
-            b = b * (1 - vt) + 0.72 * vt
+        # Lower Vallouise valley (< 1360m) transitions gently to winter alpine meadows & frosted pines
+        if alt < 1360.0:
+            vt = clamp((1360.0 - alt) / 220.0, 0.0, 0.65)
+            r = r * (1 - vt) + 0.72 * vt
+            g = g * (1 - vt) + 0.79 * vt
+            b = b * (1 - vt) + 0.74 * vt
 
-        # Real OSM groomed pistes painted onto the snow!
         pdist, pdiff, ptype = nearest_piste_info(x, z)
-        if pdist < 24.0:
-            blend = clamp(1.0 - (pdist / 24.0), 0.0, 1.0)
-            if ptype == "snow_park":
-                tr, tg, tb = (0.76, 0.93, 1.00)
-            else:
-                tr, tg, tb = piste_tints.get(pdiff, (0.86, 0.94, 1.00))
-            r = r * (1 - blend * 0.65) + tr * (blend * 0.65)
-            g = g * (1 - blend * 0.65) + tg * (blend * 0.65)
-            b = b * (1 - blend * 0.65) + tb * (blend * 0.65)
+        rdist = nearest_road_dist(x, z)
+
+        if rdist < 14.0:
+            # Subtle plowed snowy road shoulder tint under the 3D road ribbon
+            rb = clamp(1.0 - rdist / 14.0, 0.0, 1.0) * 0.55
+            r = r * (1 - rb) + 0.45 * rb
+            g = g * (1 - rb) + 0.48 * rb
+            b = b * (1 - rb) + 0.52 * rb
+        elif pdist < 24.0:
+            blend = clamp(1.0 - (pdist / 24.0), 0.0, 1.0) * 0.65
+            tr, tg, tb = (0.76, 0.93, 1.00) if ptype == "snow_park" else piste_tints.get(pdiff, (0.86, 0.94, 1.00))
+            r = r * (1 - blend) + tr * blend
+            g = g * (1 - blend) + tg * blend
+            b = b * (1 - blend) + tb * blend
         else:
-            # Steep granite Ecrins cliffs outside pistes!
             steep = 1.0 - nrm.y
             if steep > 0.22:
                 st = clamp((steep - 0.22) * 3.8, 0.0, 0.90)
@@ -295,11 +305,10 @@ def build_real_ign_terrain(col, mat_terrain):
                 g = g * (1 - st) + 0.46 * st
                 b = b * (1 - st) + 0.53 * st
 
-        grain = math.sin(x * 0.08) * math.cos(z * 0.08) * 0.014
+        grain = math.sin(x * 0.07) * math.cos(z * 0.07) * 0.014
         return (clamp(r + grain, 0.0, 1.0), clamp(g + grain, 0.0, 1.0), clamp(b + grain, 0.0, 1.0), 1.0)
 
     verts = mesh.vertices
-    # Cache per-vertex color (much faster than per-corner!)
     v_colors = [calc_color(v.co.x, -v.co.y) for v in verts]
     for poly in mesh.polygons:
         for loop_idx in poly.loop_indices:
@@ -312,10 +321,85 @@ def build_real_ign_terrain(col, mat_terrain):
 
 
 # ============================================================
-# 2. REAL OSM SKI LIFTS AS PLAYABLE GONDOLA EGG LIFTS
+# 2. REAL 3D MOUNTAIN ROADS RIBBON (1800 -> 1600 -> 1400 -> VALLOUISE!)
+# ============================================================
+def build_real_mountain_roads(col_roads):
+    mat_asphalt = make_material("Mat_Alpine_Road", (0.24, 0.27, 0.32, 1.0), roughness=0.88)
+    bm = bmesh.new()
+
+    width_by_kind = {
+        "primary": 9.5,
+        "secondary": 8.5,
+        "tertiary": 7.8,
+        "unclassified": 6.4,
+        "residential": 5.5,
+        "living_street": 5.0,
+        "service": 4.4,
+    }
+
+    for r in OSM.get("roads", []):
+        pts = r["pts"]
+        hw = width_by_kind.get(r.get("kind", "unclassified"), 6.0) * 0.5
+        # Subdivide segments longer than 28m so the road ribbon hugs the real IGN terrain smoothly!
+        dense = []
+        for i in range(len(pts) - 1):
+            ax, az = pts[i]
+            bx, bz = pts[i + 1]
+            # Clip strictly inside terrain bounds
+            if not (X_MIN + 20 < ax < X_MAX - 20 and Z_MIN + 20 < az < Z_MAX - 20):
+                continue
+            if not (X_MIN + 20 < bx < X_MAX - 20 and Z_MIN + 20 < bz < Z_MAX - 20):
+                continue
+            seg_len = math.hypot(bx - ax, bz - az)
+            steps = max(1, int(seg_len / 26.0))
+            for s in range(steps):
+                t = s / steps
+                dense.append((ax + (bx - ax) * t, az + (bz - az) * t))
+        if len(pts) > 0:
+            ex, ez = pts[-1]
+            if X_MIN + 20 < ex < X_MAX - 20 and Z_MIN + 20 < ez < Z_MAX - 20:
+                dense.append((ex, ez))
+        if len(dense) < 2:
+            continue
+
+        prev_l = prev_r = None
+        for i, (px, pz) in enumerate(dense):
+            if i == 0:
+                dx, dz = dense[1][0] - px, dense[1][1] - pz
+            elif i == len(dense) - 1:
+                dx, dz = px - dense[i - 1][0], pz - dense[i - 1][1]
+            else:
+                dx, dz = dense[i + 1][0] - dense[i - 1][0], dense[i + 1][1] - dense[i - 1][1]
+            L = math.hypot(dx, dz)
+            if L < 1e-4:
+                continue
+            nx, nz = -dz / L, dx / L
+            lx, lz = px + nx * hw, pz + nz * hw
+            rx, rz = px - nx * hw, pz - nz * hw
+            # Float slightly (+0.22m) above terrain so there is zero Z-fighting across 6km!
+            vl = bm.verts.new(to_blender(lx, get_world_y(lx, lz) + 0.22, lz))
+            vr = bm.verts.new(to_blender(rx, get_world_y(rx, rz) + 0.22, rz))
+            if prev_l is not None:
+                try:
+                    bm.faces.new((prev_l, prev_r, vr, vl))
+                except ValueError:
+                    pass
+            prev_l, prev_r = vl, vr
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new("Mountain_Roads")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("Mountain_Roads", mesh)
+    obj.data.materials.append(mat_asphalt)
+    link_obj(obj, col_roads)
+    return obj
+
+
+# ============================================================
+# 3. REAL OSM SKI LIFTS (7 PLAYABLE GONDOLA EGG LIFTS)
 # ============================================================
 def build_real_osm_lifts(col_lifts):
-    # Select the 7 iconic Puy-Saint-Vincent lifts (skip short beginner platters for clean performance)
     MAJOR_LIFTS = [
         ("Les Prés",       (0.96, 0.36, 0.12, 1.0), [0xef4444, 0xf97316, 0xfacc15], 16),
         ("Crête des Bans", (0.06, 0.56, 0.90, 1.0), [0x38bdf8, 0x0ea5e9, 0x22c55e], 16),
@@ -332,10 +416,7 @@ def build_real_osm_lifts(col_lifts):
     mat_pad   = make_material("Mat_Lift_Pad",   (0.14, 0.80, 0.44, 1.0), roughness=0.5, emission=(0.14, 0.80, 0.44, 1.0))
 
     lifts_meta = []
-    bm_steel = bmesh.new()
-    bm_wood  = bmesh.new()
-    bm_cable = bmesh.new()
-    bm_pad   = bmesh.new()
+    bm_steel, bm_wood, bm_cable, bm_pad = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
 
     def add_box_bm(bm_t, center_g, size_g, yaw=0.0):
         sx, sy, sz = size_g
@@ -348,19 +429,15 @@ def build_real_osm_lifts(col_lifts):
         L = diff.length
         if L < 1e-4:
             return
-        mid = (a + b) * 0.5
         rot = Vector((0, 0, 1)).rotation_difference(diff.normalized()).to_matrix().to_4x4()
-        mx = Matrix.Translation(mid) @ rot
-        bmesh.ops.create_cone(bm_t, cap_ends=True, segments=segs, radius1=r, radius2=r, depth=L, matrix=mx)
+        bmesh.ops.create_cone(bm_t, cap_ends=True, segments=segs, radius1=r, radius2=r, depth=L, matrix=Matrix.Translation((a + b) * 0.5) @ rot)
 
     osm_by_name = {lf["name"]: lf for lf in OSM["lifts"]}
-
     for name, roof_col, palette, cab_count in MAJOR_LIFTS:
         lf = osm_by_name.get(name)
         if not lf:
             continue
         pts = list(lf["pts"])
-        # Ensure pts[0] is lowest altitude (base) and pts[-1] is highest (summit)
         if sample_ign_alt(*pts[0]) > sample_ign_alt(*pts[-1]):
             pts.reverse()
 
@@ -371,9 +448,8 @@ def build_real_osm_lifts(col_lifts):
 
         line_dir = Vector((sx - bx, sz - bz)).normalized()
         perp = Vector((-line_dir.y, line_dir.x))
-        line_yaw = math.atan2(line_dir.x, -line_dir.y)  # Blender Z rot
+        line_yaw = math.atan2(line_dir.x, -line_dir.y)
 
-        # Build Base & Top boarding stations (merged into shared meshes for low draw calls!)
         mat_roof = make_material(f"Mat_Roof_{name}", roof_col, roughness=0.45)
         for tag, x, y, z in [("Base", bx, by, bz), ("Top", sx, sy, sz)]:
             add_box_bm(bm_wood, (x, y + 0.2, z), (13.0, 2.0, 16.0), line_yaw)
@@ -386,10 +462,8 @@ def build_real_osm_lifts(col_lifts):
                     pz_c = z + perp.y * cx_off + line_dir.y * cz_off
                     add_box_bm(bm_steel, (px_c, y + 3.2, pz_c), (0.7, 6.6, 0.7), line_yaw)
 
-        # Sample pylons along the real OSM polyline (~every 150m)
         center_nodes = [[bx, by + 4.8, bz]]
-        # Subdivide straight/polyline path evenly for crisp cable clearance
-        total_2d = sum(math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1))
+        total_2d = math.hypot(sx - bx, sz - bz)
         n_pylons = max(3, int(total_2d / 160.0))
         for k in range(1, n_pylons):
             frac = k / n_pylons
@@ -398,9 +472,7 @@ def build_real_osm_lifts(col_lifts):
             py = get_world_y(px, pz)
             top_y = py + 14.5
             add_cyl_bm(bm_steel, (px, py - 2.5, pz), (px, top_y, pz), 0.55, 6)
-            arm_p0 = (px - perp.x * 3.6, top_y, pz - perp.y * 3.6)
-            arm_p1 = (px + perp.x * 3.6, top_y, pz + perp.y * 3.6)
-            add_cyl_bm(bm_steel, arm_p0, arm_p1, 0.35, 5)
+            add_cyl_bm(bm_steel, (px - perp.x * 3.6, top_y, pz - perp.y * 3.6), (px + perp.x * 3.6, top_y, pz + perp.y * 3.6), 0.35, 5)
             center_nodes.append([px, top_y, pz])
         center_nodes.append([sx, sy + 4.8, sz])
 
@@ -412,22 +484,17 @@ def build_real_osm_lifts(col_lifts):
             add_cyl_bm(bm_cable, up_nodes[i], up_nodes[i + 1], 0.10, 4)
             add_cyl_bm(bm_cable, dn_nodes[i], dn_nodes[i + 1], 0.10, 4)
 
-        exit_sum_x = sx + perp.x * 11.0
-        exit_sum_z = sz + perp.y * 11.0
-        exit_bas_x = bx + perp.x * 11.0
-        exit_bas_z = bz + perp.y * 11.0
-
+        ex_sx, ex_sz = sx + perp.x * 11.0, sz + perp.y * 11.0
+        ex_bx, ex_bz = bx + perp.x * 11.0, bz + perp.y * 11.0
         lifts_meta.append({
             "id": f"Lift_{name}",
             "name": f"Œufs {name} ({alt_b}m → {alt_s}m)",
             "baseStation": [round(bx + perp.x * 5.0, 1), round(by + 0.5, 1), round(bz + perp.y * 5.0, 1)],
             "summitStation": [round(sx + perp.x * 5.0, 1), round(sy + 0.5, 1), round(sz + perp.y * 5.0, 1)],
-            "exitSummitPos": [round(exit_sum_x, 1), round(get_world_y(exit_sum_x, exit_sum_z), 1), round(exit_sum_z, 1)],
-            "exitBasePos": [round(exit_bas_x, 1), round(get_world_y(exit_bas_x, exit_bas_z), 1), round(exit_bas_z, 1)],
-            "upNodes": up_nodes,
-            "downNodes": dn_nodes,
-            "palette": palette,
-            "cabinCount": cab_count
+            "exitSummitPos": [round(ex_sx, 1), round(get_world_y(ex_sx, ex_sz), 1), round(ex_sz, 1)],
+            "exitBasePos": [round(ex_bx, 1), round(get_world_y(ex_bx, ex_bz), 1), round(ex_bz, 1)],
+            "upNodes": up_nodes, "downNodes": dn_nodes,
+            "palette": palette, "cabinCount": cab_count
         })
 
     for mname, bm_src, mat in [
@@ -447,7 +514,7 @@ def build_real_osm_lifts(col_lifts):
 
 
 # ============================================================
-# 3. REAL SNOWPARK 2000 KICKERS + RAILS + PISTE MARKERS
+# 4. SNOWPARK KICKERS, RAILS & PISTE MARKER POLES
 # ============================================================
 def build_snowpark_and_markers(col_terrain, col_props):
     mat_kicker = make_material("Mat_Kicker_Snow", (0.95, 0.98, 1.0, 1.0), roughness=0.72)
@@ -457,34 +524,30 @@ def build_snowpark_and_markers(col_terrain, col_props):
     mat_rail   = make_material("Mat_Park_Rail",   (0.98, 0.80, 0.08, 1.0), roughness=0.3, metallic=0.65)
     mat_leg    = make_material("Mat_Rail_Leg",    (0.20, 0.25, 0.33, 1.0), roughness=0.6, metallic=0.4)
 
-    # Real Snowpark OSM location (~[-1153, -977] heading downhill NE along the real slope!)
-    # Plus a few fun kickers along the main Bergerie -> 1800 -> 1600 -> 1400 lines!
+    # Shifted exact coordinates matching real OSM Snowpark (-1311, -1644) & main lines
     kicker_spots = [
-        ("Kicker_01_SnowparkS", -1110.0, -950.0, 18.0, 22.0, 4.6, mat_cyan),
-        ("Kicker_02_SnowparkM", -1010.0, -890.0, 20.0, 26.0, 6.2, mat_orange),
-        ("Kicker_03_SnowparkL",  -900.0, -820.0, 24.0, 34.0, 9.8, mat_red),
-        ("Kicker_04_Pendine",   -1420.0,-1250.0, 22.0, 30.0, 8.2, mat_red),
-        ("Kicker_05_CreteBans",  -160.0,-1160.0, 22.0, 30.0, 8.5, mat_red),
-        ("Kicker_06_Bergerie",    140.0, -340.0, 18.0, 24.0, 5.8, mat_orange),
-        ("Kicker_07_Retour1400", 1220.0,  860.0, 20.0, 26.0, 6.4, mat_cyan),
+        ("Kicker_01_SnowparkS", -1265.0, -1615.0, 18.0, 22.0, 4.6, mat_cyan),
+        ("Kicker_02_SnowparkM", -1165.0, -1555.0, 20.0, 26.0, 6.2, mat_orange),
+        ("Kicker_03_SnowparkL", -1055.0, -1485.0, 24.0, 34.0, 9.8, mat_red),
+        ("Kicker_04_Pendine",   -1575.0, -1915.0, 22.0, 30.0, 8.2, mat_red),
+        ("Kicker_05_CreteBans",  -315.0, -1825.0, 22.0, 30.0, 8.5, mat_red),
+        ("Kicker_06_Bergerie",    -18.0, -1005.0, 18.0, 24.0, 5.8, mat_orange),
+        ("Kicker_07_Retour1400", 1060.0,   195.0, 20.0, 26.0, 6.4, mat_cyan),
     ]
 
     for kname, kx, kz, kw, klen, kh, accent_mat in kicker_spots:
         d = get_downhill_dir_xz(kx, kz)
-        p = Vector((-d.y, d.x))  # perpendicular right
-
+        p = Vector((-d.y, d.x))
         seg_u, seg_v = 10, 16
         bm = bmesh.new()
         grid = []
         for iv in range(seg_v + 1):
             row = []
-            # v from -klen (start) to +4 (back drop)
             along = -klen + (iv / seg_v) * (klen + 4.5)
             for iu in range(seg_u + 1):
                 across = ((iu / seg_u) - 0.5) * (kw + 5.0)
                 wx = kx + d.x * along + p.x * across
                 wz = kz + d.y * along + p.y * across
-                # Smooth side taper + parabolic ramp
                 s_mask = 1.0 - clamp((abs(across) - kw * 0.42) / 3.2, 0.0, 1.0)
                 s_mask = s_mask * s_mask * (3.0 - 2.0 * s_mask)
                 if along <= 0.0:
@@ -493,14 +556,11 @@ def build_snowpark_and_markers(col_terrain, col_props):
                 else:
                     t = clamp(along / 4.5, 0.0, 1.0)
                     lift = kh * ((1.0 - t) ** 2.8) * s_mask
-                wy = get_world_y(wx, wz) + lift + 0.06
-                row.append(bm.verts.new(to_blender(wx, wy, wz)))
+                row.append(bm.verts.new(to_blender(wx, get_world_y(wx, wz) + lift + 0.06, wz)))
             grid.append(row)
-
         for iv in range(seg_v):
             for iu in range(seg_u):
                 bm.faces.new((grid[iv][iu], grid[iv + 1][iu], grid[iv + 1][iu + 1], grid[iv][iu + 1]))
-
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         mesh = bpy.data.meshes.new(kname)
         bm.to_mesh(mesh)
@@ -510,22 +570,20 @@ def build_snowpark_and_markers(col_terrain, col_props):
         obj.data.materials.append(mat_kicker)
         link_obj(obj, col_terrain)
 
-        # Colored takeoff lip bar
         lx0, lz0 = kx - p.x * kw * 0.45, kz - p.y * kw * 0.45
         lx1, lz1 = kx + p.x * kw * 0.45, kz + p.y * kw * 0.45
         create_cylinder_between(
             f"{kname}_Lip", col_props,
-            (lx0, get_world_y(lx0, lz0) + kh + 0.16, lz0),
-            (lx1, get_world_y(lx1, lz1) + kh + 0.16, lz1),
+            (lx0, get_world_y(lx0, lz0) + kh + 0.18, lz0),
+            (lx1, get_world_y(lx1, lz1) + kh + 0.18, lz1),
             0.26, 6, accent_mat
         )
 
-    # Grindable Rails along Snowpark 2000 & Station 1800/1600!
     rail_spots = [
-        ("Rail_Snowpark_1", -1060.0, -915.0, 42.0, True),
-        ("Rail_Snowpark_2",  -955.0, -855.0, 48.0, False),
-        ("Rail_Crete_1",     -120.0,-1050.0, 45.0, False),
-        ("Rail_1800_Box",     340.0,  220.0, 38.0, True),
+        ("Rail_Snowpark_1", -1215.0, -1580.0, 42.0, True),
+        ("Rail_Snowpark_2", -1110.0, -1520.0, 48.0, False),
+        ("Rail_Crete_1",     -275.0, -1715.0, 45.0, False),
+        ("Rail_1800_Box",     185.0,  -445.0, 38.0, True),
     ]
     rail_meta = []
     for rname, rx, rz, rlen, is_box in rail_spots:
@@ -537,17 +595,13 @@ def build_snowpark_and_markers(col_terrain, col_props):
         create_cylinder_between(rname, col_props, (x0, y0, z0), (x1, y1, z1), 0.55 if is_box else 0.18, 8, mat_rail)
         for t in (0.0, 0.5, 1.0):
             lx, lz = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
-            ly = y0 + (y1 - y0) * t
-            create_cylinder_between(f"{rname}_L{t}", col_props, (lx, get_world_y(lx, lz) - 0.5, lz), (lx, ly, lz), 0.12, 5, mat_leg)
+            create_cylinder_between(f"{rname}_L{t}", col_props, (lx, get_world_y(lx, lz) - 0.5, lz), (lx, y0 + (y1 - y0) * t, lz), 0.12, 5, mat_leg)
         rail_meta.append({
-            "name": rname,
-            "p0": [round(x0, 1), round(y0, 1), round(z0, 1)],
-            "p1": [round(x1, 1), round(y1, 1), round(z1, 1)],
-            "width": 1.6 if is_box else 0.35,
-            "isBox": is_box
+            "name": rname, "p0": [round(x0, 1), round(y0, 1), round(z0, 1)], "p1": [round(x1, 1), round(y1, 1), round(z1, 1)],
+            "width": 1.6 if is_box else 0.35, "isBox": is_box
         })
 
-    # Piste difficulty marker poles along real OSM pistes (merged by color!)
+    # Piste marker poles
     diff_colors = {
         "novice":       ("Poles_Green", (0.13, 0.77, 0.37, 1.0)),
         "easy":         ("Poles_Blue",  (0.14, 0.58, 0.96, 1.0)),
@@ -565,14 +619,10 @@ def build_snowpark_and_markers(col_terrain, col_props):
         for i in range(len(pts) - 1):
             ax, az = pts[i]
             bx, bz = pts[i + 1]
-            seg_l = math.hypot(bx - ax, bz - az)
-            acc += seg_l
-            if acc >= 140.0:
+            acc += math.hypot(bx - ax, bz - az)
+            if acc >= 150.0:
                 acc = 0.0
-                py = get_world_y(bx, bz)
-                mx = Matrix.Translation(to_blender(bx, py + 1.2, bz))
-                bmesh.ops.create_cone(bm_p, cap_ends=True, segments=5, radius1=0.14, radius2=0.14, depth=2.6, matrix=mx)
-
+                bmesh.ops.create_cone(bm_p, cap_ends=True, segments=5, radius1=0.14, radius2=0.14, depth=2.6, matrix=Matrix.Translation(to_blender(bx, get_world_y(bx, bz) + 1.2, bz)))
     for diff, (mname, col_rgba) in diff_colors.items():
         bm_p = pole_bms[diff]
         if len(bm_p.verts) > 0:
@@ -587,93 +637,116 @@ def build_snowpark_and_markers(col_terrain, col_props):
 
 
 # ============================================================
-# 4. REAL VILLAGES (1400 / 1600 / 1800) + MELEZE FOREST
+# 5. REAL OSM VILLAGE BUILDINGS (VALLOUISE, LE PUY, 1400, 1600, 1800) + FOREST
 # ============================================================
 def build_villages_and_forest(col_props):
-    mat_wood  = make_material("Mat_Chalet_Wood", (0.48, 0.29, 0.17, 1.0), roughness=0.85)
-    mat_stone = make_material("Mat_Res_Stone",   (0.76, 0.72, 0.66, 1.0), roughness=0.85)
-    mat_roof  = make_material("Mat_Chalet_Roof", (0.95, 0.97, 1.00, 1.0), roughness=0.80)
-    mat_win   = make_material("Mat_Chalet_Win",  (1.00, 0.92, 0.45, 1.0), roughness=0.2, emission=(1.0, 0.72, 0.15, 1.0))
-    mat_pad   = make_material("Mat_Moto_Pad",    (0.98, 0.55, 0.12, 1.0), roughness=0.50, emission=(0.98, 0.45, 0.08, 1.0))
+    mat_walls = make_material("Mat_Village_Walls", (0.82, 0.77, 0.70, 1.0), roughness=0.86)
+    mat_roof  = make_material("Mat_Village_Roof",  (0.45, 0.29, 0.22, 1.0), roughness=0.82)
+    mat_spire = make_material("Mat_Church_Spire",  (0.68, 0.72, 0.78, 1.0), roughness=0.55)
+    mat_pad   = make_material("Mat_Moto_Pad",      (0.98, 0.55, 0.12, 1.0), roughness=0.50, emission=(0.98, 0.45, 0.08, 1.0))
 
     obstacles = []
+    bm_walls, bm_roofs = bmesh.new(), bmesh.new()
 
-    def add_chalet(name, cx, cz, w, h, d, is_stone=False):
-        cy = get_world_y(cx, cz)
-        create_box(f"{name}_Walls", col_props, (cx, cy + h * 0.5 - 2.0, cz), (w, h + 4.0, d), mat_stone if is_stone else mat_wood)
-        bm = bmesh.new()
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=max(w, d) * 0.80, radius2=0.0, depth=h * 0.65)
-        mesh = bpy.data.meshes.new(f"{name}_Roof")
-        bm.to_mesh(mesh)
-        bm.free()
-        obj = bpy.data.objects.new(f"{name}_Roof", mesh)
-        obj.location = to_blender(cx, cy + h + h * 0.30, cz)
-        obj.rotation_euler = (0.0, 0.0, math.pi / 4.0)
-        obj.data.materials.append(mat_roof)
+    # Keep Snowmobile pads & spawn plazas clear of buildings!
+    clear_zones = [
+        (132.0, -482.0, 26.0),  # Station 1800 Motos Pad
+        (638.0, 2710.0, 28.0),  # Vallouise Village Plaza + Motos Pad
+        (1387.0, 508.0, 28.0),  # PSV 1400 Les Pres Lift
+        (446.0, -320.0, 24.0),  # Station 1600
+    ]
+
+    # Sample up to 480 real OSM buildings cleanly distributed across Vallouise, Le Puy, Les Alberts, 1400, 1600, 1800!
+    raw_b = OSM.get("buildings", [])
+    step = max(1, len(raw_b) // 480)
+    placed = []
+    for idx in range(0, len(raw_b), step):
+        bx, bz, bw, bd = raw_b[idx]
+        if not (X_MIN + 60 < bx < X_MAX - 60 and Z_MIN + 60 < bz < Z_MAX - 60):
+            continue
+        if any(math.hypot(bx - cx, bz - cz) < cr for cx, cz, cr in clear_zones):
+            continue
+        # Avoid overlapping buildings too tightly
+        if any(abs(bx - px) < 9.0 and abs(bz - pz) < 9.0 for px, pz in placed):
+            continue
+        # Don't place directly on top of a road!
+        if nearest_road_dist(bx, bz) < 5.0:
+            continue
+
+        by = get_world_y(bx, bz)
+        bh = clamp(6.0 + (bw + bd) * 0.18, 6.5, 13.5)
+        mx_w = Matrix.Translation(to_blender(bx, by + bh * 0.5 - 2.0, bz)) @ Matrix.Diagonal((bw, bd, bh + 4.0, 1.0))
+        bmesh.ops.create_cube(bm_walls, size=1.0, matrix=mx_w)
+        mx_r = Matrix.Translation(to_blender(bx, by + bh + bh * 0.25, bz)) @ Matrix.Rotation(math.pi / 4.0, 4, 'Z')
+        bmesh.ops.create_cone(bm_roofs, cap_ends=True, segments=4, radius1=max(bw, bd) * 0.76, radius2=0.0, depth=bh * 0.55, matrix=mx_r)
+        placed.append((bx, bz))
+        obstacles.append({"x": round(bx, 1), "z": round(bz, 1), "r": round(max(bw, bd) * 0.52, 1), "type": "chalet"})
+
+    for mname, bm_src, mat in [("Villages_OSM_Walls", bm_walls, mat_walls), ("Villages_OSM_Roofs", bm_roofs, mat_roof)]:
+        mesh = bpy.data.meshes.new(mname)
+        bm_src.to_mesh(mesh)
+        bm_src.free()
+        obj = bpy.data.objects.new(mname, mesh)
+        obj.data.materials.append(mat)
         link_obj(obj, col_props)
-        create_box(f"{name}_Win", col_props, (cx, cy + h * 0.55, cz + d * 0.51), (w * 0.55, h * 0.25, 0.3), mat_win)
-        obstacles.append({"x": round(cx, 1), "z": round(cz, 1), "r": round(max(w, d) * 0.55, 1), "type": "chalet"})
 
-    # Real Village 1400 (Les Prés / Les Alberts ~[1545, 1175])
-    add_chalet("PSV1400_Lodge_1", 1590.0, 1205.0, 24.0, 9.0, 15.0, False)
-    add_chalet("PSV1400_Lodge_2", 1510.0, 1225.0, 18.0, 8.0, 13.0, False)
-    add_chalet("PSV1400_Lodge_3", 1625.0, 1150.0, 20.0, 8.5, 14.0, True)
+    # Iconic Clocher de l'Eglise Saint-Etienne de Vallouise!
+    vx, vz = 612.0, 2732.0
+    vy = get_world_y(vx, vz)
+    create_box("Vallouise_Church_Tower", col_props, (vx, vy + 10.0, vz), (7.0, 22.0, 7.0), mat_walls)
+    bm_sp = bmesh.new()
+    bmesh.ops.create_cone(bm_sp, cap_ends=True, segments=4, radius1=5.2, radius2=0.0, depth=14.0, matrix=Matrix.Translation(to_blender(vx, vy + 28.0, vz)) @ Matrix.Rotation(math.pi / 4.0, 4, 'Z'))
+    mesh_sp = bpy.data.meshes.new("Vallouise_Church_Spire")
+    bm_sp.to_mesh(mesh_sp)
+    bm_sp.free()
+    obj_sp = bpy.data.objects.new("Vallouise_Church_Spire", mesh_sp)
+    obj_sp.data.materials.append(mat_spire)
+    link_obj(obj_sp, col_props)
 
-    # Real Station 1600 (~[604, 347])
-    add_chalet("PSV1600_Res_1", 650.0, 365.0, 32.0, 14.0, 16.0, True)
-    add_chalet("PSV1600_Res_2", 585.0, 395.0, 24.0, 11.0, 14.0, True)
-    add_chalet("PSV1600_Chalet", 680.0, 315.0, 18.0, 8.5, 12.0, False)
+    # Snowmobile Parking Pads: Station 1800 (4 motos) + Vallouise Village (2 motos)!
+    create_box("Snowmobile_Pad_1800", col_props, (132.0, get_world_y(132.0, -482.0) + 0.25, -482.0), (26.0, 1.4, 12.0), mat_pad)
+    create_box("Snowmobile_Pad_Vallouise", col_props, (640.0, get_world_y(640.0, 2710.0) + 0.25, 2710.0), (18.0, 1.4, 10.0), mat_pad)
 
-    # Real Station 1800 (~[287, 195]) + SNOWMOBILE PARKING PAD (170 km/h 2-seaters!)
-    add_chalet("PSV1800_Res_1", 325.0, 230.0, 28.0, 13.0, 15.0, True)
-    add_chalet("PSV1800_Res_2", 255.0, 245.0, 22.0, 10.0, 14.0, False)
-    pad_x, pad_z = 290.0, 185.0
-    create_box("Snowmobile_Pad_1800", col_props, (pad_x, get_world_y(pad_x, pad_z) + 0.15, pad_z), (26.0, 1.2, 12.0), mat_pad)
-
-    # Merged Meleze / Pine Forest below real treeline (~2060m), strictly outside all 95 real pistes & lifts!
+    # Merged Meleze / Pine Forest across the 6km mountainside (outside pistes, roads & villages!)
     mat_trunk = make_material("Mat_Meleze_Trunk", (0.36, 0.23, 0.13, 1.0), roughness=0.92)
     mat_fol   = make_material("Mat_Meleze_Fol",   (0.11, 0.34, 0.19, 1.0), roughness=0.85)
     mat_cap   = make_material("Mat_Meleze_Cap",   (0.94, 0.96, 0.99, 1.0), roughness=0.80)
 
     bm_trunks, bm_fol, bm_caps = bmesh.new(), bmesh.new(), bmesh.new()
-    seed = 202605
+    seed = 20260505
     def rand():
         nonlocal seed
         seed = (seed * 1664525 + 1013904223) & 0xFFFFFFFF
         return seed / 4294967296.0
 
     tree_count = 0
-    for _ in range(1800):
-        if tree_count >= 520:
+    for _ in range(2800):
+        if tree_count >= 650:
             break
-        x = X_MIN + 120.0 + rand() * (X_MAX - X_MIN - 240.0)
-        z = Z_MIN + 120.0 + rand() * (Z_MAX - Z_MIN - 240.0)
+        x = X_MIN + 140.0 + rand() * (X_MAX - X_MIN - 280.0)
+        z = Z_MIN + 140.0 + rand() * (Z_MAX - Z_MIN - 280.0)
         alt = sample_ign_alt(x, z)
-        if alt > 2050.0 or alt < 1300.0:
+        if alt > 2050.0 or alt < 1140.0:
             continue
-        # Keep clear of all 95 real pistes & villages!
         pdist, _, _ = nearest_piste_info(x, z)
         if pdist < 28.0:
             continue
-        if math.hypot(x - 1545.0, z - 1175.0) < 85.0:
+        if nearest_road_dist(x, z) < 20.0:
             continue
-        if math.hypot(x - 604.0, z - 347.0) < 95.0:
-            continue
-        if math.hypot(x - 290.0, z - 195.0) < 85.0:
+        if any(abs(x - px) < 22.0 and abs(z - pz) < 22.0 for px, pz in placed):
             continue
 
-        s = 1.0 + rand() * 1.15
+        s = 1.05 + rand() * 1.25
         y = get_world_y(x, z)
         rot_z = rand() * math.pi * 2.0
-
-        def add_cone(bm_t, cy_off, r1, r2, h):
+        for bm_t, cy_off, r1, r2, h in [
+            (bm_trunks, 1.2, 0.45, 0.30, 2.8),
+            (bm_fol,    4.2, 2.7,  0.15, 5.4),
+            (bm_fol,    7.0, 2.0,  0.10, 4.4),
+            (bm_caps,   9.0, 1.3,  0.02, 2.8),
+        ]:
             mx = Matrix.Translation(to_blender(x, y + cy_off * s, z)) @ Matrix.Rotation(rot_z, 4, 'Z')
             bmesh.ops.create_cone(bm_t, cap_ends=True, segments=5, radius1=r1 * s, radius2=r2 * s, depth=h * s, matrix=mx)
-
-        add_cone(bm_trunks, 1.2, 0.45, 0.30, 2.8)
-        add_cone(bm_fol,    4.2, 2.7,  0.15, 5.4)
-        add_cone(bm_fol,    7.0, 2.0,  0.10, 4.4)
-        add_cone(bm_caps,   9.0, 1.3,  0.02, 2.8)
         obstacles.append({"x": round(x, 1), "z": round(z, 1), "r": round(1.1 * s, 2), "type": "tree"})
         tree_count += 1
 
@@ -689,12 +762,14 @@ def build_villages_and_forest(col_props):
         obj.data.materials.append(mat)
         link_obj(obj, col_props)
 
+    print(f"      Placed {len(placed)} real OSM village buildings + {tree_count} meleze trees")
     return obstacles
 
 
 def main():
     reset_scene()
-    col_terrain = make_collection("IGN_Terrain_PSV_1to1")
+    col_terrain = make_collection("IGN_Terrain_PSV_Vallouise_1to1")
+    col_roads   = make_collection("Routes_Montagne_OSM")
     col_lifts   = make_collection("Remontees_Reelles_OSM")
     col_props   = make_collection("Villages_Park_Foret")
     col_meta    = make_collection("Spawns_Meta")
@@ -702,39 +777,36 @@ def main():
     mat_terrain = make_material("Mat_PSV_IGN_Snow", (1.0, 1.0, 1.0, 1.0), roughness=0.78, use_vcol=True)
 
     build_real_ign_terrain(col_terrain, mat_terrain)
+    build_real_mountain_roads(col_roads)
     lifts_meta = build_real_osm_lifts(col_lifts)
     rails_meta = build_snowpark_and_markers(col_terrain, col_props)
     obstacles  = build_villages_and_forest(col_props)
 
-    # Real 1:1 Spawn points at exact Puy-Saint-Vincent GPS locations!
-    # 0: PSV 1400 (base village near Les Prés lift)
-    # 1: PSV 1600 (Front de Neige near Bergerie & Crête des Bans)
-    # 2: PSV 1800 (Les Prés — SNOWMOBILE PARKING!)
-    # 3: Snowpark 2000/2300 (real OSM snowpark)
-    # 4: La Pendine 2700 (summit!)
+    # 6 Spawn Points covering Vallouise Village all the way to La Pendine 2749m!
     spawns = [
-        {"name": "PSV 1400 · Village",  "x": 1560.0,  "z": 1190.0,  "yaw": -2.35, "mode": "foot"},
-        {"name": "PSV 1600 · Front",    "x": 625.0,   "z": 355.0,   "yaw": -2.35, "mode": "foot"},
-        {"name": "PSV 1800 · Motos",    "x": 295.0,   "z": 202.0,   "yaw": -2.35, "mode": "foot"},
-        {"name": "Snowpark (2290m)",    "x": -1150.0, "z": -975.0,  "yaw": 0.95,  "mode": "ski"},
-        {"name": "La Pendine (2665m)",  "x": -1720.0, "z": -1435.0, "yaw": 0.95,  "mode": "ski"},
+        {"name": "PSV 1400 · Les Prés",  "x": 1402.0,  "z": 522.0,   "yaw": -2.35, "mode": "foot"},
+        {"name": "PSV 1600 · Front",     "x": 460.0,   "z": -305.0,  "yaw": -2.35, "mode": "foot"},
+        {"name": "PSV 1800 · Motos",     "x": 135.0,   "z": -465.0,  "yaw": -2.35, "mode": "foot"},
+        {"name": "Snowpark (2305m)",     "x": -1310.0, "z": -1644.0, "yaw": 0.95,  "mode": "ski"},
+        {"name": "La Pendine (2660m)",   "x": -1880.0, "z": -2100.0, "yaw": 0.95,  "mode": "ski"},
+        {"name": "Vallouise (1168m)",    "x": 635.0,   "z": 2698.0,  "yaw": 3.10,  "mode": "foot"},
     ]
 
-    # 4 two-seater 170 km/h Snowmobiles parked at STATION 1800!
+    # 4 two-seater 170 km/h Snowmobiles at Station 1800 + 2 at Vallouise Village!
     snowmobiles = [
-        {"x": 280.0, "y": round(get_world_y(280.0, 185.0), 1), "z": 185.0, "yaw": -2.35, "color": 0xef4444},
-        {"x": 287.0, "y": round(get_world_y(287.0, 185.0), 1), "z": 185.0, "yaw": -2.35, "color": 0x38bdf8},
-        {"x": 294.0, "y": round(get_world_y(294.0, 185.0), 1), "z": 185.0, "yaw": -2.35, "color": 0xfacc15},
-        {"x": 301.0, "y": round(get_world_y(301.0, 185.0), 1), "z": 185.0, "yaw": -2.35, "color": 0x22c55e},
+        {"x": 122.0, "y": round(get_world_y(122.0, -482.0), 1), "z": -482.0, "yaw": -2.35, "color": 0xef4444},
+        {"x": 129.0, "y": round(get_world_y(129.0, -482.0), 1), "z": -482.0, "yaw": -2.35, "color": 0x38bdf8},
+        {"x": 136.0, "y": round(get_world_y(136.0, -482.0), 1), "z": -482.0, "yaw": -2.35, "color": 0xfacc15},
+        {"x": 143.0, "y": round(get_world_y(143.0, -482.0), 1), "z": -482.0, "yaw": -2.35, "color": 0x22c55e},
+        {"x": 636.0, "y": round(get_world_y(636.0, 2710.0), 1), "z": 2710.0, "yaw": 3.10,  "color": 0xf97316},
+        {"x": 644.0, "y": round(get_world_y(644.0, 2710.0), 1), "z": 2710.0, "yaw": 3.10,  "color": 0xe879f9},
     ]
 
     for sp in spawns:
         create_empty(f"Spawn_{sp['name']}", col_meta, (sp["x"], get_world_y(sp["x"], sp["z"]), sp["z"]))
-    for i, sm in enumerate(snowmobiles):
-        create_empty(f"Snowmobile_1800_{i+1}", col_meta, (sm["x"], sm["y"], sm["z"]))
 
     meta_payload = {
-        "resort": "Puy-Saint-Vincent 1:1 (IGN RGE ALTI + OSM)",
+        "resort": "Puy-Saint-Vincent + Vallouise 1:1 (6.7 km · IGN + OSM)",
         "xMin": round(X_MIN, 1), "xMax": round(X_MAX, 1),
         "zMin": round(Z_MIN, 1), "zMax": round(Z_MAX, 1),
         "altBase": ALT_BASE,
@@ -754,8 +826,6 @@ def main():
     link_obj(sun_obj, col_meta)
 
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT)
-    print(f"[Pentu 1:1 IGN] Saved Blender file: {BLEND_OUT}")
-
     bpy.ops.export_scene.gltf(
         filepath=GLB_OUT,
         export_format='GLB',
@@ -766,7 +836,7 @@ def main():
         export_cameras=False
     )
     size_kb = os.path.getsize(GLB_OUT) / 1024.0
-    print(f"[Pentu 1:1 IGN] Exported GLB: {GLB_OUT} ({size_kb:.1f} KB) | {len(lifts_meta)} real lifts | {len(rails_meta)} rails")
+    print(f"[Pentu FULL 6.7km] Exported GLB: {GLB_OUT} ({size_kb:.1f} KB)")
 
 
 if __name__ == "__main__":
