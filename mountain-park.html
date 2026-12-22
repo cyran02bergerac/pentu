@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PENTU — Puy-Saint-Vincent (1400–2700m · Blender · Œufs · Motoneige)</title>
+  <title>PENTU — Grandes Alpes 1:1 · Mont-Blanc (4808m) → Nice / Mer (142 Chunks)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     html, body {
@@ -1033,9 +1033,37 @@
     <!-- Places (Teleport) Dropdown Panel — Grouped by Valley Sub-lists! -->
     <div id="places-panel">
       <div class="panel-header">
-        <span>📍 Destinations · 8 Régions</span>
-        <span style="opacity:0.65;font-size:10px;">38 lieux · 0–4049m</span>
+        <span>📍 Destinations · 10 Régions</span>
+        <span style="opacity:0.65;font-size:10px;">48 lieux · 0–4808m</span>
       </div>
+
+      <details class="valley-group">
+        <summary class="valley-summary">
+          <span>🏔️ Pays du Mont-Blanc (4808m)</span>
+          <span class="v-right"><span>5</span><span class="v-chev">▸</span></span>
+        </summary>
+        <div class="valley-list">
+          <button class="place-item" data-spawn="43"><span>44 · Megève &amp; ✈️ Altiport</span><small>1456 m</small></button>
+          <button class="place-item" data-spawn="44"><span>45 · Chamonix · Mont-Blanc</span><small>1042 m</small></button>
+          <button class="place-item" data-spawn="45"><span>46 · Aiguille du Midi · Vallée Blanche</span><small>3842 m</small></button>
+          <button class="place-item" data-spawn="46"><span>47 · 🏔️ Sommet du Mont-Blanc</span><small>4808 m</small></button>
+          <button class="place-item" data-spawn="47"><span>48 · Argentière · Grands Montets</span><small>1272 m</small></button>
+        </div>
+      </details>
+
+      <details class="valley-group">
+        <summary class="valley-summary">
+          <span>⛷️ Haute-Tarentaise · Paradiski</span>
+          <span class="v-right"><span>5</span><span class="v-chev">▸</span></span>
+        </summary>
+        <div class="valley-list">
+          <button class="place-item" data-spawn="38"><span>39 · La Plagne · Bellecôte</span><small>1976 m</small></button>
+          <button class="place-item" data-spawn="39"><span>40 · Les Arcs 2000 · Aiguille Rouge</span><small>2102 m</small></button>
+          <button class="place-item" data-spawn="40"><span>41 · Tignes 2100 · Grande Motte</span><small>2100 m</small></button>
+          <button class="place-item" data-spawn="41"><span>42 · Val d'Isère · Bellevarde</span><small>1827 m</small></button>
+          <button class="place-item" data-spawn="42"><span>43 · Col de l'Iseran</span><small>2770 m</small></button>
+        </div>
+      </details>
 
       <details class="valley-group" open>
         <summary class="valley-summary">
@@ -1241,6 +1269,8 @@
       </div>
     </div>
     <div class="phone-quickbar">
+      <button class="phone-qbtn" data-map-jump="25000,114000,5.0">🏔️ Mont-Blanc</button>
+      <button class="phone-qbtn" data-map-jump="28000,76000,5.2">⛷️ Tarentaise</button>
       <button class="phone-qbtn" data-map-jump="7800,56000,4.6">🏆 3 Vallées</button>
       <button class="phone-qbtn" data-map-jump="-30200,26000,5.2">🏔️ Oisans</button>
       <button class="phone-qbtn" data-map-jump="-6000,25200,5.0">⛰️ Galibier</button>
@@ -1509,6 +1539,8 @@
       let oisansFallbackDem = null;
       let v3FallbackDem = null;
       let queyrasFallbackDem = null;
+      let tarentaiseFallbackDem = null;
+      let mtblancFallbackDem = null;
       let distantHorizonMeshes = [];
       const chunkMap = new Map(); // chunkId -> { meta, status, group, tris, grid }
       let lastStreamChunkKey = '';
@@ -1569,6 +1601,8 @@
         if (oisansFallbackDem) distantHorizonMeshes.push(buildHorizonPlane(oisansFallbackDem, oisansFallbackDem.xMin, oisansFallbackDem.xMax, oisansFallbackDem.zMin, oisansFallbackDem.zMax, false));
         if (v3FallbackDem) distantHorizonMeshes.push(buildHorizonPlane(v3FallbackDem, v3FallbackDem.xMin, v3FallbackDem.xMax, v3FallbackDem.zMin, v3FallbackDem.zMax, false));
         if (queyrasFallbackDem) distantHorizonMeshes.push(buildHorizonPlane(queyrasFallbackDem, queyrasFallbackDem.xMin, queyrasFallbackDem.xMax, queyrasFallbackDem.zMin, queyrasFallbackDem.zMax, false));
+        if (tarentaiseFallbackDem) distantHorizonMeshes.push(buildHorizonPlane(tarentaiseFallbackDem, tarentaiseFallbackDem.xMin, tarentaiseFallbackDem.xMax, tarentaiseFallbackDem.zMin, tarentaiseFallbackDem.zMax, false));
+        if (mtblancFallbackDem) distantHorizonMeshes.push(buildHorizonPlane(mtblancFallbackDem, mtblancFallbackDem.xMin, mtblancFallbackDem.xMax, mtblancFallbackDem.zMin, mtblancFallbackDem.zMax, false));
       }
 
       function sampleDemGrid(demObj, x0, x1, z0, z1, x, z) {
@@ -1586,6 +1620,19 @@
       }
 
       function sampleFallbackDemHeight(x, z) {
+        const extraBlocks = [mtblancFallbackDem, tarentaiseFallbackDem, v3FallbackDem, queyrasFallbackDem, oisansFallbackDem, seaFallbackDem];
+        for (let i = 0; i < extraBlocks.length; i++) {
+          const d = extraBlocks[i];
+          if (d && x >= d.xMin && x <= d.xMax && z >= d.zMin && z <= d.zMax) {
+            return sampleDemGrid(d, d.xMin, d.xMax, d.zMin, d.zMax, x, z);
+          }
+        }
+        if (mtblancFallbackDem && z > 94000) {
+          return sampleDemGrid(mtblancFallbackDem, mtblancFallbackDem.xMin, mtblancFallbackDem.xMax, mtblancFallbackDem.zMin, mtblancFallbackDem.zMax, x, z);
+        }
+        if (tarentaiseFallbackDem && z > 66500 && x >= tarentaiseFallbackDem.xMin - 2000) {
+          return sampleDemGrid(tarentaiseFallbackDem, tarentaiseFallbackDem.xMin, tarentaiseFallbackDem.xMax, tarentaiseFallbackDem.zMin, tarentaiseFallbackDem.zMax, x, z);
+        }
         if (v3FallbackDem && z > northBounds.zMax && x >= v3FallbackDem.xMin - 2000 && x <= v3FallbackDem.xMax + 2000) {
           return sampleDemGrid(v3FallbackDem, v3FallbackDem.xMin, v3FallbackDem.xMax, v3FallbackDem.zMin, v3FallbackDem.zMax, x, z);
         }
@@ -1624,6 +1671,7 @@
             || (name === 'Altiport_Nice_Deck')
             || (name === 'Altiport_AlpeHuez_Deck')
             || (name === 'Altiport_Courchevel_Deck')
+            || (name === 'Altiport_Megeve_Deck')
             || (name === 'Chunk_Lake_Water')
             || (name === 'Chunk_Sea_Water')
             || (name.startsWith('Kicker_') && !name.includes('_Lip') && !name.includes('_Flag') && !name.includes('_Pole'));
@@ -1788,7 +1836,7 @@
         if (!worldManifest) return;
         let loaded = 0;
         chunkMap.forEach(ch => { if (ch.status === 'loaded') loaded++; });
-        document.getElementById('map-source').textContent = `3 Vallées · Oisans · Écrins · Queyras · Nice / Mer 1:1 (${loaded}/${worldManifest.chunks.length} chunks)`;
+        document.getElementById('map-source').textContent = `Mont-Blanc (4808m) → Nice / Mer 1:1 (${loaded}/${worldManifest.chunks.length} chunks)`;
       }
 
       function distToChunkBox(px, pz, m) {
@@ -1839,7 +1887,7 @@
               gltf.scene.traverse(obj => {
                 if (obj.isMesh) {
                   const nm = obj.name || '';
-                  if (nm === 'Chunk_Terrain' || nm === 'Chunk_Lake_Water' || nm === 'Chunk_Sea_Water' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm === 'Altiport_Vallouise_Deck' || nm === 'Altiport_Briancon_Deck' || nm === 'Altiport_SerrePoncon_Deck' || nm === 'Altiport_Nice_Deck' || nm === 'Altiport_AlpeHuez_Deck' || nm === 'Altiport_Courchevel_Deck' || nm.startsWith('Kicker_')) {
+                  if (nm === 'Chunk_Terrain' || nm === 'Chunk_Lake_Water' || nm === 'Chunk_Sea_Water' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm === 'Altiport_Vallouise_Deck' || nm === 'Altiport_Briancon_Deck' || nm === 'Altiport_SerrePoncon_Deck' || nm === 'Altiport_Nice_Deck' || nm === 'Altiport_AlpeHuez_Deck' || nm === 'Altiport_Courchevel_Deck' || nm === 'Altiport_Megeve_Deck' || nm.startsWith('Kicker_')) {
                     obj.receiveShadow = true;
                   } else if (nm === 'Chunk_Roads_Lines' || nm === 'Helipad_1800_Markings' || nm.endsWith('_Lines')) {
                     obj.castShadow = false; obj.receiveShadow = false;
@@ -1903,6 +1951,20 @@
       function getZoneName(x, z, alt) {
         if (Math.hypot(x - 1352, z - 548) < 24) return '⛪ Église · Puy-Saint-Vincent';
         if (Math.hypot(x - 162, z - (-485)) < 26) return '🚁 Héliport · Station 1800';
+        // Pays du Mont-Blanc (4808m) + Chamonix + Aiguille du Midi + Megeve Altiport!
+        if (Math.hypot(x - 30399, z - 112354) < 3200) return '🏔️ Sommet du Mont-Blanc (4808 m)';
+        if (Math.hypot(x - 32136, z - 117467) < 2800) return 'Aiguille du Midi · Vallée Blanche (3842 m)';
+        if (Math.hypot(x - 13581, z - 111132) < 1200) return '✈️ Altiport · Megève (1470 m)';
+        if (Math.hypot(x - 13535, z - 111160) < 3600) return 'Megève · Mont d\'Arbois';
+        if (Math.hypot(x - 35216, z - 128691) < 3400) return 'Argentière · Grands Montets';
+        if (Math.hypot(x - 30715, z - 122356) < 3800) return 'Chamonix · Mont-Blanc';
+        if (z > 94300) return 'Pays du Mont-Blanc · Chamonix';
+        // Haute-Tarentaise (La Plagne, Les Arcs, Tignes, Val d'Isere, Col de l'Iseran)!
+        if (Math.hypot(x - 43507, z - 66124) < 3000) return 'Col de l\'Iseran (2770 m)';
+        if (Math.hypot(x - 39480, z - 69569) < 3400) return 'Val d\'Isère · Bellevarde';
+        if (Math.hypot(x - 33637, z - 71902) < 3400) return 'Tignes 2100 · Grande Motte';
+        if (Math.hypot(x - 27557, z - 83127) < 3600) return 'Les Arcs 2000 · Aiguille Rouge';
+        if (Math.hypot(x - 15555, z - 76014) < 3800) return 'La Plagne · Bellecôte';
         // Maurienne + Les 3 Vallees!
         if (Math.hypot(x - 12239, z - 63901) < 1200) return '✈️ Altiport · Courchevel (2007 m)';
         if (Math.hypot(x - 12160, z - 65901) < 3400) return 'Courchevel 1850 · Les 3 Vallées';
@@ -1910,6 +1972,7 @@
         if (Math.hypot(x - 4343,  z - 55788) < 3000) return 'Les Menuires · La Masse';
         if (Math.hypot(x - 7896,  z - 52899) < 3400) return 'Val Thorens · 2300 m (Cime Caron)';
         if (Math.hypot(x - (-4106), z - 38118) < 3400) return 'Valloire · Galibier-Thabor';
+        if (z > 68500 || (z > 65400 && x > 14500)) return 'Haute-Tarentaise · Paradiski & Espace Killy';
         if (z > 28450 && x >= -18160) return 'Maurienne · Les 3 Vallées';
         // Queyras + Col d'Izoard + Montgenevre + Vars!
         if (Math.hypot(x - 19345, z - 12113) < 3200) return 'Montgenèvre · Frontière Italie';
@@ -2371,6 +2434,10 @@
           { x: 12150,  z: 65910,   yaw: 0.55,  color: 0xf59e0b }, // Courchevel 1850 (Gold)
           { x: 20145,  z: -215,    yaw: 3.05,  color: 0xdc2626 }, // Col d'Izoard 2360m (Red!)
           { x: 19335,  z: 12120,   yaw: -1.45, color: 0x22c55e }, // Montgenevre (Green)
+          { x: 43518,  z: 66130,   yaw: -0.35, color: 0xdc2626 }, // Col de l'Iseran 2770m (Red!)
+          { x: 39470,  z: 69575,   yaw: -1.45, color: 0x2563eb }, // Val d'Isere (Blue)
+          { x: 13545,  z: 111168,  yaw: -0.35, color: 0x10b981 }, // Megeve Altiport (Emerald)
+          { x: 30705,  z: 122362,  yaw: 2.85,  color: 0xf59e0b }, // Chamonix Mont-Blanc (Gold)
         ];
         bikeConfigs.forEach((cfg) => {
           const built = buildRoadBikeMesh(cfg.color);
@@ -5010,7 +5077,7 @@
 
         player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 40, X_MAX - 40);
         player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 40, Z_MAX - 40);
-        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -1055, 3850);
+        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -1055, 4600); // Sea level (0m) up to 5,650m above Mont-Blanc (4,808m)!
 
         const sy = getSurfaceHeight(player.pos.x, player.pos.z);
         if (player.pos.y <= sy) {
@@ -5191,7 +5258,7 @@
 
         player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 60, X_MAX - 60);
         player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 60, Z_MAX - 60);
-        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -1055, 3850); // Sea level (0m) up to 4,900m over Barre des Ecrins!
+        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -1055, 4600); // Sea level (0m) up to 5,650m above Mont-Blanc (4,808m)!
 
         const syAfter = getSurfaceHeight(player.pos.x, player.pos.z);
         if (player.pos.y <= syAfter) {
@@ -7163,7 +7230,7 @@
         pinchDist: 0,
         pin: null         // { x, z } custom GPS waypoint
       };
-      const MAP_ZMIN = 0.85, MAP_ZMAX = 38.0;
+      const MAP_ZMIN = 0.85, MAP_ZMAX = 50.0;
       const elMapZoomSlider = document.getElementById('sl-map-zoom');
       const elMapZoomLbl    = document.getElementById('phone-zoom-lbl');
       function syncZoomSliderUI() {
@@ -7266,6 +7333,8 @@
         if (data.oisans) phoneMap.oisansReliefCanvas = renderReliefCanvasForBlock(data.oisans, false);
         if (data.v3) phoneMap.v3ReliefCanvas = renderReliefCanvasForBlock(data.v3, false);
         if (data.queyras) phoneMap.queyrasReliefCanvas = renderReliefCanvasForBlock(data.queyras, false);
+        if (data.tarentaise) phoneMap.tarentaiseReliefCanvas = renderReliefCanvasForBlock(data.tarentaise, false);
+        if (data.mtblanc) phoneMap.mtblancReliefCanvas = renderReliefCanvasForBlock(data.mtblanc, false);
       }
 
       // World (x, z) <-> Phone Canvas Pixel (px, py) — NORTH-UP & EAST-RIGHT!
@@ -7388,6 +7457,18 @@
           const tl = worldToPhone(qb.xMin, qb.zMax);
           const br = worldToPhone(qb.xMax, qb.zMin);
           ctx.drawImage(phoneMap.queyrasReliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+        }
+        if (phoneMap.tarentaiseReliefCanvas && phoneMap.data && phoneMap.data.tarentaise) {
+          const tb = phoneMap.data.tarentaise;
+          const tl = worldToPhone(tb.xMin, tb.zMax);
+          const br = worldToPhone(tb.xMax, tb.zMin);
+          ctx.drawImage(phoneMap.tarentaiseReliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+        }
+        if (phoneMap.mtblancReliefCanvas && phoneMap.data && phoneMap.data.mtblanc) {
+          const mb = phoneMap.data.mtblanc;
+          const tl = worldToPhone(mb.xMin, mb.zMax);
+          const br = worldToPhone(mb.xMax, mb.zMin);
+          ctx.drawImage(phoneMap.mtblancReliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
         }
 
         // 1.5) Draw REAL Winding Mountain & Village Roads (fast viewport culling!)
@@ -7770,6 +7851,8 @@
         if (meta.oisansFallbackDem) oisansFallbackDem = meta.oisansFallbackDem;
         if (meta.v3FallbackDem) v3FallbackDem = meta.v3FallbackDem;
         if (meta.queyrasFallbackDem) queyrasFallbackDem = meta.queyrasFallbackDem;
+        if (meta.tarentaiseFallbackDem) tarentaiseFallbackDem = meta.tarentaiseFallbackDem;
+        if (meta.mtblancFallbackDem) mtblancFallbackDem = meta.mtblancFallbackDem;
         if (meta.fallbackDem) {
           fallbackDem = meta.fallbackDem;
           buildDistantHorizonMesh();
