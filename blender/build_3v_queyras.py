@@ -5,6 +5,7 @@ WITHOUT touching the 86 existing chunks!
 """
 
 import os
+import sys
 import math
 import json
 import bpy
@@ -12,11 +13,17 @@ import bmesh
 from mathutils import Vector, Matrix
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+from mesh_utils import make_stitched_alt_sampler, build_terrain_grid_and_sampler, build_anchored_roads_for_chunk
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 DATA_DIR = os.path.join(SCRIPT_DIR, "psv_real_data")
 CHUNKS_DIR = os.path.join(REPO_ROOT, "assets", "chunks")
 MANIFEST_PATH = os.path.join(REPO_ROOT, "assets", "world-manifest.json")
 MAP_JSON_PATH = os.path.join(REPO_ROOT, "assets", "psv-map.json")
+
+with open(os.path.join(DATA_DIR, "world_dem.json"), "r", encoding="utf-8") as f:
+    MASTER_DEM = json.load(f)
 
 ALT_BASE = 1050.0
 
@@ -164,8 +171,10 @@ def build_region(tag, cols, rows, lifts_spec, altiport=None):
     cw = (x_max - x_min) / cols
     ch = (z_max - z_min) / rows
 
+    stitched_alt = make_stitched_alt_sampler(DEM, MASTER_DEM, blend_m=450.0)
+
     def get_y(x, z):
-        return sample_dem(DEM, x, z) - ALT_BASE
+        return stitched_alt(x, z) - ALT_BASE
 
     def get_nrm(x, z):
         e = 12.0
@@ -282,7 +291,19 @@ def build_region(tag, cols, rows, lifts_spec, altiport=None):
             def in_c(x, z):
                 return bx0 <= x < bx1 and bz0 <= z < bz1
 
-            sx, sz = 52, 54
+            sx, sz = 62, 64
+            def base_reg_y(x, z):
+                y = get_y(x, z)
+                rd, rhw, rdy = near_road(x, z)
+                if rd < rhw + 22.0:
+                    w = 1.0 - smoothstep(rhw + 2.0, rhw + 22.0, rd)
+                    y = y * (1.0 - w) + (rdy - 0.42) * w
+                return y
+
+            heights, sample_tri_y = build_terrain_grid_and_sampler(
+                bx0, bx1, bz0, bz1, sx, sz, base_reg_y, smooth_passes=1
+            )
+
             bm_t = bmesh.new()
             grid = []
             for iz in range(sz + 1):
@@ -290,12 +311,7 @@ def build_region(tag, cols, rows, lifts_spec, altiport=None):
                 z = bz0 + (iz / sz) * ch
                 for ix in range(sx + 1):
                     x = bx0 + (ix / sx) * cw
-                    y = get_y(x, z)
-                    rd, rhw, rdy = near_road(x, z)
-                    if rd < rhw + 20.0:
-                        w = 1.0 - smoothstep(rhw + 2.0, rhw + 20.0, rd)
-                        y = y * (1.0 - w) + (rdy - 0.42) * w
-                    row.append(bm_t.verts.new(to_blender(x, y, z)))
+                    row.append(bm_t.verts.new(to_blender(x, heights[iz][ix], z)))
                 grid.append(row)
             for iz in range(sz):
                 for ix in range(sx):
@@ -333,56 +349,38 @@ def build_region(tag, cols, rows, lifts_spec, altiport=None):
             obj_t.data.materials.append(make_material(f"Mat_{tag}_T", (1.0, 1.0, 1.0, 1.0), 0.78, use_vcol=True))
             bpy.context.scene.collection.objects.link(obj_t)
 
-            # Roads deck
-            bm_dk = bmesh.new()
-            pad = 60.0
-            for r in clean_roads:
-                if r["xMax"] < bx0 - pad or r["xMin"] > bx1 + pad or r["zMax"] < bz0 - pad or r["zMin"] > bz1 + pad:
-                    continue
-                pts, hw = r["pts"], r["hw"]
-                subs, cur = [], []
-                for p in pts:
-                    if bx0 - pad <= p[0] <= bx1 + pad and bz0 - pad <= p[2] <= bz1 + pad:
-                        cur.append(p)
-                    else:
-                        if len(cur) >= 2:
-                            subs.append(cur)
-                        cur = []
-                if len(cur) >= 2:
-                    subs.append(cur)
-                for spts in subs:
-                    pl = pr = None
-                    for i, (px, py, pz) in enumerate(spts):
-                        dx, dz = (spts[i + 1][0] - px, spts[i + 1][2] - pz) if i < len(spts) - 1 else (px - spts[i - 1][0], pz - spts[i - 1][2])
-                        L = math.hypot(dx, dz)
-                        nx, nz = (-dz / L, dx / L) if L > 1e-4 else (0.0, 1.0)
-                        vl = bm_dk.verts.new(to_blender(px + nx * hw, py, pz + nz * hw))
-                        vr = bm_dk.verts.new(to_blender(px - nx * hw, py, pz - nz * hw))
-                        if pl is not None:
-                            try:
-                                bm_dk.faces.new((pl, pr, vr, vl))
-                            except ValueError:
-                                pass
-                        pl, pr = vl, vr
-            bm_dk.normal_update()
-            for f in bm_dk.faces:
-                if f.normal.z < 0.0:
-                    f.normal_flip()
-            add_mesh_obj("Chunk_Roads_Deck", bm_dk, make_material("Mat_Road", (0.20, 0.22, 0.26, 1.0), 0.86))
+            # Zero-float / Zero-buried Roads anchored to ACTUAL terrain triangles + Retaining Embankments + Lane Lines!
+            bm_dk, bm_em, bm_ln = bmesh.new(), bmesh.new(), bmesh.new()
+            build_anchored_roads_for_chunk(
+                clean_roads, bx0, bx1, bz0, bz1, sample_tri_y,
+                bm_dk, bm_em, bm_ln, pad_r=60.0
+            )
+            for mname, bm_s, mat in [
+                ("Chunk_Roads_Deck", bm_dk, make_material("Mat_Road", (0.20, 0.22, 0.26, 1.0), 0.86)),
+                ("Chunk_Roads_Embankment", bm_em, make_material("Mat_Emb", (0.38, 0.37, 0.36, 1.0), 0.95)),
+                ("Chunk_Roads_Lines", bm_ln, make_material("Mat_Lines", (0.95, 0.96, 0.98, 1.0), 0.55)),
+            ]:
+                bm_s.normal_update()
+                for f in bm_s.faces:
+                    if f.normal.z < 0.0:
+                        f.normal_flip()
+                add_mesh_obj(mname, bm_s, mat)
 
-            # Lifts
+            # Lifts anchored cleanly to actual terrain triangles!
             bm_st, bm_wd, bm_cb, bm_pd, bm_rf = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
             for lf in region_lifts:
                 perp, lyaw = lf["perp"], lf["line_yaw"]
                 for lx, ly, lz in (lf["base"], lf["top"]):
                     if in_c(lx, lz):
-                        add_box_bm(bm_wd, (lx, ly + 0.2, lz), (13.0, 2.0, 16.0), lyaw)
+                        ly_g = sample_tri_y(lx, lz)
+                        add_box_bm(bm_wd, (lx, ly_g - 2.6, lz), (13.0, 6.2, 16.0), lyaw)
                         px, pz = lx + perp.x * 5.0, lz + perp.y * 5.0
-                        add_box_bm(bm_pd, (px, get_y(px, pz) + 0.55, pz), (5.0, 0.3, 8.0), lyaw)
-                        add_box_bm(bm_rf, (lx, ly + 6.4, lz), (14.5, 1.0, 17.5), lyaw)
+                        add_box_bm(bm_pd, (px, sample_tri_y(px, pz) + 0.55, pz), (5.0, 0.3, 8.0), lyaw)
+                        add_box_bm(bm_rf, (lx, ly_g + 6.4, lz), (14.5, 1.0, 17.5), lyaw)
                 for px, py, pz, top_y in lf["pylons"]:
                     if in_c(px, pz):
-                        add_cyl_bm(bm_st, (px, py - 2.5, pz), (px, top_y, pz), 0.55, 6)
+                        py_g = sample_tri_y(px, pz)
+                        add_cyl_bm(bm_st, (px, py_g - 5.5, pz), (px, top_y, pz), 0.55, 6)
                         add_cyl_bm(bm_st, (px - perp.x * 3.6, top_y, pz - perp.y * 3.6), (px + perp.x * 3.6, top_y, pz + perp.y * 3.6), 0.35, 5)
                 for arr in (lf["meta"]["upNodes"], lf["meta"]["downNodes"]):
                     for i in range(len(arr) - 1):
@@ -423,11 +421,11 @@ def build_region(tag, cols, rows, lifts_spec, altiport=None):
                     ox, oz = px + (rand() - 0.5) * 320.0, pz + (rand() - 0.5) * 320.0
                     if altiport and math.hypot(ox - altiport[1], oz - altiport[2]) < 180.0:
                         continue
-                    if near_road(ox, oz)[0] < 18.0:
+                    if near_road(ox, oz)[0] < 22.0 or near_piste(ox, oz)[0] < 24.0:
                         continue
-                    by = get_y(ox, oz)
+                    by = sample_tri_y(ox, oz)
                     bw, bd, bh = 11.0 + rand() * 10.0, 9.0 + rand() * 9.0, 7.5 + rand() * 8.0
-                    add_box_bm(bm_bw, (ox, by + bh * 0.5 - 2.0, oz), (bw, bh + 4.0, bd))
+                    add_box_bm(bm_bw, (ox, by + bh * 0.5 - 4.5, oz), (bw, bh + 9.0, bd))
                     bmesh.ops.create_cone(bm_br, cap_ends=True, segments=4, radius1=max(bw, bd) * 0.76, radius2=0.0, depth=bh * 0.5, matrix=Matrix.Translation(to_blender(ox, by + bh + bh * 0.22, oz)) @ Matrix.Rotation(math.pi / 4.0, 4, 'Z'))
 
             tc = 0
@@ -438,11 +436,11 @@ def build_region(tag, cols, rows, lifts_spec, altiport=None):
                 alt = sample_dem(DEM, x, z)
                 if alt > 2100.0 or alt < 750.0:
                     continue
-                if near_piste(x, z)[0] < 28.0 or near_road(x, z)[0] < 22.0:
+                if near_piste(x, z)[0] < 28.0 or near_road(x, z)[0] < 24.0:
                     continue
                 if altiport and math.hypot(x - altiport[1], z - altiport[2]) < 180.0:
                     continue
-                s, y, rz = 1.1 + rand() * 1.1, get_y(x, z), rand() * math.pi * 2.0
+                s, y, rz = 1.1 + rand() * 1.1, sample_tri_y(x, z) - 1.2, rand() * math.pi * 2.0
                 for bms, cy_o, r1, r2, h in [(bm_tr, 1.2, 0.45, 0.30, 2.8), (bm_fl, 4.2, 2.7, 0.15, 5.4), (bm_cp, 8.2, 1.4, 0.02, 3.0)]:
                     bmesh.ops.create_cone(bms, cap_ends=True, segments=5, radius1=r1 * s, radius2=r2 * s, depth=h * s, matrix=Matrix.Translation(to_blender(x, y + cy_o * s, z)) @ Matrix.Rotation(rz, 4, 'Z'))
                 tc += 1

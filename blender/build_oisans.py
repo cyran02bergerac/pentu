@@ -12,6 +12,7 @@ Merges cleanly into assets/world-manifest.json & assets/psv-map.json WITHOUT tou
 """
 
 import os
+import sys
 import math
 import json
 import bpy
@@ -19,6 +20,9 @@ import bmesh
 from mathutils import Vector, Matrix
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+from mesh_utils import make_stitched_alt_sampler, build_terrain_grid_and_sampler, build_anchored_roads_for_chunk
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 DATA_DIR = os.path.join(SCRIPT_DIR, "psv_real_data")
 CHUNKS_DIR = os.path.join(REPO_ROOT, "assets", "chunks")
@@ -33,6 +37,8 @@ with open(os.path.join(DATA_DIR, "world_dem.json"), "r", encoding="utf-8") as f:
     WDEM = json.load(f)
 with open(os.path.join(DATA_DIR, "world_osm.json"), "r", encoding="utf-8") as f:
     WOSM = json.load(f)
+
+STITCHED_ALT = make_stitched_alt_sampler(DEM, WDEM, blend_m=450.0)
 
 ALT_BASE = 1050.0
 X_MIN, X_MAX = DEM["xMin"], DEM["xMax"]
@@ -73,7 +79,7 @@ def sample_dem_generic(dem_d, x, z):
 
 
 def sample_alt(x, z):
-    return sample_dem_generic(DEM, x, z)
+    return STITCHED_ALT(x, z)
 
 
 def get_world_y(x, z):
@@ -344,8 +350,20 @@ def build_oisans_chunk(cx, cz):
     def in_c(x, z):
         return bx0 <= x < bx1 and bz0 <= z < bz1
 
-    # 1) Terrain (56x58 quads)
-    sx, sz = 56, 58
+    # 1) Smoothed Terrain (64x66 quads) + EXACT barycentric triangle sampler!
+    sx, sz = 64, 66
+    def base_ois_y(x, z):
+        y = get_world_y(x, z)
+        rdist, rhw, rdeck_y = nearest_road(x, z)
+        if rdist < rhw + 22.0:
+            w = 1.0 - smoothstep(rhw + 2.0, rhw + 22.0, rdist)
+            y = y * (1.0 - w) + (rdeck_y - 0.42) * w
+        return y
+
+    heights, sample_tri_y = build_terrain_grid_and_sampler(
+        bx0, bx1, bz0, bz1, sx, sz, base_ois_y, smooth_passes=1
+    )
+
     bm_t = bmesh.new()
     grid = []
     for iz in range(sz + 1):
@@ -353,12 +371,7 @@ def build_oisans_chunk(cx, cz):
         z = bz0 + (iz / sz) * CH
         for ix in range(sx + 1):
             x = bx0 + (ix / sx) * CW
-            y = get_world_y(x, z)
-            rdist, rhw, rdeck_y = nearest_road(x, z)
-            if rdist < rhw + 20.0:
-                w = 1.0 - smoothstep(rhw + 2.0, rhw + 20.0, rdist)
-                y = y * (1.0 - w) + (rdeck_y - 0.42) * w
-            row.append(bm_t.verts.new(to_blender(x, y, z)))
+            row.append(bm_t.verts.new(to_blender(x, heights[iz][ix], z)))
         grid.append(row)
     for iz in range(sz):
         for ix in range(sx):
@@ -401,70 +414,38 @@ def build_oisans_chunk(cx, cz):
     obj_t.data.materials.append(make_material("Mat_Oisans_Terrain", (1.0, 1.0, 1.0, 1.0), roughness=0.78, use_vcol=True))
     bpy.context.scene.collection.objects.link(obj_t)
 
-    # 2) Exact 1:1 Roads (21 Hairpins D211 + D1091 + 2 Alpes!)
-    bm_deck, bm_emb = bmesh.new(), bmesh.new()
-    pad = 50.0
-    for r in CLEAN_ROADS:
-        if r["xMax"] < bx0 - pad or r["xMin"] > bx1 + pad or r["zMax"] < bz0 - pad or r["zMin"] > bz1 + pad:
-            continue
-        pts, hw = r["pts"], r["hw"]
-        subs, cur = [], []
-        for p in pts:
-            if bx0 - pad <= p[0] <= bx1 + pad and bz0 - pad <= p[2] <= bz1 + pad:
-                cur.append(p)
-            else:
-                if len(cur) >= 2:
-                    subs.append(cur)
-                cur = []
-        if len(cur) >= 2:
-            subs.append(cur)
-        for spts in subs:
-            pl = pr = pel = per = pol = por = None
-            for i, (px, py, pz) in enumerate(spts):
-                dx, dz = (spts[i + 1][0] - px, spts[i + 1][2] - pz) if i < len(spts) - 1 else (px - spts[i - 1][0], pz - spts[i - 1][2])
-                L = math.hypot(dx, dz)
-                nx, nz = (-dz / L, dx / L) if L > 1e-4 else (0.0, 1.0)
-                lx, lz, rx, rz = px + nx * hw, pz + nz * hw, px - nx * hw, pz - nz * hw
-                vl = bm_deck.verts.new(to_blender(lx, py, lz))
-                vr = bm_deck.verts.new(to_blender(rx, py, rz))
-                if pl is not None:
-                    try:
-                        bm_deck.faces.new((pl, pr, vr, vl))
-                    except ValueError:
-                        pass
-                pl, pr = vl, vr
-                sw = hw + 4.2
-                olx, olz, orx, orz = px + nx * sw, pz + nz * sw, px - nx * sw, pz - nz * sw
-                oly, ory = min(get_world_y(olx, olz) - 2.0, py - 4.8), min(get_world_y(orx, orz) - 2.0, py - 4.8)
-                el, er = bm_emb.verts.new(to_blender(lx, py - 0.02, lz)), bm_emb.verts.new(to_blender(rx, py - 0.02, rz))
-                ol, orv = bm_emb.verts.new(to_blender(olx, oly, olz)), bm_emb.verts.new(to_blender(orx, ory, orz))
-                if pel is not None:
-                    try:
-                        bm_emb.faces.new((pol, pel, el, ol))
-                        bm_emb.faces.new((per, por, orv, er))
-                    except ValueError:
-                        pass
-                pel, per, pol, por = el, er, ol, orv
-    for nm, bm_s, mat in [("Chunk_Roads_Deck", bm_deck, make_material("Mat_Road", (0.20, 0.22, 0.26, 1.0), 0.86)), ("Chunk_Roads_Embankment", bm_emb, make_material("Mat_Emb", (0.38, 0.37, 0.36, 1.0), 0.95))]:
+    # 2) Zero-float / Zero-buried Roads (21 Hairpins D211 + D1091 + 2 Alpes!) + Retaining Embankments + Lane Lines!
+    bm_deck, bm_emb, bm_line = bmesh.new(), bmesh.new(), bmesh.new()
+    build_anchored_roads_for_chunk(
+        CLEAN_ROADS, bx0, bx1, bz0, bz1, sample_tri_y,
+        bm_deck, bm_emb, bm_line, pad_r=55.0
+    )
+    for nm, bm_s, mat in [
+        ("Chunk_Roads_Deck", bm_deck, make_material("Mat_Road", (0.20, 0.22, 0.26, 1.0), 0.86)),
+        ("Chunk_Roads_Embankment", bm_emb, make_material("Mat_Emb", (0.38, 0.37, 0.36, 1.0), 0.95)),
+        ("Chunk_Roads_Lines", bm_line, make_material("Mat_Lines", (0.95, 0.96, 0.98, 1.0), 0.55)),
+    ]:
         bm_s.normal_update()
         for f in bm_s.faces:
             if f.normal.z < 0.0:
                 f.normal_flip()
         add_mesh_obj(nm, bm_s, mat)
 
-    # 3) Lifts (Stations, Pylons, Cables)
+    # 3) Lifts anchored cleanly to actual terrain triangles!
     bm_st, bm_wd, bm_cb, bm_pd, bm_rf = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
     for lf in OISANS_LIFTS:
         perp, ld, lyaw = lf["perp"], lf["line_dir"], lf["line_yaw"]
         for lx, ly, lz in (lf["base"], lf["top"]):
             if in_c(lx, lz):
-                add_box_bm(bm_wd, (lx, ly + 0.2, lz), (13.0, 2.0, 16.0), lyaw)
+                ly_g = sample_tri_y(lx, lz)
+                add_box_bm(bm_wd, (lx, ly_g - 2.6, lz), (13.0, 6.2, 16.0), lyaw)
                 px, pz = lx + perp.x * 5.0, lz + perp.y * 5.0
-                add_box_bm(bm_pd, (px, get_world_y(px, pz) + 0.55, pz), (5.0, 0.3, 8.0), lyaw)
-                add_box_bm(bm_rf, (lx, ly + 6.4, lz), (14.5, 1.0, 17.5), lyaw)
+                add_box_bm(bm_pd, (px, sample_tri_y(px, pz) + 0.55, pz), (5.0, 0.3, 8.0), lyaw)
+                add_box_bm(bm_rf, (lx, ly_g + 6.4, lz), (14.5, 1.0, 17.5), lyaw)
         for px, py, pz, top_y in lf["pylons"]:
             if in_c(px, pz):
-                add_cyl_bm(bm_st, (px, py - 2.5, pz), (px, top_y, pz), 0.55, 6)
+                py_g = sample_tri_y(px, pz)
+                add_cyl_bm(bm_st, (px, py_g - 5.5, pz), (px, top_y, pz), 0.55, 6)
                 add_cyl_bm(bm_st, (px - perp.x * 3.6, top_y, pz - perp.y * 3.6), (px + perp.x * 3.6, top_y, pz + perp.y * 3.6), 0.35, 5)
         for arr in (lf["meta"]["upNodes"], lf["meta"]["downNodes"]):
             for i in range(len(arr) - 1):
@@ -508,11 +489,11 @@ def build_oisans_chunk(cx, cz):
             if math.hypot(ox - ax, oz - az) < 160.0:
                 continue
             rdist, rhw, _ = nearest_road(ox, oz)
-            if rdist < rhw + 14.0:
+            if rdist < rhw + 18.0 or nearest_piste(ox, oz)[0] < 24.0:
                 continue
-            by = get_world_y(ox, oz)
+            by = sample_tri_y(ox, oz)
             bw, bd, bh = 11.0 + rand() * 10.0, 9.0 + rand() * 9.0, 7.5 + rand() * 8.0
-            add_box_bm(bm_bw, (ox, by + bh * 0.5 - 2.0, oz), (bw, bh + 4.0, bd))
+            add_box_bm(bm_bw, (ox, by + bh * 0.5 - 4.5, oz), (bw, bh + 9.0, bd))
             bmesh.ops.create_cone(bm_br, cap_ends=True, segments=4, radius1=max(bw, bd) * 0.76, radius2=0.0, depth=bh * 0.5, matrix=Matrix.Translation(to_blender(ox, by + bh + bh * 0.22, oz)) @ Matrix.Rotation(math.pi / 4.0, 4, 'Z'))
 
     tc = 0
@@ -523,9 +504,9 @@ def build_oisans_chunk(cx, cz):
         alt = sample_alt(x, z)
         if alt > 2100.0 or alt < 760.0:
             continue
-        if nearest_piste(x, z)[0] < 28.0 or nearest_road(x, z)[0] < 22.0 or math.hypot(x - ax, z - az) < 160.0:
+        if nearest_piste(x, z)[0] < 28.0 or nearest_road(x, z)[0] < 24.0 or math.hypot(x - ax, z - az) < 160.0:
             continue
-        s, y, rz = 1.1 + rand() * 1.1, get_world_y(x, z), rand() * math.pi * 2.0
+        s, y, rz = 1.1 + rand() * 1.1, sample_tri_y(x, z) - 1.2, rand() * math.pi * 2.0
         for bms, cy_o, r1, r2, h in [(bm_tr, 1.2, 0.45, 0.30, 2.8), (bm_fl, 4.2, 2.7, 0.15, 5.4), (bm_cp, 8.2, 1.4, 0.02, 3.0)]:
             bmesh.ops.create_cone(bms, cap_ends=True, segments=5, radius1=r1 * s, radius2=r2 * s, depth=h * s, matrix=Matrix.Translation(to_blender(x, y + cy_o * s, z)) @ Matrix.Rotation(rz, 4, 'Z'))
         tc += 1

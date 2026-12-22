@@ -1529,7 +1529,7 @@
             const alt = vals[idx];
             const wx = x0 + (c / (w - 1)) * (x1 - x0);
             const wz = z1 - (r / (h - 1)) * (z1 - z0);
-            const wy = (alt - ALT_BASE) - 4.2;
+            const wy = (alt - ALT_BASE) - 32.0; // Deep enough below HD chunks so low-res horizon NEVER pokes through slopes or roads!
             pos.setXYZ(idx, wx - cxMid, wy, wz - czMid);
             let cr = 0.92, cg = 0.95, cb = 0.99;
             if (isSeaZone && alt <= 0.65) {
@@ -1752,14 +1752,20 @@
             m.pos.y = getSurfaceHeight(m.pos.x, m.pos.z);
           }
         });
+        planes.forEach(pl => {
+          if (player.plane !== pl && pl.speed < 0.5 && pl.pos.x >= x0 && pl.pos.x <= x1 && pl.pos.z >= z0 && pl.pos.z <= z1) {
+            pl.pos.y = getSurfaceHeight(pl.pos.x, pl.pos.z);
+          }
+        });
         animals.forEach(a => {
           if (a.pos.x >= x0 && a.pos.x <= x1 && a.pos.z >= z0 && a.pos.z <= z1) {
             a.pos.y = getSurfaceHeight(a.pos.x, a.pos.z);
           }
         });
-        if (player && player.state === 'ground' && (player.mode === 'foot' || player.mode === 'ski')) {
+        if (player && player.state === 'ground' && (player.mode === 'foot' || player.mode === 'ski' || player.mode === 'hoverboard')) {
           if (player.pos.x >= x0 && player.pos.x <= x1 && player.pos.z >= z0 && player.pos.z <= z1) {
-            player.pos.y = getSurfaceHeight(player.pos.x, player.pos.z);
+            const sy = getSurfaceHeight(player.pos.x, player.pos.z);
+            player.pos.y = player.mode === 'hoverboard' ? Math.max(player.pos.y, sy + 0.88) : sy;
           }
         }
       }

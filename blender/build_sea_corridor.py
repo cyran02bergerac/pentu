@@ -8,6 +8,7 @@ WITHOUT touching the 50 existing Grand Ecrins -> Lake Serre-Poncon chunks!
 """
 
 import os
+import sys
 import math
 import json
 import bpy
@@ -15,6 +16,9 @@ import bmesh
 from mathutils import Vector, Matrix
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+from mesh_utils import make_stitched_alt_sampler, build_terrain_grid_and_sampler, build_anchored_roads_for_chunk
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 DATA_DIR = os.path.join(SCRIPT_DIR, "psv_real_data")
 CHUNKS_DIR = os.path.join(REPO_ROOT, "assets", "chunks")
@@ -23,8 +27,12 @@ MAP_JSON_PATH = os.path.join(REPO_ROOT, "assets", "psv-map.json")
 
 with open(os.path.join(DATA_DIR, "sea_dem.json"), "r", encoding="utf-8") as f:
     DEM = json.load(f)
+with open(os.path.join(DATA_DIR, "world_dem.json"), "r", encoding="utf-8") as f:
+    MASTER_DEM = json.load(f)
 with open(os.path.join(DATA_DIR, "sea_osm.json"), "r", encoding="utf-8") as f:
     OSM = json.load(f)
+
+STITCHED_ALT = make_stitched_alt_sampler(DEM, MASTER_DEM, blend_m=450.0)
 
 ALT_BASE = 1050.0  # EXACT same world Y offset! Sea level (0m) = Y = -1050.0m!
 SEA_WATER_Y = -ALT_BASE  # -1050.0m
@@ -52,18 +60,7 @@ def smoothstep(e0, e1, x):
 
 
 def sample_alt(x, z):
-    u = clamp((x - X_MIN) / (X_MAX - X_MIN), 0.0, 1.0)
-    v = clamp((Z_MAX - z) / (Z_MAX - Z_MIN), 0.0, 1.0)
-    fx = u * (DEM_W - 1)
-    fy = v * (DEM_H - 1)
-    x0 = min(DEM_W - 2, int(fx))
-    y0 = min(DEM_H - 2, int(fy))
-    tx, ty = fx - x0, fy - y0
-    h00 = DEM_VALS[y0 * DEM_W + x0]
-    h10 = DEM_VALS[y0 * DEM_W + x0 + 1]
-    h01 = DEM_VALS[(y0 + 1) * DEM_W + x0]
-    h11 = DEM_VALS[(y0 + 1) * DEM_W + x0 + 1]
-    return (h00 * (1 - tx) + h10 * tx) * (1 - ty) + (h01 * (1 - tx) + h11 * tx) * ty
+    return STITCHED_ALT(x, z)
 
 
 def get_world_y(x, z):
@@ -180,7 +177,15 @@ def build_sea_chunk(cx, cz):
     bz0 = Z_MIN + cz * CH
     bz1 = bz0 + CH
 
-    seg_x, seg_z = 52, 54
+    seg_x, seg_z = 64, 66
+    def base_sea_y(x, z):
+        alt = sample_alt(x, z)
+        return (SEA_WATER_Y - 0.5) if is_sea(alt) else (alt - ALT_BASE)
+
+    heights, sample_tri_y = build_terrain_grid_and_sampler(
+        bx0, bx1, bz0, bz1, seg_x, seg_z, base_sea_y, smooth_passes=1
+    )
+
     bm_t = bmesh.new()
     bm_sea = bmesh.new()
     grid = []
@@ -193,10 +198,8 @@ def build_sea_chunk(cx, cz):
         for ix in range(seg_x + 1):
             x = bx0 + (ix / seg_x) * CW
             alt = sample_alt(x, z)
-            in_s = is_sea(alt)
-            srow.append(in_s)
-            y = (SEA_WATER_Y - 0.5) if in_s else (alt - ALT_BASE)
-            row.append(bm_t.verts.new(to_blender(x, y, z)))
+            srow.append(is_sea(alt))
+            row.append(bm_t.verts.new(to_blender(x, heights[iz][ix], z)))
         grid.append(row)
         sea_mask.append(srow)
 
@@ -267,47 +270,22 @@ def build_sea_chunk(cx, cz):
     else:
         bm_sea.free()
 
-    # Major Roads (Col de la Bonette, A8, Promenade des Anglais, M6202, D900)
-    bm_deck = bmesh.new()
-    pad = 80.0
-    for r in CLEAN_ROADS:
-        if r["xMax"] < bx0 - pad or r["xMin"] > bx1 + pad or r["zMax"] < bz0 - pad or r["zMin"] > bz1 + pad:
-            continue
-        pts = r["pts"]
-        hw = r["hw"]
-        sub_list = []
-        cur = []
-        for p in pts:
-            if bx0 - pad <= p[0] <= bx1 + pad and bz0 - pad <= p[2] <= bz1 + pad:
-                cur.append(p)
-            else:
-                if len(cur) >= 2:
-                    sub_list.append(cur)
-                cur = []
-        if len(cur) >= 2:
-            sub_list.append(cur)
-        for spts in sub_list:
-            prev_l = prev_r = None
-            for i, (px, py, pz) in enumerate(spts):
-                if i < len(spts) - 1:
-                    dx, dz = spts[i + 1][0] - px, spts[i + 1][2] - pz
-                else:
-                    dx, dz = px - spts[i - 1][0], pz - spts[i - 1][2]
-                L = math.hypot(dx, dz)
-                nx, nz = (-dz / L, dx / L) if L > 1e-4 else (0.0, 1.0)
-                vl = bm_deck.verts.new(to_blender(px + nx * hw, py, pz + nz * hw))
-                vr = bm_deck.verts.new(to_blender(px - nx * hw, py, pz - nz * hw))
-                if prev_l is not None:
-                    try:
-                        bm_deck.faces.new((prev_l, prev_r, vr, vl))
-                    except ValueError:
-                        pass
-                prev_l, prev_r = vl, vr
-    bm_deck.normal_update()
-    for f in bm_deck.faces:
-        if f.normal.z < 0.0:
-            f.normal_flip()
-    add_mesh_obj("Chunk_Roads_Deck", bm_deck, make_material("Mat_Road", (0.20, 0.22, 0.26, 1.0), roughness=0.86))
+    # Major Roads anchored to ACTUAL terrain triangles + solid retaining embankments + lane lines!
+    bm_deck, bm_emb, bm_line = bmesh.new(), bmesh.new(), bmesh.new()
+    build_anchored_roads_for_chunk(
+        CLEAN_ROADS, bx0, bx1, bz0, bz1, sample_tri_y,
+        bm_deck, bm_emb, bm_line, pad_r=80.0
+    )
+    for mname, bm_s, mat in [
+        ("Chunk_Roads_Deck", bm_deck, make_material("Mat_Road", (0.20, 0.22, 0.26, 1.0), roughness=0.86)),
+        ("Chunk_Roads_Embankment", bm_emb, make_material("Mat_Emb", (0.38, 0.37, 0.36, 1.0), roughness=0.95)),
+        ("Chunk_Roads_Lines", bm_line, make_material("Mat_Lines", (0.95, 0.96, 0.98, 1.0), roughness=0.55)),
+    ]:
+        bm_s.normal_update()
+        for f in bm_s.faces:
+            if f.normal.z < 0.0:
+                f.normal_flip()
+        add_mesh_obj(mname, bm_s, mat)
 
     # Nice Cote d'Azur Airport Runway (on the seafront!)
     nx_r, nz_r, nyaw = 57956.0, -129247.0, 0.72
@@ -343,11 +321,11 @@ def build_sea_chunk(cx, cz):
             if math.hypot(ox - nx_r, oz - nz_r) < 180.0:
                 continue
             alt_b = sample_alt(ox, oz)
-            if alt_b < 2.2:
+            if alt_b < 2.5:
                 continue
-            by = alt_b - ALT_BASE
+            by = sample_tri_y(ox, oz)
             bw, bd, bh = 12.0 + rand() * 14.0, 10.0 + rand() * 12.0, 8.0 + rand() * (16.0 if pl["kind"] == "city" else 7.0)
-            add_box_bm(bm_bw, (ox, by + bh * 0.5 - 2.0, oz), (bw, bh + 4.0, bd))
+            add_box_bm(bm_bw, (ox, by + bh * 0.5 - 4.5, oz), (bw, bh + 9.0, bd))
             add_box_bm(bm_br, (ox, by + bh + 0.8, oz), (bw + 0.8, 1.6, bd + 0.8))
 
     add_mesh_obj("Villages_OSM_Walls", bm_bw, make_material("Mat_Med_Walls", (0.94, 0.85, 0.72, 1.0), roughness=0.84))

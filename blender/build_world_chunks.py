@@ -11,6 +11,7 @@ Exports:
 """
 
 import os
+import sys
 import math
 import json
 import bpy
@@ -18,6 +19,9 @@ import bmesh
 from mathutils import Vector, Matrix
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+from mesh_utils import build_terrain_grid_and_sampler, build_anchored_roads_for_chunk
 REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 DATA_DIR = os.path.join(SCRIPT_DIR, "psv_real_data")
 CHUNKS_DIR = os.path.join(REPO_ROOT, "assets", "chunks")
@@ -209,6 +213,7 @@ def build_clean_road_polylines():
             cleaned.append({
                 "kind": kind,
                 "hw": hw,
+                "yPrio": y_prio,
                 "xMin": min(xs), "xMax": max(xs),
                 "zMin": min(zs), "zMax": max(zs),
                 "pts": [(dense[i][0], ys[i], dense[i][1]) for i in range(len(dense))]
@@ -491,8 +496,27 @@ def build_chunk(cx, cz, global_obstacles):
     bz0 = Z_MIN + cz * CHUNK_H
     bz1 = bz0 + CHUNK_H
 
-    # 1) SEAMLESS TERRAIN MESH (62 x 64 quads per chunk — exact shared vertices along chunk borders!)
-    seg_x, seg_z = 62, 64
+    # 1) SEAMLESS SMOOTHED TERRAIN MESH (72 x 74 quads per chunk) + EXACT BARYCENTRIC HEIGHT SAMPLER!
+    seg_x, seg_z = 72, 74
+    church_y_target = get_world_y(1352.0, 548.0) + 0.10
+    flat_spots = [(1352.0, 548.0, 12.0, 28.0, church_y_target)]
+
+    def base_terrain_y(x, z):
+        alt_v = sample_ign_alt(x, z)
+        if is_lake_serre_poncon(x, z, alt_v):
+            return LAKE_WATER_Y - 0.35
+        y = alt_v - ALT_BASE
+        rdist, rhw, rdeck_y = nearest_road_info(x, z)
+        if rdist < rhw + 22.0:
+            w = 1.0 - smoothstep(rhw + 2.0, rhw + 22.0, rdist)
+            y = y * (1.0 - w) + (rdeck_y - 0.42) * w
+        return y
+
+    heights, sample_tri_y = build_terrain_grid_and_sampler(
+        bx0, bx1, bz0, bz1, seg_x, seg_z, base_terrain_y,
+        smooth_passes=1, flat_spots=flat_spots
+    )
+
     bm_t = bmesh.new()
     bm_water = bmesh.new()
     grid = []
@@ -506,16 +530,7 @@ def build_chunk(cx, cz, global_obstacles):
             alt_v = sample_ign_alt(x, z)
             in_lake = is_lake_serre_poncon(x, z, alt_v)
             lrow.append(in_lake)
-            y = (LAKE_WATER_Y - 0.35) if in_lake else (alt_v - ALT_BASE)
-            rdist, rhw, rdeck_y = nearest_road_info(x, z)
-            if (not in_lake) and rdist < rhw + 20.0:
-                w = 1.0 - smoothstep(rhw + 2.0, rhw + 20.0, rdist)
-                y = y * (1.0 - w) + (rdeck_y - 0.42) * w
-            cdist = math.hypot(x - 1352.0, z - 548.0)
-            if cdist < 28.0:
-                cw = 1.0 - smoothstep(12.0, 28.0, cdist)
-                y = y * (1.0 - cw) + (get_world_y(1352.0, 548.0) + 0.10) * cw
-            row.append(bm_t.verts.new(to_blender(x, y, z)))
+            row.append(bm_t.verts.new(to_blender(x, heights[iz][ix], z)))
         grid.append(row)
         lake_mask.append(lrow)
 
@@ -603,102 +618,20 @@ def build_chunk(cx, cz, global_obstacles):
     else:
         bm_water.free()
 
-    # 2) EXACT 1:1 FLAT-DECK ROADS + EMBANKMENTS + LANE LINES IN THIS CHUNK
+    # 2) ZERO-FLOAT / ZERO-BURIED ROADS ANCHORED TO ACTUAL TERRAIN TRIANGLES + RETAINING EMBANKMENTS!
     mat_asphalt = make_material("Mat_Alpine_Road", (0.20, 0.22, 0.26, 1.0), roughness=0.86)
     mat_embank  = make_material("Mat_Road_Embankment", (0.38, 0.37, 0.36, 1.0), roughness=0.95)
     mat_lines   = make_material("Mat_Road_Lines", (0.95, 0.96, 0.98, 1.0), roughness=0.55)
     bm_deck, bm_emb, bm_line = bmesh.new(), bmesh.new(), bmesh.new()
 
-    pad_r = 45.0
-    for r in CLEAN_ROADS:
-        if r["xMax"] < bx0 - pad_r or r["xMin"] > bx1 + pad_r or r["zMax"] < bz0 - pad_r or r["zMin"] > bz1 + pad_r:
-            continue
-        pts = r["pts"]
-        hw = r["hw"]
-        kind = r["kind"]
+    def serre_poncon_bridge(px, pz):
+        return (LAKE_WATER_Y + 4.2) if is_lake_serre_poncon(px, pz) else None
 
-        # Extract contiguous sub-chains touching this chunk (+pad_r overlap for zero-gap seams!)
-        sub_list = []
-        cur = []
-        for p in pts:
-            if bx0 - pad_r <= p[0] <= bx1 + pad_r and bz0 - pad_r <= p[2] <= bz1 + pad_r:
-                cur.append(p)
-            else:
-                if len(cur) >= 2:
-                    sub_list.append(cur)
-                cur = []
-        if len(cur) >= 2:
-            sub_list.append(cur)
-
-        for spts in sub_list:
-            seg_normals = []
-            for i in range(len(spts) - 1):
-                dx = spts[i + 1][0] - spts[i][0]
-                dz = spts[i + 1][2] - spts[i][2]
-                L = math.hypot(dx, dz)
-                seg_normals.append((-dz / L, dx / L) if L > 1e-4 else (0.0, 1.0))
-
-            prev_l = prev_r = prev_el = prev_er = prev_ol = prev_or = prev_cl = prev_cr = None
-            dash_acc = 0.0
-            for i, (px, py, pz) in enumerate(spts):
-                if i == 0:
-                    nx, nz, miter = seg_normals[0][0], seg_normals[0][1], 1.0
-                elif i == len(spts) - 1:
-                    nx, nz, miter = seg_normals[-1][0], seg_normals[-1][1], 1.0
-                else:
-                    n0x, n0z = seg_normals[i - 1]
-                    n1x, n1z = seg_normals[i]
-                    bx, bz = n0x + n1x, n0z + n1z
-                    bl = math.hypot(bx, bz)
-                    if bl < 1e-3:
-                        nx, nz, miter = n1x, n1z, 1.0
-                    else:
-                        nx, nz = bx / bl, bz / bl
-                        miter = min(1.35, 1.0 / max(0.45, nx * n1x + nz * n1z))
-
-                eff_hw = hw * miter
-                lx, lz = px + nx * eff_hw, pz + nz * eff_hw
-                rx, rz = px - nx * eff_hw, pz - nz * eff_hw
-
-                vl = bm_deck.verts.new(to_blender(lx, py, lz))
-                vr = bm_deck.verts.new(to_blender(rx, py, rz))
-                if prev_l is not None:
-                    try:
-                        bm_deck.faces.new((prev_l, prev_r, vr, vl))
-                    except ValueError:
-                        pass
-                prev_l, prev_r = vl, vr
-
-                skirt_w = eff_hw + 4.4
-                olx, olz = px + nx * skirt_w, pz + nz * skirt_w
-                orx, orz = px - nx * skirt_w, pz - nz * skirt_w
-                oly = min(get_world_y(olx, olz) - 2.2, py - 5.2)
-                ory = min(get_world_y(orx, orz) - 2.2, py - 5.2)
-
-                el = bm_emb.verts.new(to_blender(lx, py - 0.02, lz))
-                er = bm_emb.verts.new(to_blender(rx, py - 0.02, rz))
-                ol = bm_emb.verts.new(to_blender(olx, oly, olz))
-                orv = bm_emb.verts.new(to_blender(orx, ory, orz))
-                if prev_el is not None:
-                    try:
-                        bm_emb.faces.new((prev_ol, prev_el, el, ol))
-                        bm_emb.faces.new((prev_er, prev_or, orv, er))
-                    except ValueError:
-                        pass
-                prev_el, prev_er, prev_ol, prev_or = el, er, ol, orv
-
-                if kind in ("trunk", "primary", "secondary", "tertiary"):
-                    if i > 0:
-                        dash_acc += math.hypot(px - spts[i - 1][0], pz - spts[i - 1][2])
-                    clw = 0.15
-                    cl = bm_line.verts.new(to_blender(px + nx * clw, py + 0.045, pz + nz * clw))
-                    cr = bm_line.verts.new(to_blender(px - nx * clw, py + 0.045, pz - nz * clw))
-                    if prev_cl is not None and (int(dash_acc / 10.0) % 2 == 0):
-                        try:
-                            bm_line.faces.new((prev_cl, prev_cr, cr, cl))
-                        except ValueError:
-                            pass
-                    prev_cl, prev_cr = cl, cr
+    build_anchored_roads_for_chunk(
+        CLEAN_ROADS, bx0, bx1, bz0, bz1, sample_tri_y,
+        bm_deck, bm_emb, bm_line, pad_r=50.0,
+        water_bridge_fn=serre_poncon_bridge
+    )
 
     for mname, bm_src, mat in [
         ("Chunk_Roads_Deck", bm_deck, mat_asphalt),
@@ -728,18 +661,20 @@ def build_chunk(cx, cz, global_obstacles):
         line_yaw = lf["line_yaw"]
         for sx, sy, sz in (lf["base"], lf["top"]):
             if in_chunk(sx, sz):
-                add_box_bm(bm_wood, (sx, sy + 0.2, sz), (13.0, 2.0, 16.0), line_yaw)
+                sy_g = sample_tri_y(sx, sz)
+                add_box_bm(bm_wood, (sx, sy_g - 2.6, sz), (13.0, 6.2, 16.0), line_yaw)
                 px, pz = sx + perp.x * 5.0, sz + perp.y * 5.0
-                add_box_bm(bm_pad, (px, get_world_y(px, pz) + 0.55, pz), (5.0, 0.3, 8.0), line_yaw)
-                add_box_bm(bm_lroof, (sx, sy + 6.4, sz), (14.5, 1.0, 17.5), line_yaw)
+                add_box_bm(bm_pad, (px, sample_tri_y(px, pz) + 0.55, pz), (5.0, 0.3, 8.0), line_yaw)
+                add_box_bm(bm_lroof, (sx, sy_g + 6.4, sz), (14.5, 1.0, 17.5), line_yaw)
                 for cx_off in (-5.5, 5.5):
                     for cz_off in (-6.5, 6.5):
                         px_c = sx + perp.x * cx_off + line_dir.x * cz_off
                         pz_c = sz + perp.y * cx_off + line_dir.y * cz_off
-                        add_box_bm(bm_steel, (px_c, sy + 3.2, pz_c), (0.7, 6.6, 0.7), line_yaw)
+                        add_box_bm(bm_steel, (px_c, sy_g + 3.2, pz_c), (0.7, 6.6, 0.7), line_yaw)
         for px, py, pz, top_y in lf["pylons"]:
             if in_chunk(px, pz):
-                add_cyl_bm(bm_steel, (px, py - 2.5, pz), (px, top_y, pz), 0.55, 6)
+                py_g = sample_tri_y(px, pz)
+                add_cyl_bm(bm_steel, (px, py_g - 5.5, pz), (px, top_y, pz), 0.55, 6)
                 add_cyl_bm(bm_steel, (px - perp.x * 3.6, top_y, pz - perp.y * 3.6), (px + perp.x * 3.6, top_y, pz + perp.y * 3.6), 0.35, 5)
         up_n = lf["meta"]["upNodes"]
         dn_n = lf["meta"]["downNodes"]
@@ -908,11 +843,14 @@ def build_chunk(cx, cz, global_obstacles):
         if any(math.hypot(bx - px, bz - pz) < (b_rad + pr + 3.0) for px, pz, pr in placed):
             continue
         rdist, rhw, _ = nearest_road_info(bx, bz)
-        if rdist < (b_rad + rhw + 5.5):
+        if rdist < (b_rad + rhw + 7.5):
             continue
-        by = get_world_y(bx, bz)
+        pdist_b, _, _ = nearest_piste_info(bx, bz)
+        if pdist_b < (b_rad + 12.0):
+            continue
+        by = sample_tri_y(bx, bz)
         bh = clamp(6.0 + (bw + bd) * 0.18, 6.5, 13.5)
-        add_box_bm(bm_walls, (bx, by + bh * 0.5 - 2.0, bz), (bw, bh + 4.0, bd))
+        add_box_bm(bm_walls, (bx, by + bh * 0.5 - 4.0, bz), (bw, bh + 8.0, bd))
         mx_r = Matrix.Translation(to_blender(bx, by + bh + bh * 0.25, bz)) @ Matrix.Rotation(math.pi / 4.0, 4, 'Z')
         bmesh.ops.create_cone(bm_roofs, cap_ends=True, segments=4, radius1=max(bw, bd) * 0.76, radius2=0.0, depth=bh * 0.55, matrix=mx_r)
         placed.append((bx, bz, b_rad))
@@ -949,7 +887,7 @@ def build_chunk(cx, cz, global_obstacles):
         if any(abs(x - px) < 22.0 and abs(z - pz) < 22.0 for px, pz, _ in placed):
             continue
         s = 1.05 + rand() * 1.2
-        y = get_world_y(x, z)
+        y = sample_tri_y(x, z) - 1.2
         rot_z = rand() * math.pi * 2.0
         for bm_src, cy_off, r1, r2, h in [
             (bm_tr,  1.2, 0.45, 0.30, 2.8),
