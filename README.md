@@ -1,20 +1,21 @@
-# 🎿 Pentu — Mountain Park
+# 🎿 Pentu — Puy-Saint-Vincent (1400–2700 m)
 
-Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), avec **montagne modélisée dans Blender**, **télécabine (les œufs)**, **motoneiges**, **mode à pied** et **physique newtonienne**.
+Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), basé sur le massif de **Puy-Saint-Vincent** (Hautes-Alpes / Écrins) modélisé en formes primitives dans **Blender**, avec **2 télécabines (les œufs)**, **4 motoneiges**, **mode à pied** et **physique newtonienne**.
 
 ## ▶️ Jouer en ligne
 
-👉 **[Lancer Pentu — Mountain Park](https://cyran02bergerac.github.io/pentu/)**
+👉 **[Lancer Pentu — Puy-Saint-Vincent](https://cyran02bergerac.github.io/pentu/)**
 
 *(Lien direct : [`mountain-park.html`](https://cyran02bergerac.github.io/pentu/mountain-park.html))*
 
-## 🏔️ Boucle de jeu
+## 🏔️ Secteurs du massif (1400 m → 2700 m)
 
-1. **Départ au Village Bas (à pied)** devant la gare de télécabine, le chalet et le parking des motoneiges.
-2. **Pour monter :**
-   - **Prends les Œufs (Télécabine)** (`F` près de la gare verte) pour monter jusqu'au sommet en profitant de la vue (maintiens `Espace` pour accélérer la cabine, ou `F` pour sauter en cours de route !).
-   - **Ou conduis une Motoneige** (`F` près d'une des 3 motoneiges garées en bas) pour grimper **n'importe où** sur la montagne, même hors-piste (`Shift` = Turbo), puis descends (`F`) où tu veux.
-3. **Pour descendre :** appuie sur **`X`** pour chausser / déchausser tes skis (ou profite de la descente automatique à la sortie du sommet) et enchaîne le **Snowpark**, le **Big Air**, les **Rails** et le **Halfpipe** !
+- **PSV 1400 · Village Bas** : point de départ à pied au milieu de la forêt de mélèzes, chalets, **3 motoneiges** et départ des **Œufs Express 1400 → La Pendine 2700 m**.
+- **PSV 1600 · Front de Neige** : cœur de station, résidences, **1 motoneige** et départ des **Œufs Crête des Bans 1600 → 2278 m**.
+- **PSV 1800 · Les Prés** : terrasse intermédiaire sur le flanc droit.
+- **Secteur 2000 m** : **Snowpark 2000** (tables + rails/boxes), **Boardercross / Halfpipe** et piste bleue **Les Rhodos**.
+- **Crête des Bans (2278 m)** : épaule panoramique et gros Big Air.
+- **La Pendine (2700 m)** : sommet emblématique, face noire et freeride face aux sommets des Écrins.
 
 ## 🎮 Commandes (AZERTY / QWERTY / Flèches)
 
@@ -26,18 +27,16 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 | `Espace` | Sauter (instantané, maintenir = plus haut) / **Turbo Télécabine** |
 | `Shift` / `E` | Sprint (à pied) · **Grab** (ski en l'air) · **Turbo** (motoneige) |
 | `S` / `↓` en l'air | Backflip (`Z` relâché puis ré-appuyé en l'air = Frontflip) |
-| `1` `2` `3` `4` `5` | Téléportation rapide (Village Bas / Sommet / Snowpark / Big Air / Halfpipe) |
+| `1` `2` `3` `4` `5` | Téléportation rapide (`PSV 1400` / `PSV 1600` / `Snowpark 2000` / `Crête des Bans` / `La Pendine 2700`) |
 | `R` | Respawn à la zone active |
 | `C` | Changer de caméra (Chase / Steep proche / GoPro FPV) |
-| `Tab` | Panneau **Physique Newton** en temps réel (gravité, pop, accroche, friction) |
+| `Tab` | Panneau **Physique Newton** en temps réel |
 | `M` | Couper / activer le son |
 
 ## 🧊 Modifier la montagne dans Blender
 
-La map du jeu provient directement de Blender :
-
-- **Fichier source :** [`blender/mountain.blend`](blender/mountain.blend) (Collections `Terrain`, `Gondola`, `Park_Props`, `Spawns_Meta`)
+- **Fichier source :** [`blender/mountain.blend`](blender/mountain.blend) (`Terrain_PSV`, `Remontees_Mecaniques`, `Villages_Et_Park`, `Spawns_Meta`)
 - **Export utilisé par le jeu :** [`assets/mountain.glb`](assets/mountain.glb)
 - **Script générateur :** [`blender/generate_mountain.py`](blender/generate_mountain.py)
 
-Si tu modifies `Mountain_Terrain` ou les `Kicker_*` dans `blender/mountain.blend` puis ré-exportes en `assets/mountain.glb` (*Format: glTF Binary (.glb), +Y Up, Custom Properties activé*), la physique de Pentu recalcule automatiquement les collisions directement depuis ton nouveau mesh Blender !
+Si tu modifies `Mountain_Terrain` ou les `Kicker_*` dans `blender/mountain.blend` puis ré-exportes en `assets/mountain.glb` (*Format: glTF Binary (.glb), +Y Up, Custom Properties activé*), la physique de Pentu recalcule automatiquement les collisions depuis ton mesh Blender.

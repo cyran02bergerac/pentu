@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PENTU — Mountain Park (Blender Map · Œufs · Motoneige · Ski)</title>
+  <title>PENTU — Puy-Saint-Vincent (1400–2700m · Blender · Œufs · Motoneige)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     html, body {
@@ -377,11 +377,11 @@
   <!-- Top Left: Title, Zone, Mode & Score -->
   <div class="hud-top-left">
     <div class="title-badge">
-      <h1>Pentu</h1>
-      <span class="zone-pill" id="zone-name">Village Bas</span>
+      <h1>Pentu · PSV</h1>
+      <span class="zone-pill" id="zone-name">PSV 1400 · Village</span>
       <span class="mode-pill foot" id="mode-pill">À PIED</span>
     </div>
-    <div class="map-source" id="map-source">Map : Blender (assets/mountain.glb)</div>
+    <div class="map-source" id="map-source">Puy-Saint-Vincent · Blender (assets/mountain.glb)</div>
     <div class="score-box">
       <div class="score-label">Score de descente</div>
       <div class="score-value" id="score-val">0</div>
@@ -408,11 +408,11 @@
   <!-- Top Right: Teleport & Settings -->
   <div class="hud-top-right">
     <div class="btn-row">
-      <button class="hud-btn active" data-spawn="0" title="Touche 1">1 · Village Bas</button>
-      <button class="hud-btn" data-spawn="1" title="Touche 2">2 · Sommet</button>
-      <button class="hud-btn" data-spawn="2" title="Touche 3">3 · Snowpark</button>
-      <button class="hud-btn" data-spawn="3" title="Touche 4">4 · Big Air</button>
-      <button class="hud-btn" data-spawn="4" title="Touche 5">5 · Halfpipe</button>
+      <button class="hud-btn active" data-spawn="0" title="Touche 1">1 · PSV 1400</button>
+      <button class="hud-btn" data-spawn="1" title="Touche 2">2 · PSV 1600</button>
+      <button class="hud-btn" data-spawn="2" title="Touche 3">3 · Snowpark 2000</button>
+      <button class="hud-btn" data-spawn="3" title="Touche 4">4 · Crête des Bans</button>
+      <button class="hud-btn" data-spawn="4" title="Touche 5">5 · La Pendine 2700</button>
     </div>
     <div class="btn-row">
       <button class="hud-btn" id="btn-mode">Mode : À pied (X)</button>
@@ -517,9 +517,11 @@
       const SKIER_MASS = 75.0;
       const MOTO_MASS  = 240.0;
       const AIR_DENSITY = 1.00;
-      const MOUNTAIN_HALF_W = 190.0;
-      const Z_MIN = -40.0;
-      const Z_MAX = 1675.0;
+      let MOUNTAIN_HALF_W = 280.0;
+      let Z_MIN = -60.0;
+      let Z_MAX = 2060.0;
+      let ALT_BASE = 1380.0;
+      let ALT_SCALE = 2.75;
 
       const tuning = {
         gravity: 9.81,
@@ -595,47 +597,56 @@
       let terrainGrid = new Map();
       let useBlenderCollider = false;
 
-      // Analytical fallback matching blender/generate_mountain.py (used only if file:// blocks GLB fetch)
+      // Analytical fallback matching Puy-Saint-Vincent in blender/generate_mountain.py
+      function gauss2d(x, z, cx, cz, sx, sz) {
+        const dx = (x - cx) / sx, dz = (z - cz) / sz;
+        return Math.exp(-(dx * dx + dz * dz));
+      }
       const FALLBACK_KICKERS = [
-        { x: 0, z: 215, w: 16, len: 20, h: 4.2 },
-        { x: -16, z: 355, w: 17, len: 24, h: 5.4 },
-        { x: 12, z: 495, w: 18, len: 26, h: 6.2 },
-        { x: 0, z: 735, w: 24, len: 34, h: 10.4 },
-        { x: 38, z: 780, w: 16, len: 24, h: 6.6 },
-        { x: -10, z: 910, w: 22, len: 30, h: 8.6 },
-        { x: 0, z: 1415, w: 20, len: 26, h: 6.8 },
-        { x: -78, z: 440, w: 16, len: 22, h: 5.4 },
-        { x: 74, z: 630, w: 18, len: 26, h: 6.5 }
+        { x: -18, z: 310, w: 20, len: 26, h: 6.4 },
+        { x: 22,  z: 540, w: 24, len: 34, h: 10.5 },
+        { x: -4,  z: 740, w: 16, len: 20, h: 4.4 },
+        { x: -18, z: 865, w: 18, len: 24, h: 5.8 },
+        { x: 6,   z: 1005, w: 20, len: 28, h: 7.6 },
+        { x: 86,  z: 910, w: 17, len: 22, h: 5.2 },
+        { x: 14,  z: 1335, w: 18, len: 24, h: 5.8 },
+        { x: -8,  z: 1695, w: 20, len: 26, h: 6.4 }
       ];
 
       function fallbackHeight(x, z) {
         let y;
         if (z < 0) {
-          y = 392 + (-z) * 0.42;
+          y = 480 + (-z) * 0.55;
         } else {
-          const zEff = Math.min(z, 1525);
-          y = 392 - zEff * 0.232;
-          y -= 18 * smoothstep(40, 190, zEff);
-          y -= 26 * smoothstep(600, 820, zEff);
-          const plazaT = smoothstep(1470, 1545, z);
-          y += 30;
-          y = y * (1 - plazaT) + 24.2 * plazaT;
+          const zEff = Math.min(z, 1860);
+          y = 480 - zEff * 0.242;
+          y -= 32 * smoothstep(40, 320, zEff);
+          y -= 18 * smoothstep(1040, 1460, zEff);
+          const p1400 = smoothstep(1790, 1875, z);
+          y = y * (1 - p1400) + 7.5 * p1400;
         }
-        const summitFlat = (1 - smoothstep(12, 52, Math.max(0, z))) * (1 - smoothstep(28, 62, Math.abs(x)));
-        if (summitFlat > 0.001) y = y * (1 - summitFlat * 0.65) + 422.0 * (summitFlat * 0.65);
+        y += 52 * gauss2d(x, z, -65, -15, 95, 120);
+        y += 42 * gauss2d(x, z, 115, 470, 95, 170);
 
-        const villageOpen = 1 - smoothstep(1470, 1545, z);
-        const absX = Math.abs(x);
-        y += Math.pow(Math.max(0, absX - 58) / 100, 2.1) * 38 * (0.28 + 0.72 * villageOpen);
+        const villageOpen = 1 - smoothstep(1760, 1875, z);
+        y += Math.pow(Math.max(0, -x - 95) / 115, 2.0) * 68 * (0.25 + 0.75 * villageOpen);
+        y += Math.pow(Math.max(0, x - 115) / 115, 2.0) * 58 * (0.25 + 0.75 * villageOpen);
 
-        const parkClear = smoothstep(28, 74, absX);
-        const organic = Math.sin(x * 0.03 + z * 0.012) * 4.8 + Math.cos(x * 0.064 - z * 0.022) * 2.1 + Math.sin(z * 0.019) * 1.5 * (1 - parkClear * 0.5);
-        y += organic * (0.18 + 0.82 * parkClear) * villageOpen;
+        const pisteMask = smoothstep(32, 95, Math.abs(x));
+        const organic = Math.sin(x * 0.022 + z * 0.010) * 6.5 + Math.cos(x * 0.048 - z * 0.018) * 2.8 + Math.sin(z * 0.015) * 2.2 * (1 - pisteMask * 0.5);
+        y += organic * (0.18 + 0.82 * pisteMask) * villageOpen;
 
-        const pipeMask = smoothstep(975, 1025, z) * (1 - smoothstep(1315, 1365, z));
+        const pendineDeck = gauss2d(x, z, 5, 48, 36, 26);
+        if (pendineDeck > 0.01) y = y * (1 - pendineDeck * 0.78) + 468 * (pendineDeck * 0.78);
+        const shelf1800 = gauss2d(x, z, 98, 1210, 44, 58);
+        if (shelf1800 > 0.01) y = y * (1 - shelf1800 * 0.75) + 153 * (shelf1800 * 0.75);
+        const shelf1600 = gauss2d(x, z, 12, 1525, 62, 52);
+        if (shelf1600 > 0.01) y = y * (1 - shelf1600 * 0.82) + 82 * (shelf1600 * 0.82);
+
+        const pipeMask = smoothstep(750, 800, z) * (1 - smoothstep(1080, 1135, z));
         if (pipeMask > 0.001) {
-          const d = Math.abs(x);
-          let pipeY = d < 24 ? (Math.pow(clamp((d - 7) / 17, 0, 1), 2.3) * 10.2 - 6.2) : (1 - smoothstep(24, 42, d)) * 4.0;
+          const d = Math.abs(x - (-56));
+          let pipeY = d < 23 ? (Math.pow(clamp((d - 6.5) / 16.5, 0, 1), 2.3) * 9.8 - 6.0) : (1 - smoothstep(23, 41, d)) * 3.8;
           y += pipeY * pipeMask;
         }
 
@@ -733,7 +744,7 @@
           const u = (v2x * v1z - v1x * v2z) * inv;
           const v = (v0x * v2z - v2x * v0z) * inv;
 
-          if (u >= -1e-4 && v >= -1e-4 && (u + v) <= 1.0001) {
+          if (u >= -1e-3 && v >= -1e-3 && (u + v) <= 1.001) {
             const y = ay + u * (cy - ay) + v * (by - ay);
             if (y > bestY) bestY = y;
           }
@@ -756,13 +767,18 @@
         return out;
       }
 
-      function getZoneName(z) {
-        if (z < 120) return 'Sommet Alpin';
-        if (z < 640) return 'Snowpark Line';
-        if (z < 965) return 'Big Air Arena';
-        if (z < 1375) return 'Halfpipe Canyon';
-        if (z < 1500) return 'Descente Finale';
-        return 'Village / Station Basse';
+      function getZoneName(x, z) {
+        if (z < 270) return 'La Pendine (2700 m)';
+        if (z < 640) return 'Crête des Bans (2278 m)';
+        if (z < 1140) {
+          if (x < -34) return 'Boardercross / Pipe 2000';
+          if (x > 52) return 'Piste Les Rhodos';
+          return 'Snowpark 2000';
+        }
+        if (z < 1380) return x > 62 ? 'PSV 1800 · Les Prés' : 'Combe · Retour 1600';
+        if (z < 1630) return 'PSV 1600 · Front de Neige';
+        if (z < 1810) return 'Forêt des Mélèzes';
+        return 'PSV 1400 · Village Bas';
       }
 
       // ============================================================
@@ -770,21 +786,20 @@
       // ============================================================
       let railRuntime = [];
       let obstacles = [];
-      let gondolaData = null;
-      const gondolaCabins = [];
-      const snowmobiles = []; // persistent drivable snowmobiles in world!
+      const gondolaLifts = []; // supports multiple Puy-Saint-Vincent lifts!
+      const snowmobiles = [];
 
       const SPAWNS = [
-        { name: 'Village Bas', x: 0,  z: 1565, yaw: Math.PI, mode: 'foot' },
-        { name: 'Sommet',      x: 0,  z: 36,   yaw: 0,       mode: 'ski'  },
-        { name: 'Snowpark',    x: 0,  z: 165,  yaw: 0,       mode: 'ski'  },
-        { name: 'Big Air',     x: 0,  z: 645,  yaw: 0,       mode: 'ski'  },
-        { name: 'Halfpipe',    x: 0,  z: 990,  yaw: 0,       mode: 'ski'  }
+        { name: 'PSV 1400 · Village', x: 0,   z: 1898, yaw: Math.PI, mode: 'foot' },
+        { name: 'PSV 1600 · Front',   x: 24,  z: 1515, yaw: Math.PI, mode: 'foot' },
+        { name: 'Snowpark 2000',      x: -4,  z: 685,  yaw: 0,       mode: 'ski'  },
+        { name: 'Crête des Bans',     x: 26,  z: 485,  yaw: 0,       mode: 'ski'  },
+        { name: 'La Pendine 2700',    x: 0,   z: 58,   yaw: 0,       mode: 'ski'  }
       ];
       let currentSpawnIndex = 0;
 
       // ============================================================
-      // 5. GONDOLA EGG CABINS ("LES ŒUFS")
+      // 5. GONDOLA EGG CABINS ("LES ŒUFS" — MULTI-LIFT SYSTEM)
       // ============================================================
       function buildEggCabinMesh(colorHex) {
         const g = new THREE.Group();
@@ -792,23 +807,19 @@
         const bodyMat  = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.28, metalness: 0.15 });
         const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.1, metalness: 0.5, transparent: true, opacity: 0.72 });
 
-        // Cable clamp at y = 0 (attaches directly to the cable!)
         const clampBox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.55), steelMat);
         g.add(clampBox);
 
-        // Hanger arm dropping down from cable
         const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6), steelMat);
         arm.position.y = -1.1;
         g.add(arm);
 
-        // Iconic primitive "Œuf" (stretched glossy sphere!)
         const egg = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 12), bodyMat);
         egg.scale.set(1.0, 1.32, 1.05);
         egg.position.y = -3.45;
         egg.castShadow = true;
         g.add(egg);
 
-        // Panoramic glass ring around middle of the egg
         const windowBand = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.36, 0.85, 16), glassMat);
         windowBand.position.y = -3.25;
         g.add(windowBand);
@@ -816,57 +827,52 @@
         return g;
       }
 
-      function setupGondolaFromMeta(meta) {
-        gondolaData = meta;
-        // Build continuous closed loop path: upNodes -> Summit turnaround -> downNodes -> Base turnaround
+      function setupGondolaLift(meta) {
         const pts = [];
         meta.upNodes.forEach(p => pts.push(new THREE.Vector3(p[0], p[1], p[2])));
-        // Summit semicircle
         const upEnd = pts[pts.length - 1];
         const dnStart = new THREE.Vector3(meta.downNodes[0][0], meta.downNodes[0][1], meta.downNodes[0][2]);
         const sumMid = new THREE.Vector3().addVectors(upEnd, dnStart).multiplyScalar(0.5);
         pts.push(new THREE.Vector3(sumMid.x, sumMid.y, sumMid.z - 4.2));
         meta.downNodes.forEach(p => pts.push(new THREE.Vector3(p[0], p[1], p[2])));
-        // Base semicircle
         const dnEnd = pts[pts.length - 1];
         const upStart = pts[0];
         const baseMid = new THREE.Vector3().addVectors(dnEnd, upStart).multiplyScalar(0.5);
         pts.push(new THREE.Vector3(baseMid.x, baseMid.y, baseMid.z + 4.2));
         pts.push(upStart.clone());
 
-        // Precompute cumulative arc lengths
         const cumLen = [0];
-        let totalLen = 0;
-        let upSegmentEndLen = 0;
+        let totalLen = 0, upSegmentEndLen = 0;
         for (let i = 1; i < pts.length; i++) {
           totalLen += pts[i].distanceTo(pts[i - 1]);
           cumLen.push(totalLen);
           if (i === meta.upNodes.length - 1) upSegmentEndLen = totalLen;
         }
-        gondolaData.pts = pts;
-        gondolaData.cumLen = cumLen;
-        gondolaData.totalLen = totalLen;
-        gondolaData.upFraction = upSegmentEndLen / totalLen;
 
-        // Spawn 14 colorful primitive Egg Cabins evenly spaced around the cable loop!
-        const palette = [0xef4444, 0xf97316, 0xfacc15, 0x38bdf8, 0x22c55e, 0xe879f9];
-        const CABIN_COUNT = 14;
-        for (let i = 0; i < CABIN_COUNT; i++) {
+        const lift = {
+          ...meta,
+          pts,
+          cumLen,
+          totalLen,
+          upFraction: upSegmentEndLen / totalLen,
+          cabins: []
+        };
+
+        const palette = meta.palette || [0xef4444, 0xf97316, 0xfacc15];
+        const count = meta.cabinCount || 12;
+        for (let i = 0; i < count; i++) {
           const mesh = buildEggCabinMesh(palette[i % palette.length]);
           scene.add(mesh);
-          gondolaCabins.push({
-            mesh,
-            t: i / CABIN_COUNT,
-            pos: new THREE.Vector3()
-          });
+          lift.cabins.push({ lift, mesh, t: i / count, pos: new THREE.Vector3() });
         }
+        gondolaLifts.push(lift);
       }
 
-      function sampleGondolaLoop(tNorm, outPos, outDir) {
+      function sampleGondolaLoop(lift, tNorm, outPos, outDir) {
         const t = ((tNorm % 1) + 1) % 1;
-        const targetDist = t * gondolaData.totalLen;
-        const cum = gondolaData.cumLen;
-        const pts = gondolaData.pts;
+        const targetDist = t * lift.totalLen;
+        const cum = lift.cumLen;
+        const pts = lift.pts;
         let idx = 0;
         for (let i = 1; i < cum.length; i++) {
           if (cum[i] >= targetDist) { idx = i - 1; break; }
@@ -879,20 +885,21 @@
 
       const _gDir = new THREE.Vector3();
       function updateGondolaCabins(dt) {
-        if (!gondolaData || gondolaCabins.length === 0) return;
-        // Normal scenic speed (~12.5 m/s -> ~125s full loop, ~40s base->summit), 3.6x Turbo if player holds Space inside cabin!
-        const turbo = (player.mode === 'gondola' && jumpHeld) ? 3.8 : 1.0;
-        const cableSpeed = 38.0 * turbo; // m/s along loop (38m/s = ~40s ride base->summit, ~10s with Space turbo!)
-        const dtNorm = (cableSpeed / gondolaData.totalLen) * dt;
+        for (let l = 0; l < gondolaLifts.length; l++) {
+          const lift = gondolaLifts[l];
+          const isPlayerOnThisLift = (player.mode === 'gondola' && player.cabin && player.cabin.lift === lift);
+          const turbo = (isPlayerOnThisLift && jumpHeld) ? 3.8 : 1.0;
+          const cableSpeed = 42.0 * turbo;
+          const dtNorm = (cableSpeed / lift.totalLen) * dt;
 
-        for (let i = 0; i < gondolaCabins.length; i++) {
-          const c = gondolaCabins[i];
-          c.t = (c.t + dtNorm) % 1;
-          sampleGondolaLoop(c.t, c.pos, _gDir);
-          c.mesh.position.copy(c.pos);
-          // Slight realistic pendulum swing
-          const yaw = Math.atan2(_gDir.x, _gDir.z);
-          c.mesh.rotation.set(0, yaw, Math.sin(performance.now() * 0.002 + i) * 0.03);
+          for (let i = 0; i < lift.cabins.length; i++) {
+            const c = lift.cabins[i];
+            c.t = (c.t + dtNorm) % 1;
+            sampleGondolaLoop(lift, c.t, c.pos, _gDir);
+            c.mesh.position.copy(c.pos);
+            const yaw = Math.atan2(_gDir.x, _gDir.z);
+            c.mesh.rotation.set(0, yaw, Math.sin(performance.now() * 0.002 + i + l * 3) * 0.03);
+          }
         }
       }
 
@@ -1501,14 +1508,23 @@
           }
           if (closestMoto) {
             activeInteraction = { type: 'moto', target: closestMoto, label: 'Conduire la Motoneige' };
-          } else if (gondolaData) {
-            // Check Base Station or Summit Station boarding pads (within 15m)
-            const basePt = new THREE.Vector3(...gondolaData.baseStation);
-            const sumPt  = new THREE.Vector3(...gondolaData.summitStation);
-            if (player.pos.distanceTo(basePt) < 15.0) {
-              activeInteraction = { type: 'gondola_up', label: 'Prendre les Œufs → Monter au Sommet' };
-            } else if (player.pos.distanceTo(sumPt) < 15.0) {
-              activeInteraction = { type: 'gondola_down', label: 'Prendre les Œufs → Descendre au Village' };
+          } else if (gondolaLifts.length > 0) {
+            let bestLift = null, bestType = null, bestD = 16.0;
+            for (let i = 0; i < gondolaLifts.length; i++) {
+              const lf = gondolaLifts[i];
+              const dBase = player.pos.distanceTo(new THREE.Vector3(...lf.baseStation));
+              const dTop  = player.pos.distanceTo(new THREE.Vector3(...lf.summitStation));
+              if (dBase < bestD) { bestD = dBase; bestLift = lf; bestType = 'gondola_up'; }
+              if (dTop  < bestD) { bestD = dTop;  bestLift = lf; bestType = 'gondola_down'; }
+            }
+            if (bestLift) {
+              activeInteraction = {
+                type: bestType,
+                lift: bestLift,
+                label: bestType === 'gondola_up'
+                  ? `Prendre ${bestLift.name}`
+                  : `Descendre via ${bestLift.name}`
+              };
             }
           }
         }
@@ -1562,15 +1578,14 @@
 
         if (activeInteraction.type === 'gondola_up' || activeInteraction.type === 'gondola_down') {
           const goingUp = activeInteraction.type === 'gondola_up';
-          // Pick closest cabin near the boarding zone (or snap a fresh ascending cabin cleanly)
-          const targetT = goingUp ? 0.01 : (gondolaData.upFraction + 0.01);
-          let bestCabin = gondolaCabins[0], bestDelta = 999;
-          gondolaCabins.forEach(c => {
+          const lift = activeInteraction.lift;
+          const targetT = goingUp ? 0.01 : (lift.upFraction + 0.01);
+          let bestCabin = lift.cabins[0], bestDelta = 999;
+          lift.cabins.forEach(c => {
             let d = Math.abs(c.t - targetT);
             d = Math.min(d, 1 - d);
             if (d < bestDelta) { bestDelta = d; bestCabin = c; }
           });
-          // Snap cabin cleanly to boarding start if it's a bit far so you don't wait
           if (bestDelta > 0.05) bestCabin.t = targetT;
 
           player.mode = 'gondola';
@@ -1580,7 +1595,7 @@
           player.vel.set(0, 0, 0);
           resetTrickState();
           playOneShot('click');
-          showToast(goingUp ? 'Montée dans les Œufs ! (Espace = Turbo)' : 'Descente dans les Œufs…', 'info');
+          showToast(goingUp ? `${lift.name} (Espace = Turbo)` : `Descente : ${lift.name}`, 'info');
           updateModeUI();
           return;
         }
@@ -1593,27 +1608,27 @@
       function exitGondola(arrivedAtStation) {
         if (player.mode !== 'gondola') return;
         const goingUp = player.gondolaGoingUp;
+        const lift = player.cabin ? player.cabin.lift : null;
         player.cabin = null;
-        if (arrivedAtStation) {
+        if (arrivedAtStation && lift) {
           if (goingUp) {
-            // Arrive at Summit Station deck ready to ski down!
-            player.pos.set(0, getSurfaceHeight(0, 36), 36);
+            const ep = lift.exitSummitPos || [0, getSurfaceHeight(0, 58), 58];
+            player.pos.set(ep[0], getSurfaceHeight(ep[0], ep[2]), ep[2]);
             player.yaw = 0;
             player.mode = 'ski';
             player.state = 'ground';
             player.vel.set(0, 0, 0);
-            showToast('Arrivé au Sommet ! Skis chaussés — Bonne descente !', 'epic');
+            showToast(`Arrivé ! Skis chaussés — Bonne descente !`, 'epic');
           } else {
-            // Arrive back at Base Village
-            player.pos.set(0, getSurfaceHeight(0, 1562), 1562);
+            const ep = lift.exitBasePos || [0, getSurfaceHeight(0, 1898), 1898];
+            player.pos.set(ep[0], getSurfaceHeight(ep[0], ep[2]), ep[2]);
             player.yaw = Math.PI;
             player.mode = 'foot';
             player.state = 'ground';
             player.vel.set(0, 0, 0);
-            showToast('Retour au Village Bas', 'good');
+            showToast('Arrivé à la gare basse', 'good');
           }
         } else {
-          // Jumped out mid-line onto the slope below!
           player.mode = 'ski';
           player.state = 'air';
           player.airTime = 0;
@@ -1852,18 +1867,21 @@
         }
       }
 
-      // ---- MODE A: ON-FOOT WALKING ----
+      // ---- MODE A: ON-FOOT WALKING (Strictly follows mountain terrain uphill AND downhill!) ----
       function stepFoot(dt, inp) {
         if (jumpBufferTimer > 0) jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
         player.yaw += inp.steer * 2.6 * dt;
 
-        const walkSpeed = inp.shift ? 9.5 : 5.4;
+        // Slight natural slowdown when climbing very steep slopes on foot
+        getSurfaceNormal(player.pos.x, player.pos.z, _normal);
+        const slopeFactor = clamp(0.55 + 0.45 * _normal.y, 0.65, 1.0);
+        const walkSpeed = (inp.shift ? 10.5 : 5.8) * slopeFactor;
         const moveInput = (inp.tuck ? 1 : 0) - (inp.brake ? 0.75 : 0);
         const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
 
         const targetVx = fx * moveInput * walkSpeed;
         const targetVz = fz * moveInput * walkSpeed;
-        const accel = player.state === 'ground' ? 14.0 : 4.0;
+        const accel = player.state === 'ground' ? 14.0 : 4.5;
         player.vel.x = THREE.MathUtils.lerp(player.vel.x, targetVx, Math.min(1, dt * accel));
         player.vel.z = THREE.MathUtils.lerp(player.vel.z, targetVz, Math.min(1, dt * accel));
 
@@ -1881,15 +1899,26 @@
           player.vel.y -= tuning.gravity * dt;
         }
 
-        player.pos.x = clamp(player.pos.x + player.vel.x * dt, -MOUNTAIN_HALF_W + 10, MOUNTAIN_HALF_W - 10);
-        player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 15, Z_MAX - 15);
+        player.pos.x = clamp(player.pos.x + player.vel.x * dt, -MOUNTAIN_HALF_W + 12, MOUNTAIN_HALF_W - 12);
+        player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 18, Z_MAX - 18);
         player.pos.y += player.vel.y * dt;
 
         const sy = getSurfaceHeight(player.pos.x, player.pos.z);
-        if (player.pos.y <= sy) {
-          player.pos.y = sy;
-          player.vel.y = 0;
-          player.state = 'ground';
+        if (player.state === 'ground') {
+          // Follow the mountain massif smoothly BOTH uphill and downhill!
+          // Only enter free-fall if stepping off a real sharp vertical ledge (> 1.6m)
+          if (player.pos.y - sy > 1.6) {
+            player.state = 'air';
+          } else {
+            player.pos.y = sy;
+            player.vel.y = 0;
+          }
+        } else {
+          if (player.pos.y <= sy && player.vel.y <= 0) {
+            player.pos.y = sy;
+            player.vel.y = 0;
+            player.state = 'ground';
+          }
         }
 
         const hSpd = Math.hypot(player.vel.x, player.vel.z);
@@ -1904,25 +1933,25 @@
 
       // ---- MODE B: GONDOLA ("LES ŒUFS") ----
       function stepGondola(dt, inp) {
-        if (!player.cabin || !gondolaData) return;
+        if (!player.cabin || !player.cabin.lift) return;
+        const lift = player.cabin.lift;
         player.gondolaCamYaw += inp.steer * 1.8 * dt;
         player.pos.set(player.cabin.pos.x, player.cabin.pos.y - 3.6, player.cabin.pos.z);
         player.gForce = 1.0;
 
-        // Track progress toward destination station
-        const upF = gondolaData.upFraction;
+        const upF = lift.upFraction;
         const t = player.cabin.t;
         let prog = 0;
         if (player.gondolaGoingUp) {
           prog = clamp(t / upF, 0, 1);
-          elGondolaStatus.textContent = `TÉLÉCABINE → SOMMET (${Math.round(prog * 100)}%)  ·  [Espace] Turbo · [F] Sauter`;
+          elGondolaStatus.textContent = `${lift.name} (${Math.round(prog * 100)}%)  ·  [Espace] Turbo · [F] Sauter`;
           if (t >= upF - 0.008 && t < upF + 0.08) {
             exitGondola(true);
             return;
           }
         } else {
           prog = clamp((t - upF) / (1 - upF), 0, 1);
-          elGondolaStatus.textContent = `TÉLÉCABINE → VILLAGE (${Math.round(prog * 100)}%)  ·  [Espace] Turbo · [F] Sauter`;
+          elGondolaStatus.textContent = `DESCENTE ${lift.name} (${Math.round(prog * 100)}%)  ·  [Espace] Turbo · [F] Sauter`;
           if (t < 0.015 || t > 0.992) {
             exitGondola(true);
             return;
@@ -2528,12 +2557,12 @@
           ? clamp((speed - 22) / 24, 0, 0.85).toFixed(2)
           : '0';
 
-        // Telemetry HUD
+        // Telemetry HUD (Real Puy-Saint-Vincent altitudes: 1400m -> 2700m!)
         elSpeed.textContent = kmh;
-        elAlt.textContent = Math.round(1800 + player.pos.y) + ' m';
+        elAlt.textContent = Math.round(ALT_BASE + player.pos.y * ALT_SCALE) + ' m';
         elGForce.textContent = player.gForce.toFixed(1) + ' G';
         elAir.textContent = (player.state === 'air' && player.mode !== 'gondola') ? player.airTime.toFixed(1) + ' s' : '0.0 s';
-        elZone.textContent = getZoneName(player.pos.z);
+        elZone.textContent = getZoneName(player.pos.x, player.pos.z);
 
         let stText = 'À PIED';
         if (player.mode === 'gondola') stText = 'TÉLÉCABINE';
@@ -2553,7 +2582,14 @@
       // 16. LOAD BLENDER GLB MAP (assets/mountain.glb) + START LOOP
       // ============================================================
       function initMapMetadata(meta) {
-        if (meta && meta.rails) {
+        if (!meta) return;
+        if (meta.halfW) MOUNTAIN_HALF_W = meta.halfW;
+        if (meta.zMin !== undefined) Z_MIN = meta.zMin;
+        if (meta.zMax !== undefined) Z_MAX = meta.zMax;
+        if (meta.altBase !== undefined) ALT_BASE = meta.altBase;
+        if (meta.altScale !== undefined) ALT_SCALE = meta.altScale;
+
+        if (meta.rails) {
           railRuntime = meta.rails.map(r => {
             const p0 = new THREE.Vector3(...r.p0);
             const p1 = new THREE.Vector3(...r.p1);
@@ -2562,17 +2598,21 @@
             return { name: r.name, p0, p1, dir: dir.normalize(), len, width: r.width, isBox: r.isBox };
           });
         }
-        if (meta && meta.obstacles) obstacles = meta.obstacles;
-        if (meta && meta.gondola) setupGondolaFromMeta(meta.gondola);
-        if (meta && meta.snowmobiles) setupSnowmobilesFromMeta(meta.snowmobiles);
-        if (meta && meta.baseSpawn) { SPAWNS[0].x = meta.baseSpawn[0]; SPAWNS[0].z = meta.baseSpawn[2]; }
-        if (meta && meta.summitSpawn) { SPAWNS[1].x = meta.summitSpawn[0]; SPAWNS[1].z = meta.summitSpawn[2]; }
+        if (meta.obstacles) obstacles = meta.obstacles;
+        if (meta.lifts && Array.isArray(meta.lifts)) {
+          meta.lifts.forEach(lf => setupGondolaLift(lf));
+        } else if (meta.gondola) {
+          setupGondolaLift(meta.gondola);
+        }
+        if (meta.snowmobiles) setupSnowmobilesFromMeta(meta.snowmobiles);
+        if (meta.baseSpawn) { SPAWNS[0].x = meta.baseSpawn[0]; SPAWNS[0].z = meta.baseSpawn[2]; }
+        if (meta.summitSpawn) { SPAWNS[4].x = meta.summitSpawn[0]; SPAWNS[4].z = meta.summitSpawn[2]; }
       }
 
       // Procedural fallback if opened directly via file:// without HTTP server
       function buildLocalFallbackScene() {
-        document.getElementById('map-source').textContent = 'Map : Fallback local (ouvre via GitHub Pages ou serveur HTTP pour mountain.glb)';
-        const geo = new THREE.PlaneGeometry(MOUNTAIN_HALF_W * 2, Z_MAX - Z_MIN, 80, 200);
+        document.getElementById('map-source').textContent = 'Puy-Saint-Vincent · Fallback local (ouvre via GitHub Pages ou serveur HTTP pour mountain.glb)';
+        const geo = new THREE.PlaneGeometry(MOUNTAIN_HALF_W * 2, Z_MAX - Z_MIN, 90, 220);
         geo.rotateX(-Math.PI / 2);
         const pos = geo.attributes.position;
         for (let i = 0; i < pos.count; i++) {
@@ -2585,21 +2625,27 @@
         m.receiveShadow = true;
         scene.add(m);
 
-        // Minimal fallback metadata so gondola & snowmobiles still work!
-        const upNodes = [[-21.2, fallbackHeight(-24, 1542) + 4.2, 1542], [-43.2, fallbackHeight(-46, 800) + 15, 800], [-19.2, fallbackHeight(-22, 26) + 4.2, 26]];
-        const downNodes = [[-24.8, fallbackHeight(-22, 26) + 4.2, 26], [-48.8, fallbackHeight(-46, 800) + 15, 800], [-26.8, fallbackHeight(-24, 1542) + 4.2, 1542]];
+        const upNodes = [[-21.2, fallbackHeight(-24, 1872) + 4.3, 1872], [-33.2, fallbackHeight(-36, 950) + 15, 950], [-13.2, fallbackHeight(-16, 44) + 4.3, 44]];
+        const downNodes = [[-18.8, fallbackHeight(-16, 44) + 4.3, 44], [-38.8, fallbackHeight(-36, 950) + 15, 950], [-26.8, fallbackHeight(-24, 1872) + 4.3, 1872]];
         initMapMetadata({
-          baseSpawn: [0, fallbackHeight(0, 1565), 1565],
-          summitSpawn: [0, fallbackHeight(0, 36), 36],
-          gondola: {
-            baseStation: [-19.5, fallbackHeight(-24, 1542) + 0.5, 1544],
-            summitStation: [-17.5, fallbackHeight(-22, 26) + 0.5, 30],
-            upNodes, downNodes
-          },
+          baseSpawn: [0, fallbackHeight(0, 1898), 1898],
+          summitSpawn: [0, fallbackHeight(0, 58), 58],
+          lifts: [{
+            id: 'Lift_Pendine',
+            name: 'Œufs Express 1400 → La Pendine 2700m',
+            baseStation: [-19.5, fallbackHeight(-24, 1872) + 0.5, 1874],
+            summitStation: [-11.5, fallbackHeight(-16, 44) + 0.5, 46],
+            exitSummitPos: [0, fallbackHeight(0, 58), 58],
+            exitBasePos: [0, fallbackHeight(0, 1898), 1898],
+            upNodes, downNodes,
+            palette: [0xef4444, 0xf97316, 0xfacc15],
+            cabinCount: 14
+          }],
           snowmobiles: [
-            { x: 14, z: 1554, yaw: Math.PI, color: 0xef4444 },
-            { x: 20, z: 1554, yaw: Math.PI, color: 0x38bdf8 },
-            { x: 26, z: 1554, yaw: Math.PI, color: 0xfacc15 }
+            { x: 12, z: 1878, yaw: Math.PI, color: 0xef4444 },
+            { x: 18, z: 1878, yaw: Math.PI, color: 0x38bdf8 },
+            { x: 24, z: 1878, yaw: Math.PI, color: 0xfacc15 },
+            { x: 10, z: 1515, yaw: Math.PI, color: 0x22c55e }
           ],
           rails: [],
           obstacles: []
@@ -2662,7 +2708,7 @@
 
           buildTerrainColliderFromGLB(gltf.scene);
           if (metaObj) initMapMetadata(metaObj);
-          document.getElementById('map-source').textContent = 'Map : Blender GLB (assets/mountain.glb)';
+          document.getElementById('map-source').textContent = 'Puy-Saint-Vincent (1400–2700m) · Blender GLB';
           startLoop();
         },
         (xhr) => {
