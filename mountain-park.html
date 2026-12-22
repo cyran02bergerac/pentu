@@ -1266,7 +1266,18 @@
       const helicopters = [];
       const worldWeapons = [];
       const tracers = [];
+      const animals = [];
       let churchMeta = { x: 1352, y: 361, z: 548 };
+
+      // 6 physical seats inside each Helicopter: 2 front + 4 rear (with open side doors to aim/shoot!)
+      const HELI_SEATS = [
+        { idx: 0, label: 'Pilote (Avant G · 1/6)',   x: -0.58, y: 0.90, z:  1.72, yawOff: 0 },
+        { idx: 1, label: 'Copilote (Avant D · 2/6)', x:  0.58, y: 0.90, z:  1.72, yawOff: 0 },
+        { idx: 2, label: 'Arrière G1 (3/6)',         x: -0.78, y: 0.90, z:  0.42, yawOff:  Math.PI * 0.45 },
+        { idx: 3, label: 'Arrière D1 (4/6)',         x:  0.78, y: 0.90, z:  0.42, yawOff: -Math.PI * 0.45 },
+        { idx: 4, label: 'Arrière G2 (5/6)',         x: -0.78, y: 0.90, z: -0.68, yawOff:  Math.PI * 0.45 },
+        { idx: 5, label: 'Arrière D2 (6/6)',         x:  0.78, y: 0.90, z: -0.68, yawOff: -Math.PI * 0.45 },
+      ];
 
       const SPAWNS = [
         { name: 'PSV 1400 · Les Prés',  x: 1402,  z: 522,   yaw: -2.35, mode: 'foot' },
@@ -1629,10 +1640,118 @@
             wheelRot: 0
           });
         });
+
+        // Add 2 Alpine 4x4 SUVs (1 at Station 1800, 1 at Vallouise Village!)
+        const suvConfigs = [
+          { x: 100, z: -482, yaw: 0.75, color: 0x15803d }, // Station 1800 (Forest Green 4x4)
+          { x: 612, z: 2704, yaw: 3.10, color: 0xd97706 }, // Vallouise Village (Alpine Sand 4x4)
+        ];
+        suvConfigs.forEach((cfg) => {
+          const built = buildFourByFourMesh(cfg.color);
+          const y = getSurfaceHeight(cfg.x, cfg.z);
+          built.group.position.set(cfg.x, y, cfg.z);
+          built.group.rotation.y = cfg.yaw;
+          scene.add(built.group);
+
+          snowmobiles.push({
+            id: snowmobiles.length,
+            kind: '4x4',
+            mesh: built.group,
+            suvBody: built.body,
+            pivFL: built.pivFL,
+            pivFR: built.pivFR,
+            wheels: built.wheels,
+            pos: new THREE.Vector3(cfg.x, y, cfg.z),
+            vel: new THREE.Vector3(),
+            yaw: cfg.yaw,
+            grounded: true,
+            steerVis: 0,
+            leanVis: 0,
+            wheelieVis: 0,
+            wheelRot: 0
+          });
+        });
       }
 
       // ============================================================
-      // 6C. ALPINE RESCUE HELICOPTER (320 KM/H · MULTI-PASSENGER!)
+      // 6B2. ALPINE 4x4 OFF-ROAD SUV MESH (185 KM/H · ALL-TERRAIN!)
+      // ============================================================
+      function buildFourByFourMesh(colorHex = 0x15803d) {
+        const g = new THREE.Group();
+        const body = new THREE.Group();
+        g.add(body);
+
+        const paintMat  = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42, metalness: 0.25 });
+        const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.35 });
+        const tireMat   = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.92 });
+        const rimMat    = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.75 });
+        const glassMat  = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.12, metalness: 0.75, transparent: true, opacity: 0.62 });
+        const headMat   = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 1.8 });
+        const tailMat   = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.4 });
+
+        const wheels = [];
+        function makeOffroadWheel() {
+          const w = new THREE.Group();
+          const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.32, 14), tireMat);
+          tire.rotation.z = Math.PI / 2;
+          tire.castShadow = true;
+          const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.34, 8), rimMat);
+          rim.rotation.z = Math.PI / 2;
+          w.add(tire, rim);
+          wheels.push(w);
+          return w;
+        }
+
+        const pivFL = new THREE.Group(); pivFL.position.set( 1.02, 0.46,  1.42); pivFL.add(makeOffroadWheel()); g.add(pivFL);
+        const pivFR = new THREE.Group(); pivFR.position.set(-1.02, 0.46,  1.42); pivFR.add(makeOffroadWheel()); g.add(pivFR);
+        const wRL = makeOffroadWheel(); wRL.position.set( 1.02, 0.46, -1.38); g.add(wRL);
+        const wRR = makeOffroadWheel(); wRR.position.set(-1.02, 0.46, -1.38); g.add(wRR);
+
+        // Chassis & bumpers
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.68, 4.35), paintMat);
+        lower.position.set(0, 0.92, 0);
+        lower.castShadow = true;
+        body.add(lower);
+
+        const bumpF = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.28, 0.32), darkMat);
+        bumpF.position.set(0, 0.68, 2.22);
+        const bumpR = bumpF.clone(); bumpR.position.z = -2.22;
+        body.add(bumpF, bumpR);
+
+        // Cabin greenhouse + roof rack + rear spare tire
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.78, 2.45), glassMat);
+        cabin.position.set(0, 1.62, -0.35);
+        body.add(cabin);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.14, 2.55), paintMat);
+        roof.position.set(0, 2.04, -0.35);
+        roof.castShadow = true;
+        body.add(roof);
+
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 2.15), darkMat);
+        rack.position.set(0, 2.16, -0.35);
+        body.add(rack);
+
+        const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 12), tireMat);
+        spare.rotation.x = Math.PI / 2;
+        spare.position.set(0, 1.15, -2.26);
+        body.add(spare);
+
+        // Headlights & Taillights
+        [-0.74, 0.74].forEach(lx => {
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), headMat);
+          hl.position.set(lx, 1.02, 2.18);
+          body.add(hl);
+          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.08), tailMat);
+          tl.position.set(lx, 1.02, -2.18);
+          body.add(tl);
+        });
+
+        return { group: g, body, pivFL, pivFR, wheels };
+      }
+
+      // ============================================================
+      // 6C. OPEN-CABIN 6-SEAT ALPINE HELICOPTER (320 KM/H · 2 FRONT + 4 REAR!)
       // ============================================================
       function buildHelicopterMesh(accentHex = 0xdc2626) {
         const g = new THREE.Group();
@@ -1642,85 +1761,117 @@
         const paintMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.30, metalness: 0.25 });
         const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.12 });
         const darkMat  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.45 });
-        const glassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.10, metalness: 0.78, transparent: true, opacity: 0.68 });
+        const seatMat  = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.10, metalness: 0.78, transparent: true, opacity: 0.42 });
         const bladeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.55 });
         const strobeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 2.2 });
 
-        // Twin steel landing skids
-        [-1.08, 1.08].forEach(sx => {
-          const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.4, 8), darkMat);
+        // Wide heavy-duty twin landing skids
+        [-1.32, 1.32].forEach(sx => {
+          const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 5.2, 8), darkMat);
           skid.rotation.x = Math.PI / 2;
-          skid.position.set(sx, 0.08, 0.2);
+          skid.position.set(sx, 0.08, 0.3);
           body.add(skid);
-          [-0.9, 1.1].forEach(sz => {
-            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.85, 6), darkMat);
-            strut.position.set(sx * 0.82, 0.45, sz);
-            strut.rotation.z = sx > 0 ? 0.36 : -0.36;
+          [-1.1, 1.4].forEach(sz => {
+            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.92, 6), darkMat);
+            strut.position.set(sx * 0.85, 0.44, sz);
+            strut.rotation.z = sx > 0 ? 0.32 : -0.32;
             body.add(strut);
           });
         });
 
-        // Main cabin fuselage + white rescue stripe
-        const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.65, 3.85), paintMat);
-        cabin.position.set(0, 1.55, 0.05);
-        cabin.castShadow = true;
-        body.add(cabin);
+        // Solid walkable open-cabin floor deck + lower fuselage belly
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.34, 4.95), paintMat);
+        floor.position.set(0, 0.72, 0.32);
+        floor.castShadow = true;
+        body.add(floor);
 
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.34, 3.60), whiteMat);
-        stripe.position.set(0, 1.32, 0.05);
-        body.add(stripe);
+        const deckTop = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.06, 4.75), darkMat);
+        deckTop.position.set(0, 0.90, 0.32);
+        body.add(deckTop);
 
-        // Aerodynamic nose + wrap-around cockpit canopy
-        const nose = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.15, 1.45), paintMat);
-        nose.position.set(0, 1.25, 2.35);
-        nose.rotation.x = 0.22;
+        // Rear cabin bulkhead & roof deck (leaving WIDE OPEN left & right sliding door bays!)
+        const rearWall = new THREE.Mesh(new THREE.BoxGeometry(2.54, 1.85, 0.45), paintMat);
+        rearWall.position.set(0, 1.80, -1.95);
+        rearWall.castShadow = true;
+        body.add(rearWall);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.24, 4.65), whiteMat);
+        roof.position.set(0, 2.74, 0.15);
+        roof.castShadow = true;
+        body.add(roof);
+
+        // Corner cockpit & cabin pillars (so interior is bright & wide open for shooting!)
+        [[-1.22, 2.35], [1.22, 2.35], [-1.22, 1.05], [1.22, 1.05], [-1.22, -1.75], [1.22, -1.75]].forEach(([px, pz]) => {
+          const pil = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.85, 0.18), paintMat);
+          pil.position.set(px, 1.80, pz);
+          body.add(pil);
+        });
+
+        // Aerodynamic nose + wrap-around cockpit windshield
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.95, 1.55), paintMat);
+        nose.position.set(0, 1.12, 3.15);
+        nose.rotation.x = 0.24;
         nose.castShadow = true;
         body.add(nose);
 
-        const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.92, 1.75), glassMat);
-        canopy.position.set(0, 1.88, 1.92);
-        canopy.rotation.x = 0.38;
-        body.add(canopy);
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.36, 1.15, 0.12), glassMat);
+        windshield.position.set(0, 2.02, 2.72);
+        windshield.rotation.x = -0.45;
+        body.add(windshield);
+
+        // 6 Physical Seats inside cabin: 2 Front (Pilot + Copilot) + 4 Rear!
+        HELI_SEATS.forEach((st) => {
+          const sg = new THREE.Group();
+          sg.position.set(st.x, st.y, st.z);
+          sg.rotation.y = st.yawOff;
+          const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.52), seatMat);
+          cushion.position.set(0, 0.22, 0);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.72, 0.12), seatMat);
+          back.position.set(0, 0.56, -0.22);
+          sg.add(cushion, back);
+          body.add(sg);
+        });
 
         // Roof turbine cowling & rotor mast
-        const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.52, 2.35), whiteMat);
-        cowl.position.set(0, 2.58, -0.15);
+        const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.58, 2.75), paintMat);
+        cowl.position.set(0, 3.12, -0.25);
         body.add(cowl);
 
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.72, 8), darkMat);
-        mast.position.set(0, 3.05, 0.15);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.20, 0.72, 8), darkMat);
+        mast.position.set(0, 3.65, 0.15);
         body.add(mast);
 
         // Tapered tail boom + vertical fin + horizontal stabilizers
-        const tailBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.44, 5.2, 8), paintMat);
+        const tailBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.50, 5.8, 8), paintMat);
         tailBoom.rotation.x = Math.PI / 2;
-        tailBoom.position.set(0, 1.88, -4.1);
+        tailBoom.position.set(0, 2.15, -4.85);
         tailBoom.castShadow = true;
         body.add(tailBoom);
 
-        const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.75, 0.95), whiteMat);
-        tailFin.position.set(0, 2.42, -6.55);
+        const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.95, 1.05), whiteMat);
+        tailFin.position.set(0, 2.72, -7.65);
         tailFin.rotation.x = -0.25;
         body.add(tailFin);
 
-        const hStab = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.10, 0.55), paintMat);
-        hStab.position.set(0, 1.88, -5.2);
+        const hStab = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.12, 0.62), paintMat);
+        hStab.position.set(0, 2.15, -6.15);
         body.add(hStab);
 
-        const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), strobeMat);
-        strobe.position.set(0, 3.32, -6.65);
+        const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), strobeMat);
+        strobe.position.set(0, 3.72, -7.75);
         body.add(strobe);
 
         // 4-blade Main Rotor
         const mainRotor = new THREE.Group();
-        mainRotor.position.set(0, 3.38, 0.15);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 10), darkMat);
+        mainRotor.position.set(0, 3.98, 0.15);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 10), darkMat);
         mainRotor.add(hub);
         for (let b = 0; b < 4; b++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 4.65), bladeMat);
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 5.25), bladeMat);
           const pivot = new THREE.Group();
           pivot.rotation.y = (b * Math.PI) / 2;
-          blade.position.z = 2.35;
+          blade.position.z = 2.65;
           pivot.add(blade);
           mainRotor.add(pivot);
         }
@@ -1728,9 +1879,9 @@
 
         // Tail Rotor
         const tailRotor = new THREE.Group();
-        tailRotor.position.set(0.24, 2.45, -6.55);
+        tailRotor.position.set(0.26, 2.76, -7.65);
         for (let b = 0; b < 2; b++) {
-          const tb = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.45, 0.14), bladeMat);
+          const tb = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.65, 0.15), bladeMat);
           tb.rotation.x = (b * Math.PI) / 2;
           tailRotor.add(tb);
         }
@@ -1741,27 +1892,233 @@
 
       function setupHelicopterFromMeta(cfg) {
         if (!cfg) return;
-        const built = buildHelicopterMesh(0xdc2626);
-        const y = Math.max(getSurfaceHeight(cfg.x, cfg.z), cfg.y || 0);
-        built.group.position.set(cfg.x, y, cfg.z);
-        built.group.rotation.y = cfg.yaw || -2.35;
-        scene.add(built.group);
-
-        helicopters.push({
-          id: 0,
-          mesh: built.group,
-          body: built.body,
-          mainRotor: built.mainRotor,
-          tailRotor: built.tailRotor,
-          strobe: built.strobe,
-          pos: new THREE.Vector3(cfg.x, y, cfg.z),
-          vel: new THREE.Vector3(),
-          yaw: cfg.yaw || -2.35,
-          pitchVis: 0,
-          rollVis: 0,
-          rotorAngle: 0,
-          rotorRpm: 0.4
+        // Spawn 2× 6-seat Helicopters: #1 Rescue Red at Station 1800, #2 Alpine Blue at Vallouise Village!
+        const heliList = [
+          { x: cfg.x, y: cfg.y, z: cfg.z, yaw: cfg.yaw || -2.35, color: 0xdc2626, name: 'Hélico Secours 1800' },
+          { x: 664.0, y: getSurfaceHeight(664.0, 2708.0), z: 2708.0, yaw: 3.10, color: 0x2563eb, name: 'Hélico Vallouise' }
+        ];
+        // Add a crisp yellow H pad on the flat ground at Vallouise for Heli #2!
+        const vPadY = getSurfaceHeight(664.0, 2708.0) + 0.08;
+        const vPad = new THREE.Mesh(
+          new THREE.CylinderGeometry(9.2, 9.8, 0.35, 16),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+        );
+        vPad.position.set(664.0, vPadY, 2708.0);
+        vPad.receiveShadow = true;
+        scene.add(vPad);
+        const hMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+        [[-2.0, 0, 1.0, 5.6], [2.0, 0, 1.0, 5.6], [0, 0, 4.0, 1.0]].forEach(([ox, oz, w, d]) => {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), hMat);
+          bar.position.set(664.0 + ox, vPadY + 0.19, 2708.0 + oz);
+          scene.add(bar);
         });
+
+        heliList.forEach((hCfg, idx) => {
+          const built = buildHelicopterMesh(hCfg.color);
+          const y = Math.max(getSurfaceHeight(hCfg.x, hCfg.z), hCfg.y || 0);
+          built.group.position.set(hCfg.x, y, hCfg.z);
+          built.group.rotation.y = hCfg.yaw;
+          scene.add(built.group);
+
+          helicopters.push({
+            id: idx,
+            name: hCfg.name,
+            color: hCfg.color,
+            mesh: built.group,
+            body: built.body,
+            mainRotor: built.mainRotor,
+            tailRotor: built.tailRotor,
+            strobe: built.strobe,
+            pos: new THREE.Vector3(hCfg.x, y, hCfg.z),
+            vel: new THREE.Vector3(),
+            yaw: hCfg.yaw,
+            pitchVis: 0,
+            rollVis: 0,
+            rotorAngle: idx * 1.4,
+            rotorRpm: 0.35,
+            autoHover: false
+          });
+        });
+      }
+
+      // ============================================================
+      // 6E. ALPINE WILDLIFE (BOUQUETINS, MARMOTTES, CERFS, RENARDS!)
+      // ============================================================
+      function buildAnimalMesh(kind) {
+        const g = new THREE.Group();
+        const legList = [];
+        if (kind === 'marmotte') {
+          const fur = new THREE.MeshStandardMaterial({ color: 0x855e42, roughness: 0.92 });
+          const belly = new THREE.MeshStandardMaterial({ color: 0xc29b76, roughness: 0.95 });
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 7), fur);
+          body.scale.set(0.9, 0.78, 1.35);
+          body.position.set(0, 0.30, 0);
+          body.castShadow = true;
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 6), belly);
+          head.position.set(0, 0.44, 0.42);
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.32), fur);
+          tail.position.set(0, 0.28, -0.48);
+          g.add(body, head, tail);
+          return { group: g, legs: legList, hitRadius: 0.65, pts: 250, label: 'Marmotte' };
+        }
+
+        const isDeer = (kind === 'cerf');
+        const isFox  = (kind === 'renard');
+        const coatHex = isFox ? 0xea580c : isDeer ? 0x7c4a2d : 0x6b6054;
+        const coat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.88 });
+        const dark = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.85 });
+        const white = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+
+        const s = isFox ? 0.62 : isDeer ? 1.18 : 0.92;
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46 * s, 0.48 * s, 1.18 * s), coat);
+        torso.position.set(0, 0.85 * s, 0);
+        torso.castShadow = true;
+        g.add(torso);
+
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.24 * s, 0.50 * s, 0.28 * s), coat);
+        neck.position.set(0, 1.22 * s, 0.54 * s);
+        neck.rotation.x = 0.32;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.26 * s, 0.24 * s, 0.44 * s), coat);
+        head.position.set(0, 1.46 * s, 0.72 * s);
+        g.add(neck, head);
+
+        if (isFox) {
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.62, 6), coat);
+          tail.rotation.x = -Math.PI * 0.62;
+          tail.position.set(0, 0.55, -0.58);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), white);
+          tip.position.set(0, 0.42, -0.82);
+          g.add(tail, tip);
+        } else if (isDeer) {
+          // Branched antlers
+          [-0.14, 0.14].forEach(ax => {
+            const h1 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.65, 5), dark);
+            h1.position.set(ax, 1.82 * s, 0.68 * s);
+            h1.rotation.z = ax > 0 ? -0.35 : 0.35;
+            g.add(h1);
+          });
+        } else {
+          // Bouquetin curved horns!
+          [-0.10, 0.10].forEach(ax => {
+            const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.05, 0.62, 6), dark);
+            horn.position.set(ax, 1.72 * s, 0.54 * s);
+            horn.rotation.x = -0.68;
+            horn.rotation.z = ax > 0 ? -0.18 : 0.18;
+            g.add(horn);
+          });
+        }
+
+        [[-0.16, 0.44], [0.16, 0.44], [-0.16, -0.44], [0.16, -0.44]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11 * s, 0.68 * s, 0.12 * s), dark);
+          leg.position.set(lx * s, 0.34 * s, lz * s);
+          g.add(leg);
+          legList.push(leg);
+        });
+
+        return {
+          group: g,
+          legs: legList,
+          hitRadius: isFox ? 0.72 : isDeer ? 1.15 : 0.95,
+          pts: isFox ? 200 : isDeer ? 200 : 150,
+          label: isFox ? 'Renard' : isDeer ? 'Cerf' : 'Bouquetin'
+        };
+      }
+
+      function setupAlpineWildlife() {
+        const spots = [
+          // High ridges: Bouquetins & Marmottes
+          { k: 'bouquetin', x: -1650, z: -1950 }, { k: 'bouquetin', x: -1200, z: -1540 },
+          { k: 'bouquetin', x: -580,  z: -1580 }, { k: 'bouquetin', x: -240,  z: -1920 },
+          { k: 'bouquetin', x: -820,  z: -2010 }, { k: 'bouquetin', x: 60,    z: -940  },
+          { k: 'bouquetin', x: 240,   z: -620  }, { k: 'bouquetin', x: -450,  z: -1150 },
+          { k: 'marmotte',  x: -1280, z: -1600 }, { k: 'marmotte',  x: -1020, z: -1450 },
+          { k: 'marmotte',  x: 185,   z: -440  }, { k: 'marmotte',  x: 410,   z: -290  },
+          { k: 'marmotte',  x: -360,  z: -1380 }, { k: 'marmotte',  x: 820,   z: 140   },
+          { k: 'marmotte',  x: 1320,  z: 495   }, { k: 'marmotte',  x: -720,  z: -1750 },
+          // Mid forests & station edges: Cerfs & Renards
+          { k: 'cerf',      x: 1240,  z: 420   }, { k: 'cerf',      x: 960,   z: 590   },
+          { k: 'cerf',      x: 520,   z: 880   }, { k: 'cerf',      x: 680,   z: 1850  },
+          { k: 'cerf',      x: 540,   z: 2540  }, { k: 'cerf',      x: 780,   z: 2620  },
+          { k: 'cerf',      x: 340,   z: -120  }, { k: 'cerf',      x: 1490,  z: 630   },
+          { k: 'renard',    x: 1375,  z: 585   }, { k: 'renard',    x: 190,   z: -510  },
+          { k: 'renard',    x: 485,   z: -350  }, { k: 'renard',    x: 605,   z: 2645  },
+          { k: 'renard',    x: 1095,  z: 690   }, { k: 'renard',    x: 435,   z: 1030  }
+        ];
+        spots.forEach((sp, idx) => {
+          const built = buildAnimalMesh(sp.k);
+          const y = getSurfaceHeight(sp.x, sp.z);
+          built.group.position.set(sp.x, y, sp.z);
+          scene.add(built.group);
+          animals.push({
+            id: idx,
+            kind: sp.k,
+            label: built.label,
+            pts: built.pts,
+            hitRadius: built.hitRadius,
+            mesh: built.group,
+            legs: built.legs,
+            homeX: sp.x,
+            homeZ: sp.z,
+            pos: new THREE.Vector3(sp.x, y, sp.z),
+            yaw: (idx * 1.7) % (Math.PI * 2),
+            speed: 0,
+            phase: idx * 0.9,
+            timer: 1.5 + (idx % 5),
+            fleeTimer: 0,
+            respawnTimer: 0
+          });
+        });
+      }
+
+      function stepAnimals(dt) {
+        for (let i = 0; i < animals.length; i++) {
+          const a = animals[i];
+          if (a.respawnTimer > 0) {
+            a.respawnTimer -= dt;
+            if (a.respawnTimer <= 0) {
+              a.pos.set(a.homeX + (Math.random() - 0.5) * 40, getSurfaceHeight(a.homeX, a.homeZ), a.homeZ + (Math.random() - 0.5) * 40);
+              a.mesh.visible = true;
+            }
+            continue;
+          }
+          // Flee if player gets very close at high speed!
+          const distP = Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z);
+          if (distP < 24 && (player.vel.length() > 6 || player.mode === 'heli')) {
+            a.yaw = Math.atan2(a.pos.x - player.pos.x, a.pos.z - player.pos.z);
+            a.fleeTimer = 3.2;
+          }
+
+          if (a.fleeTimer > 0) {
+            a.fleeTimer -= dt;
+            a.speed = a.kind === 'marmotte' ? 4.8 : a.kind === 'cerf' ? 11.5 : 8.8;
+          } else {
+            a.timer -= dt;
+            if (a.timer <= 0) {
+              a.timer = 2.5 + Math.random() * 4.0;
+              if (Math.random() < 0.38) {
+                a.speed = 0;
+              } else {
+                const homeD = Math.hypot(a.pos.x - a.homeX, a.pos.z - a.homeZ);
+                a.yaw = homeD > 85 ? Math.atan2(a.homeX - a.pos.x, a.homeZ - a.pos.z) : (Math.random() * Math.PI * 2);
+                a.speed = a.kind === 'marmotte' ? 1.8 : 2.8;
+              }
+            }
+          }
+
+          if (a.speed > 0.1) {
+            a.pos.x = clamp(a.pos.x + Math.sin(a.yaw) * a.speed * dt, X_MIN + 60, X_MAX - 60);
+            a.pos.z = clamp(a.pos.z + Math.cos(a.yaw) * a.speed * dt, Z_MIN + 60, Z_MAX - 60);
+            a.pos.y = getSurfaceHeight(a.pos.x, a.pos.z);
+            a.phase += dt * (a.speed * 2.4);
+          }
+
+          const hop = (a.kind === 'marmotte' && a.speed > 0.2) ? Math.abs(Math.sin(a.phase)) * 0.28 : 0;
+          a.mesh.position.set(a.pos.x, a.pos.y + hop, a.pos.z);
+          a.mesh.rotation.y = a.yaw;
+          for (let l = 0; l < a.legs.length; l++) {
+            a.legs[l].rotation.x = a.speed > 0.1 ? Math.sin(a.phase + (l % 2 === 0 ? 0 : Math.PI)) * 0.55 : 0;
+          }
+        }
       }
 
       // ============================================================
@@ -2192,7 +2549,7 @@
         grindGain.gain.setTargetAtTime(state === 'grind' ? 0.075 : 0, t, 0.03);
         if (state === 'grind') grindOsc.frequency.setTargetAtTime(170 + speed * 4, t, 0.04);
 
-        const isMoto = (state === 'snowmobile' || state === 'bike' || state === 'heli');
+        const isMoto = (state === 'snowmobile' || state === 'bike' || state === '4x4' || state === 'heli');
         if (state === 'heli') {
           // Deep alpine helicopter rotor chop!
           const chop = 0.055 + Math.abs(Math.sin(t * 26.0)) * 0.055 + Math.abs(throttle) * 0.03;
@@ -2202,6 +2559,8 @@
           engineGain.gain.setTargetAtTime(isMoto ? (0.065 + Math.abs(throttle) * 0.055) : 0, t, 0.05);
           if (state === 'bike') {
             engineOsc.frequency.setTargetAtTime(84 + speed * 4.7 + Math.abs(throttle) * 58, t, 0.04);
+          } else if (state === '4x4') {
+            engineOsc.frequency.setTargetAtTime(42 + speed * 1.9 + Math.abs(throttle) * 24, t, 0.05);
           } else if (state === 'snowmobile') {
             engineOsc.frequency.setTargetAtTime(48 + speed * 3.1 + Math.abs(throttle) * 32, t, 0.05);
           }
@@ -2232,6 +2591,8 @@
         if (code === 'KeyG' && !keys[code]) dropEquippedWeapon();
         if (code === 'KeyT' && !keys[code]) startReloadWeapon();
         if (code === 'KeyV' && !keys[code]) toggleAimScope();
+        if (code === 'KeyB' && !keys[code]) toggleHeliStandSit();
+        if (code === 'KeyN' && !keys[code]) cycleHeliSeat();
         if (code === 'Escape' && player.isAiming) setAimScope(false);
         if (code === 'KeyR' && !keys[code]) respawnAt(currentSpawnIndex);
         if (code === 'Digit1' && !keys[code]) respawnAt(0);
@@ -2343,10 +2704,14 @@
         gondolaGoingUp: true,
         gondolaCamYaw: 0,
 
-        // Snowmobile, Helicopter & Passenger state
+        // Snowmobile, 4x4, Helicopter (6 seats + free cabin movement!) & Passenger state
         moto: null,
         heli: null,
         passengerOf: null, // remote peerId whose vehicle we're riding!
+        heliSeat: 0,       // -1 = standing / walking freely inside heli cabin, 0..5 = seated in seat 1..6!
+        cabinX: 0,
+        cabinZ: 0.4,
+        cabinYaw: 0,
 
         // Combat & Weapons (2 Pistols + 2 Snipers hidden in PSV Church, Friendly Fire ON!)
         hp: 100,
@@ -2590,9 +2955,36 @@
           }
         });
 
+        // Check hit against Alpine Wildlife (Bouquetins, Marmottes, Cerfs, Renards!)
+        let bestAnimal = null;
+        if (!bestTarget) {
+          for (let i = 0; i < animals.length; i++) {
+            const a = animals[i];
+            if (!a.mesh.visible) continue;
+            const center = new THREE.Vector3(a.pos.x, a.pos.y + 0.65, a.pos.z);
+            const toA = center.clone().sub(_shootOrigin);
+            const proj = toA.dot(_shootDir);
+            if (proj < 1.2 || proj > bestHitD) continue;
+            const closest = _shootOrigin.clone().addScaledVector(_shootDir, proj);
+            if (closest.distanceTo(center) < a.hitRadius + 0.35) {
+              bestHitD = proj;
+              bestAnimal = a;
+            }
+          }
+        }
+
         _shootEnd.copy(_shootOrigin).addScaledVector(_shootDir, bestHitD);
         spawnBulletTracer(_shootOrigin, _shootEnd, player.weapon === 'sniper');
-        burstParticles(_shootEnd, bestTarget ? 14 : 8, 4.5, !!bestTarget);
+        burstParticles(_shootEnd, (bestTarget || bestAnimal) ? 14 : 8, 4.5, !!(bestTarget || bestAnimal));
+
+        // Alert nearby animals when a shot rings out!
+        for (let i = 0; i < animals.length; i++) {
+          const a = animals[i];
+          if (a.mesh.visible && a.pos.distanceTo(_shootOrigin) < 120) {
+            a.yaw = Math.atan2(a.pos.x - _shootOrigin.x, a.pos.z - _shootOrigin.z);
+            a.fleeTimer = 4.0;
+          }
+        }
 
         // Broadcast shot tracer to room
         sendCombatPacket({
@@ -2603,7 +2995,16 @@
           x1: Math.round(_shootEnd.x * 10) / 10,    y1: Math.round(_shootEnd.y * 10) / 10,    z1: Math.round(_shootEnd.z * 10) / 10
         });
 
-        if (bestTarget) {
+        if (bestAnimal) {
+          bestAnimal.mesh.visible = false;
+          bestAnimal.respawnTimer = 18.0;
+          player.totalScore += bestAnimal.pts;
+          elScore.textContent = player.totalScore.toLocaleString('fr-FR');
+          playOneShot('headshot');
+          hitmarkerTimer = 0.25;
+          elHitmarker.className = 'show head';
+          showToast(`🎯 Cible touchée : ${bestAnimal.label} (+${bestAnimal.pts} pts) !`, 'epic');
+        } else if (bestTarget) {
           const dmg = bestHead ? def.headDmg : def.dmg;
           playOneShot(bestHead ? 'headshot' : 'hit');
           hitmarkerTimer = 0.25;
@@ -2679,15 +3080,108 @@
         toastTimer = 2.2;
       }
 
+      function updateHeliHudText() {
+        if (player.mode === 'heli') {
+          elHeliHud.textContent = '🚁 PILOTE (1/6 · 320 km/h) · [Espace] Monter · [Ctrl/E] Descendre · [B] Se lever en cabine · [N] Changer place (6) · [F] Sauter';
+        } else if (player.mode === 'heli_cabin') {
+          const seatTxt = player.heliSeat >= 0 ? HELI_SEATS[player.heliSeat].label : 'Debout Libre (Cabine)';
+          elHeliHud.textContent = `🚁 CABINE HÉLICO · ${seatTxt} · [Z/Q/S/D] Bouger · [Clic G/D] Viser/Tirer · [B] S'asseoir/Lever · [N] Place (1–6) · [F] Sauter`;
+        }
+      }
+
+      function toggleHeliStandSit() {
+        if (player.mode === 'heli' && player.heli) {
+          // Pilot stands up to walk freely in the cabin while helicopter auto-hovers!
+          player.heli.autoHover = true;
+          player.mode = 'heli_cabin';
+          player.heliSeat = -1;
+          player.cabinX = 0.0;
+          player.cabinZ = 0.95;
+          player.cabinYaw = 0;
+          playOneShot('click');
+          showToast('Debout dans l\'hélico (Vol stationnaire) — Bouge librement et vise par les portes !', 'info');
+          updateModeUI();
+          return;
+        }
+        if (player.mode === 'heli_cabin') {
+          if (player.heliSeat >= 0) {
+            // Stand up from current seat to walk freely inside cabin!
+            player.heliSeat = -1;
+            player.cabinX = clamp(player.cabinX * 0.4, -0.7, 0.7);
+            playOneShot('click');
+            showToast('Debout en cabine — [Z/Q/S/D] bouger librement · [B] s\'asseoir', 'info');
+          } else {
+            // Sit on nearest of the 6 seats!
+            let bestIdx = 2, bestD = 999;
+            const allowPilot = !!player.heli; // Can only take pilot seat 0 on local chopper (not friend's piloted chopper!)
+            HELI_SEATS.forEach((st) => {
+              if (st.idx === 0 && !allowPilot) return;
+              const d = Math.hypot(player.cabinX - st.x, player.cabinZ - st.z);
+              if (d < bestD) { bestD = d; bestIdx = st.idx; }
+            });
+            if (bestIdx === 0 && player.heli) {
+              player.heli.autoHover = false;
+              player.mode = 'heli';
+              player.heliSeat = 0;
+              setAimScope(false);
+              playOneShot('click');
+              showToast('Aux commandes : Pilote (1/6) !', 'good');
+            } else {
+              const st = HELI_SEATS[bestIdx];
+              player.heliSeat = bestIdx;
+              player.cabinX = st.x;
+              player.cabinZ = st.z;
+              player.cabinYaw = st.yawOff;
+              playOneShot('click');
+              showToast(`Assis : ${st.label}`, 'info');
+            }
+          }
+          updateModeUI();
+        }
+      }
+
+      function cycleHeliSeat() {
+        if (player.mode !== 'heli' && player.mode !== 'heli_cabin') return;
+        const allowPilot = !!player.heli;
+        let next = (player.mode === 'heli' ? 0 : player.heliSeat);
+        if (next < 0) next = allowPilot ? 0 : 1;
+        else next = (next + 1) % HELI_SEATS.length;
+        if (next === 0 && !allowPilot) next = 1;
+
+        if (next === 0 && player.heli) {
+          player.heli.autoHover = false;
+          player.mode = 'heli';
+          player.heliSeat = 0;
+          setAimScope(false);
+          playOneShot('click');
+          showToast('Place : Pilote (Avant G · 1/6)', 'good');
+        } else {
+          if (player.mode === 'heli' && player.heli) player.heli.autoHover = true;
+          const st = HELI_SEATS[next];
+          player.mode = 'heli_cabin';
+          player.heliSeat = next;
+          player.cabinX = st.x;
+          player.cabinZ = st.z;
+          player.cabinYaw = st.yawOff;
+          playOneShot('click');
+          showToast(`Place : ${st.label}`, 'info');
+        }
+        updateModeUI();
+      }
+
       function updateModeUI() {
         const isBike = (player.mode === 'snowmobile' && player.moto && player.moto.kind === 'bike');
+        const isSuv  = (player.mode === 'snowmobile' && player.moto && player.moto.kind === '4x4');
         const map = {
           foot:       { pill: 'À PIED',    cls: 'mode-pill foot',       btn: 'Mode : À pied (X)' },
           ski:        { pill: 'SKI',       cls: 'mode-pill',            btn: 'Mode : Ski (X)' },
           gondola:    { pill: 'ŒUFS',      cls: 'mode-pill gondola',    btn: 'Dans les Œufs (F)' },
           heli:       { pill: 'HÉLICO',    cls: 'mode-pill heli',       btn: 'Hélico 320 (F)' },
+          heli_cabin: { pill: 'CABINE HÉLI', cls: 'mode-pill heli',     btn: 'Cabine Hélico (F)' },
           snowmobile: isBike
             ? { pill: 'MOTO ROUTE', cls: 'mode-pill snowmobile', btn: 'Moto Route (F)' }
+            : isSuv
+            ? { pill: '4×4 ALPIN',  cls: 'mode-pill snowmobile', btn: '4×4 Alpin (F)' }
             : { pill: 'MOTONEIGE',  cls: 'mode-pill snowmobile', btn: 'Motoneige (F)' },
           passenger:  { pill: 'PASSAGER',  cls: 'mode-pill snowmobile', btn: 'Passager (F)' }
         };
@@ -2696,7 +3190,8 @@
         elModePill.className = m.cls;
         elBtnMode.textContent = m.btn;
         elGondolaHud.classList.toggle('visible', player.mode === 'gondola');
-        elHeliHud.classList.toggle('visible', player.mode === 'heli');
+        elHeliHud.classList.toggle('visible', player.mode === 'heli' || player.mode === 'heli_cabin');
+        if (player.mode === 'heli' || player.mode === 'heli_cabin') updateHeliHudText();
         if (player.mode === 'gondola' || player.mode === 'heli') setAimScope(false);
         updateWeaponUI();
       }
@@ -2712,7 +3207,7 @@
       }
 
       function toggleSkiFootMode() {
-        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'passenger') return;
+        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'passenger') return;
         if (player.state === 'crash') return;
         if (player.mode === 'ski') {
           player.mode = 'foot';
@@ -2738,12 +3233,12 @@
 
         if (player.mode === 'gondola') {
           activeInteraction = { type: 'exit_gondola', label: 'Sortir de la cabine (sauter / descendre)' };
-        } else if (player.mode === 'heli') {
+        } else if (player.mode === 'heli' || player.mode === 'heli_cabin') {
           const altAbove = player.pos.y - getSurfaceHeight(player.pos.x, player.pos.z);
           activeInteraction = { type: 'exit_heli', label: altAbove > 3.5 ? 'Sauter en ski depuis l\'Hélico !' : 'Sortir de l\'Hélicoptère' };
         } else if (player.mode === 'snowmobile') {
-          const isBike = player.moto && player.moto.kind === 'bike';
-          activeInteraction = { type: 'exit_moto', label: isBike ? 'Descendre de la Moto Route' : 'Descendre de la Motoneige' };
+          const k = player.moto ? player.moto.kind : 'snowmobile';
+          activeInteraction = { type: 'exit_moto', label: k === 'bike' ? 'Descendre de la Moto Route' : k === '4x4' ? 'Sortir du 4×4' : 'Descendre de la Motoneige' };
         } else if (player.mode === 'passenger') {
           activeInteraction = { type: 'exit_passenger', label: 'Sauter en ski !' };
         } else {
@@ -2759,8 +3254,8 @@
             const def = WEAPON_DEFS[bestWpn.kind];
             activeInteraction = { type: 'weapon', target: bestWpn, label: `Ramasser ${def.icon} ${def.name}` };
           } else {
-            // 1) Check if a multiplayer friend is driving a moto/bike OR flying the helicopter nearby -> PASSENGER!
-            let bestFriendVeh = null, bestFriendDist = 9.5;
+            // 1) Check if a multiplayer friend is driving a moto/bike/4x4 OR flying a helicopter nearby -> PASSENGER!
+            let bestFriendVeh = null, bestFriendDist = 10.5;
             mp.remotes.forEach(av => {
               if (av.mode === 'snowmobile' || av.mode === 'heli') {
                 const d = player.pos.distanceTo(av.pos);
@@ -2768,34 +3263,34 @@
               }
             });
             if (bestFriendVeh) {
-              const vLabel = bestFriendVeh.mode === 'heli' ? 'Hélico' : (bestFriendVeh.vehKind === 'b' ? 'Moto Route' : 'Motoneige');
+              const vLabel = bestFriendVeh.mode === 'heli' ? 'Hélico 6 places' : (bestFriendVeh.vehKind === 'b' ? 'Moto Route' : bestFriendVeh.vehKind === '4' ? '4×4' : 'Motoneige');
               activeInteraction = {
                 type: 'board_passenger',
                 driver: bestFriendVeh,
-                label: `Monter en passager (${vLabel} de ${bestFriendVeh.name})`
+                label: `Monter dans ${vLabel} de ${bestFriendVeh.name}`
               };
             } else {
-              // 2) Check parked local Helicopter (320 km/h!)
-              let closestHeli = null, bestHeliD = 8.5;
+              // 2) Check parked local Helicopters (2× 6-seat 320 km/h!)
+              let closestHeli = null, bestHeliD = 9.0;
               for (let i = 0; i < helicopters.length; i++) {
                 const d = player.pos.distanceTo(helicopters[i].pos);
                 if (d < bestHeliD) { bestHeliD = d; closestHeli = helicopters[i]; }
               }
               if (closestHeli) {
-                activeInteraction = { type: 'heli', target: closestHeli, label: 'Piloter l\'Hélicoptère (320 km/h !)' };
+                activeInteraction = { type: 'heli', target: closestHeli, label: `Monter dans ${closestHeli.name} (6 places · 320 km/h)` };
               } else {
-                // 3) Check parked local vehicles (Snowmobiles & 250 km/h Sport Road Motorbikes!)
-                let closestMoto = null, bestMotoDist = 5.8;
+                // 3) Check parked local vehicles (Snowmobiles, 250 km/h Bikes & 4x4 SUVs!)
+                let closestMoto = null, bestMotoDist = 6.2;
                 for (let i = 0; i < snowmobiles.length; i++) {
                   const d = player.pos.distanceTo(snowmobiles[i].pos);
                   if (d < bestMotoDist) { bestMotoDist = d; closestMoto = snowmobiles[i]; }
                 }
                 if (closestMoto) {
-                  const isBike = closestMoto.kind === 'bike';
+                  const k = closestMoto.kind;
                   activeInteraction = {
                     type: 'moto',
                     target: closestMoto,
-                    label: isBike ? 'Conduire la Moto Route (250 km/h !)' : 'Conduire la Motoneige (170 km/h)'
+                    label: k === 'bike' ? 'Conduire la Moto Route (250 km/h !)' : k === '4x4' ? 'Conduire le 4×4 Alpin (185 km/h)' : 'Conduire la Motoneige (170 km/h)'
                   };
                 } else if (gondolaLifts.length > 0) {
                   let bestLift = null, bestType = null, bestD = 18.0;
@@ -2852,42 +3347,56 @@
         if (activeInteraction.type === 'heli') {
           const h = activeInteraction.target;
           setAimScope(false);
+          h.autoHover = false;
           player.mode = 'heli';
           player.heli = h;
+          player.passengerOf = null;
+          player.heliSeat = 0;
+          player.cabinX = HELI_SEATS[0].x;
+          player.cabinZ = HELI_SEATS[0].z;
           player.pos.copy(h.pos);
           player.vel.copy(h.vel);
           player.yaw = h.yaw;
           player.state = 'ground';
           resetTrickState();
           playOneShot('click');
-          showToast('🚁 Hélico 320 km/h ! ([Espace] Monter · [Ctrl/E] Descendre · [Z] 320 km/h)', 'epic');
+          showToast('🚁 Hélico 6 places (320 km/h) ! [B] Se lever en cabine · [N] Changer place (1–6)', 'epic');
           updateModeUI();
           return;
         }
 
         if (activeInteraction.type === 'exit_heli') {
           const h = player.heli;
+          const drv = player.passengerOf ? mp.remotes.get(player.passengerOf) : null;
+          setAimScope(false);
+          if (h) h.autoHover = false;
           player.heli = null;
+          player.passengerOf = null;
           const sy = getSurfaceHeight(player.pos.x, player.pos.z);
           if (player.pos.y - sy > 3.5) {
             // Skydive out of the helicopter onto skis!
-            h.vel.set(0, 0, 0);
+            if (h) h.vel.set(0, 0, 0);
             player.mode = 'ski';
             player.state = 'air';
             player.airTime = 0;
             player.takeoffGrace = 0.18;
-            player.pos.x += Math.cos(player.yaw) * 3.0;
-            player.pos.z -= Math.sin(player.yaw) * 3.0;
+            if (drv) {
+              const spd = (drv.speed || 0) / 3.6;
+              player.vel.set(Math.sin(drv.yaw) * spd, 2.0, Math.cos(drv.yaw) * spd);
+            }
+            player.pos.x += Math.cos(player.yaw) * 3.2;
+            player.pos.z -= Math.sin(player.yaw) * 3.2;
             playOneShot('pop');
             showToast('🪂 Saut hors de l\'Hélico — Skis chaussés !', 'epic');
           } else {
-            h.pos.set(player.pos.x, sy, player.pos.z);
-            h.vel.set(0, 0, 0);
-            h.yaw = player.yaw;
+            if (h) {
+              h.pos.set(h.pos.x, getSurfaceHeight(h.pos.x, h.pos.z), h.pos.z);
+              h.vel.set(0, 0, 0);
+            }
             player.mode = 'foot';
             player.state = 'ground';
-            player.pos.x += Math.cos(player.yaw) * 3.4;
-            player.pos.z -= Math.sin(player.yaw) * 3.4;
+            player.pos.x += Math.cos(player.yaw) * 3.6;
+            player.pos.z -= Math.sin(player.yaw) * 3.6;
             player.pos.y = getSurfaceHeight(player.pos.x, player.pos.z);
             player.vel.set(0, 0, 0);
             playOneShot('click');
@@ -2899,12 +3408,29 @@
 
         if (activeInteraction.type === 'board_passenger') {
           const drv = activeInteraction.driver;
+          if (drv.mode === 'heli') {
+            // Board friend's 6-seat open-cabin helicopter! Pick an open rear seat (2..5), free to walk with B or swap with N!
+            player.mode = 'heli_cabin';
+            player.heli = null;
+            player.passengerOf = drv.id;
+            const seatIdx = 2 + (Math.floor(Math.random() * 4));
+            player.heliSeat = seatIdx;
+            player.cabinX = HELI_SEATS[seatIdx].x;
+            player.cabinZ = HELI_SEATS[seatIdx].z;
+            player.cabinYaw = HELI_SEATS[seatIdx].yawOff;
+            player.state = 'ground';
+            resetTrickState();
+            playOneShot('click');
+            showToast(`Dans l'Hélico de ${drv.name} (${HELI_SEATS[seatIdx].label}) ! [B] Bouger librement · [N] Changer place`, 'epic');
+            updateModeUI();
+            return;
+          }
           player.mode = 'passenger';
           player.passengerOf = drv.id;
           player.state = 'ground';
           resetTrickState();
           playOneShot('click');
-          showToast(`Passager derrière ${drv.name} ! ([F] pour sauter en ski)`, 'epic');
+          showToast(`Passager avec ${drv.name} ! ([F] pour sauter en ski)`, 'epic');
           updateModeUI();
           return;
         }
@@ -2940,7 +3466,7 @@
           player.state = 'ground';
           resetTrickState();
           playOneShot('click');
-          showToast(m.kind === 'bike' ? '🏍️ Moto Route 250 km/h ! (Z/↑ = 250 · Shift = Boost)' : '🛵 Motoneige 2 places ! (Shift = Turbo 170 km/h)', 'info');
+          showToast(m.kind === 'bike' ? '🏍️ Moto Route 250 km/h ! (Z/↑ = 250 · Shift = Boost)' : m.kind === '4x4' ? '🚙 4×4 Alpin (185 km/h Turbo · Tout-terrain)' : '🛵 Motoneige 2 places ! (Shift = Turbo 170 km/h)', 'info');
           updateModeUI();
           return;
         }
@@ -3122,7 +3648,7 @@
         btn.addEventListener('click', () => { ensureAudio(); respawnAt(Number(btn.dataset.spawn)); btn.blur(); });
       });
       document.getElementById('btn-mode').addEventListener('click', (e) => {
-        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'passenger') handleInteract();
+        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'passenger') handleInteract();
         else toggleSkiFootMode();
         e.target.blur();
       });
@@ -3417,6 +3943,63 @@
         updateAudio(player.vel.length(), 0, 'heli', Math.max(Math.abs(fwdInput), Math.abs(climbInput)));
       }
 
+      // ---- MODE B3: INSIDE 6-SEAT HELICOPTER CABIN (FREE MOVEMENT + SEAT SWITCHING + AIMING!) ----
+      function stepHeliCabin(dt, inp) {
+        let hPos = null, hYaw = 0, hSpd = 0;
+        if (player.heli) {
+          // Local helicopter in Auto-Hover!
+          const h = player.heli;
+          h.vel.multiplyScalar(Math.exp(-2.8 * dt));
+          h.pitchVis = THREE.MathUtils.lerp(h.pitchVis, 0, Math.min(1, dt * 4));
+          h.rollVis  = THREE.MathUtils.lerp(h.rollVis,  0, Math.min(1, dt * 4));
+          h.rotorRpm = THREE.MathUtils.lerp(h.rotorRpm, 0.92, Math.min(1, dt * 3));
+          hPos = h.pos; hYaw = h.yaw; hSpd = h.vel.length();
+        } else if (player.passengerOf && mp.remotes.has(player.passengerOf)) {
+          const drv = mp.remotes.get(player.passengerOf);
+          if (drv.mode !== 'heli') {
+            player.passengerOf = null;
+            player.mode = 'ski';
+            player.state = 'air';
+            setAimScope(false);
+            updateModeUI();
+            showToast('Pilote sorti de l\'hélico — Skis chaussés !', 'info');
+            return;
+          }
+          hPos = drv.pos; hYaw = drv.yaw; hSpd = (drv.speed || 0) / 3.6;
+        } else {
+          player.mode = 'foot';
+          updateModeUI();
+          return;
+        }
+
+        if (player.heliSeat < 0) {
+          // FREE WALKING inside the open helicopter cabin (left door, right door, front/back)!
+          if (!player.isAiming) player.cabinYaw += inp.steer * 2.4 * dt;
+          const moveIn = (inp.tuck ? 1 : 0) - (inp.brake ? 0.8 : 0);
+          const spd = 2.6;
+          player.cabinX = clamp(player.cabinX + Math.sin(player.cabinYaw) * moveIn * spd * dt, -1.04, 1.04);
+          player.cabinZ = clamp(player.cabinZ + Math.cos(player.cabinYaw) * moveIn * spd * dt, -1.35, 1.78);
+          if (Math.abs(moveIn) > 0.1) player.walkPhase += spd * dt * 2.6;
+        } else {
+          const st = HELI_SEATS[player.heliSeat];
+          player.cabinX = st.x;
+          player.cabinZ = st.z;
+          if (!player.isAiming) player.cabinYaw += inp.steer * 1.9 * dt;
+        }
+
+        // Compute world position from helicopter transform + local cabin (cabinX, 0.94, cabinZ)
+        const cosY = Math.cos(hYaw), sinY = Math.sin(hYaw);
+        player.pos.set(
+          hPos.x + player.cabinX * cosY + player.cabinZ * sinY,
+          hPos.y + 0.94,
+          hPos.z - player.cabinX * sinY + player.cabinZ * cosY
+        );
+        player.yaw = player.isAiming ? player.aimYaw : (hYaw + player.cabinYaw);
+        player.vel.set(Math.sin(hYaw) * hSpd, 0, Math.cos(hYaw) * hSpd);
+        player.gForce = 1.0;
+        updateAudio(hSpd, 0, 'heli', hSpd > 5 ? 0.6 : 0.25);
+      }
+
       // ---- MODE B: GONDOLA ("LES ŒUFS") ----
       function stepGondola(dt, inp) {
         if (!player.cabin || !player.cabin.lift) return;
@@ -3447,16 +4030,17 @@
         updateAudio(jumpHeld ? 26 : 12, 0, 'gondola');
       }
 
-      // ---- MODE C: DRIVABLE 2-SEATER SNOWMOBILE (170 KM/H) & SPORT ROAD BIKE (250 KM/H!) ----
+      // ---- MODE C: DRIVABLE SNOWMOBILE (170), SPORT ROAD BIKE (250) & ALPINE 4x4 (185 KM/H!) ----
       function stepSnowmobile(dt, inp) {
         const m = player.moto;
         if (!m) return;
         if (jumpBufferTimer > 0) jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
 
         const isBike = (m.kind === 'bike');
-        const vehMass = isBike ? 195.0 : MOTO_MASS;
+        const isSuv  = (m.kind === '4x4');
+        const vehMass = isBike ? 195.0 : isSuv ? 1650.0 : MOTO_MASS;
         const throttle = (inp.tuck ? 1 : 0) - (inp.brake ? 1 : 0);
-        m.steerVis = THREE.MathUtils.lerp(m.steerVis, inp.steer * (isBike ? 0.34 : 0.45), Math.min(1, dt * 10));
+        m.steerVis = THREE.MathUtils.lerp(m.steerVis, inp.steer * (isBike ? 0.34 : isSuv ? 0.42 : 0.45), Math.min(1, dt * 10));
 
         if (player.state === 'ground') {
           getSurfaceNormal(player.pos.x, player.pos.z, _normal);
@@ -3465,6 +4049,8 @@
           // Responsive steering (smooth at high 170-250 km/h speed, nimble in hairpins!)
           const steerRate = isBike
             ? (2.15 * (0.48 + 0.52 * clamp(hSpd / 16, 0, 1)) * (1.0 - clamp((hSpd - 32) / 58, 0, 0.54)))
+            : isSuv
+            ? (1.75 * (0.50 + 0.50 * clamp(hSpd / 14, 0, 1)) * (1.0 - clamp((hSpd - 26) / 48, 0, 0.46)))
             : (1.95 * (0.55 + 0.45 * clamp(hSpd / 18, 0, 1)) * (1.0 - clamp((hSpd - 28) / 45, 0, 0.42)));
           const revSign = (throttle < 0 && hSpd > 0.5 && player.vel.dot(_forward) < -0.2) ? -1 : 1;
           player.yaw += inp.steer * steerRate * revSign * dt;
@@ -3477,13 +4063,13 @@
           _vTan.copy(player.vel).addScaledVector(_normal, -vInto);
           const vTanMag = _vTan.length();
 
-          // Newtonian forces: Sport road bike hits full 250 km/h (69.5 m/s) on normal throttle (Shift = Super Boost accel)!
+          // Newtonian forces: Bike 250 km/h, 4x4 185 km/h Turbo / 145 normal, Snowmobile 170 / 120 km/h!
           _force.set(0, -vehMass * tuning.gravity, 0);
           _force.addScaledVector(_normal, -_force.dot(_normal));
 
-          const maxSpd = isBike ? 69.5 : (inp.shift ? 47.3 : 33.4);
-          const driveForce = isBike ? (inp.shift ? 4400.0 : 2900.0) : (inp.shift ? 8600.0 : 5800.0);
-          const brakeForce = isBike ? -5400.0 : -5600.0;
+          const maxSpd = isBike ? 69.5 : isSuv ? (inp.shift ? 51.4 : 40.3) : (inp.shift ? 47.3 : 33.4);
+          const driveForce = isBike ? (inp.shift ? 4400.0 : 2900.0) : isSuv ? (inp.shift ? 26000.0 : 17500.0) : (inp.shift ? 8600.0 : 5800.0);
+          const brakeForce = isBike ? -5400.0 : isSuv ? -32000.0 : -5600.0;
           const vFwdCur = _vTan.dot(_forward);
           if (throttle > 0 && vFwdCur < maxSpd) {
             _force.addScaledVector(_forward, driveForce);
@@ -3491,40 +4077,41 @@
             if (vFwdCur > 1.0) {
               _force.addScaledVector(_forward, brakeForce);
             } else if (vFwdCur > -12.0) {
-              _force.addScaledVector(_forward, -2200.0);
+              _force.addScaledVector(_forward, isSuv ? -9500.0 : -2200.0);
             }
           }
 
-          // Tire / track rolling resistance & aero drag tuned so top speed hits 250 km/h (bike) or 170 km/h (moto) cleanly
           if (vTanMag > 0.05) {
             _vHat.copy(_vTan).divideScalar(vTanMag);
-            const cdA = isBike ? 0.26 : 0.44;
-            const rollDrag = isBike ? 130.0 : 220.0;
+            const cdA = isBike ? 0.26 : isSuv ? 1.15 : 0.44;
+            const rollDrag = isBike ? 130.0 : isSuv ? 620.0 : 220.0;
             const fDrag = 0.5 * AIR_DENSITY * cdA * vTanMag * vTanMag + rollDrag * Math.tanh(vTanMag / 0.8);
             _force.addScaledVector(_vHat, -fDrag);
           }
 
           _vTan.addScaledVector(_force, dt / vehMass);
 
-          // High lateral tire / track grip (carves hairpin mountain roads without sliding out!)
           let vFwd = _vTan.dot(_forward);
           let vSide = _vTan.dot(_right);
-          vSide *= Math.exp(-(isBike ? 14.5 : 10.0) * dt);
+          vSide *= Math.exp(-(isBike ? 14.5 : isSuv ? 13.5 : 10.0) * dt);
           if (throttle === 0 && Math.abs(vFwd) < 1.5) vFwd *= Math.exp(-5.0 * dt);
-          vFwd = clamp(vFwd, -12.0, isBike ? 69.5 : 47.3); // exact 250 km/h / 170 km/h cap!
+          vFwd = clamp(vFwd, -12.0, isBike ? 69.5 : isSuv ? 51.4 : 47.3);
 
           player.vel.copy(_forward).multiplyScalar(vFwd).addScaledVector(_right, vSide);
           player.pos.addScaledVector(player.vel, dt);
           player.pos.x = clamp(player.pos.x, X_MIN + 25, X_MAX - 25);
           player.pos.z = clamp(player.pos.z, Z_MIN + 25, Z_MAX - 25);
 
-          // Sportbike dynamic corner leaning (up to 35°) + subtle turbo wheelie + spinning tires!
           if (isBike) {
             const targetLean = -inp.steer * clamp(hSpd / 16, 0.12, 1.0) * 0.62;
             const targetWheelie = (throttle > 0 && inp.shift && vFwd > 2.5 && vFwd < 42) ? 0.16 : 0.0;
             m.leanVis = THREE.MathUtils.lerp(m.leanVis || 0, targetLean, Math.min(1, dt * 10));
             m.wheelieVis = THREE.MathUtils.lerp(m.wheelieVis || 0, targetWheelie, Math.min(1, dt * 8));
             m.wheelRot = (m.wheelRot || 0) + vFwd * dt / 0.38;
+          } else if (isSuv) {
+            const targetRoll = inp.steer * clamp(hSpd / 25, 0, 1) * 0.11;
+            m.leanVis = THREE.MathUtils.lerp(m.leanVis || 0, targetRoll, Math.min(1, dt * 8));
+            m.wheelRot = (m.wheelRot || 0) + vFwd * dt / 0.46;
           }
 
           const sy = getSurfaceHeight(player.pos.x, player.pos.z);
@@ -3595,7 +4182,7 @@
         m.pos.copy(player.pos);
         m.vel.copy(player.vel);
         m.yaw = player.yaw;
-        updateAudio(player.vel.length(), 0, isBike ? 'bike' : 'snowmobile', throttle);
+        updateAudio(player.vel.length(), 0, isBike ? 'bike' : isSuv ? '4x4' : 'snowmobile', throttle);
       }
 
       // ---- MODE C2: PASSENGER ON A FRIEND'S SNOWMOBILE, ROAD BIKE OR HELICOPTER ----
@@ -3617,7 +4204,7 @@
         const spdMs = (drv.speed || 0) / 3.6;
         player.vel.set(Math.sin(drv.yaw) * spdMs, 0, Math.cos(drv.yaw) * spdMs);
         player.gForce = 1.0;
-        const sndMode = drv.mode === 'heli' ? 'heli' : (drv.vehKind === 'b' ? 'bike' : 'snowmobile');
+        const sndMode = drv.mode === 'heli' ? 'heli' : (drv.vehKind === 'b' ? 'bike' : drv.vehKind === '4' ? '4x4' : 'snowmobile');
         updateAudio(spdMs, 0, sndMode, spdMs > 5 ? 0.6 : 0.1);
       }
 
@@ -3956,20 +4543,26 @@
             m.wheelF.rotation.x = m.wheelRot || 0;
             m.wheelR.rotation.x = m.wheelRot || 0;
             m.bikeBody.rotation.set(-(m.wheelieVis || 0), 0, m.leanVis || 0);
+          } else if (m.kind === '4x4') {
+            if (player.moto !== m) m.leanVis = THREE.MathUtils.lerp(m.leanVis || 0, 0, Math.min(1, dt * 8));
+            m.pivFL.rotation.y = m.steerVis;
+            m.pivFR.rotation.y = m.steerVis;
+            for (let w = 0; w < m.wheels.length; w++) m.wheels[w].rotation.x = m.wheelRot || 0;
+            m.suvBody.rotation.z = m.leanVis || 0;
           } else {
             m.skiL.rotation.y = m.steerVis;
             m.skiR.rotation.y = m.steerVis;
           }
         });
 
-        // Update Helicopters (spinning rotors, strobe, gentle landing if abandoned mid-air!)
+        // Update Helicopters (spinning rotors, strobe, Auto-Hover when pilot is walking in cabin!)
         helicopters.forEach(h => {
           if (player.heli !== h) {
             const sy = getSurfaceHeight(h.pos.x, h.pos.z);
-            if (h.pos.y > sy + 0.05) {
+            if (!h.autoHover && h.pos.y > sy + 0.05) {
               h.pos.y = Math.max(sy, h.pos.y - 6.5 * dt);
               h.rotorRpm = THREE.MathUtils.lerp(h.rotorRpm, 0.75, Math.min(1, dt * 2));
-            } else {
+            } else if (!h.autoHover) {
               h.rotorRpm = THREE.MathUtils.lerp(h.rotorRpm, 0.25, Math.min(1, dt * 1.5));
             }
             h.pitchVis = THREE.MathUtils.lerp(h.pitchVis, 0, Math.min(1, dt * 4));
@@ -4005,11 +4598,47 @@
         parts.handPistol.visible = (player.weapon === 'pistol');
         parts.handSniper.visible = (player.weapon === 'sniper');
 
-        if (player.mode === 'gondola' || player.mode === 'heli') {
+        if (player.mode === 'gondola') {
           skierRoot.visible = false;
+        } else if (player.mode === 'heli' && player.heli) {
+          // Sit pilot visibly in Front-Left Pilot Seat (1/6) inside the open cockpit!
+          skierRoot.visible = (camMode !== 2);
+          skierRoot.position.copy(player.heli.mesh.position);
+          skierRoot.quaternion.copy(player.heli.mesh.quaternion);
+          skierRoot.translateX(HELI_SEATS[0].x);
+          skierRoot.translateY(HELI_SEATS[0].y + 0.06);
+          skierRoot.translateZ(HELI_SEATS[0].z);
+          skierBody.rotation.set(0, 0, 0);
+          parts.upperGroup.position.y = 0.60;
+          parts.upperGroup.rotation.x = 0.14;
+          parts.armL.rotation.set(-0.85, 0, -0.1);
+          parts.armR.rotation.set(-0.85, 0, 0.1);
+          parts.legL.rotation.x = -0.65; parts.legR.rotation.x = -0.65;
+        } else if (player.mode === 'heli_cabin') {
+          // Visible inside the 6-seat open-cabin helicopter (seated OR standing/walking freely!)
+          skierRoot.visible = (camMode !== 2) && !(player.isAiming && player.weapon === 'sniper');
+          skierRoot.position.copy(player.pos);
+          _yawQuat.setFromAxisAngle(_upVec, player.yaw);
+          skierRoot.quaternion.copy(_yawQuat);
+          skierBody.rotation.set(0, 0, 0);
+          if (player.heliSeat >= 0) {
+            parts.upperGroup.position.y = 0.58;
+            parts.upperGroup.rotation.x = 0.10;
+            parts.legL.rotation.x = -0.65; parts.legR.rotation.x = -0.65;
+            parts.armL.rotation.set(-0.65, 0, -0.15);
+            parts.armR.rotation.set(player.weapon ? -1.48 : -0.65, 0, 0.15);
+          } else {
+            const swing = Math.sin(player.walkPhase) * 0.4;
+            parts.upperGroup.position.y = 0.72;
+            parts.upperGroup.rotation.x = 0.05;
+            parts.legL.rotation.x = swing; parts.legR.rotation.x = -swing;
+            parts.armL.rotation.set(-swing * 0.5, 0, -0.15);
+            parts.armR.rotation.set(player.weapon ? -1.48 : (swing * 0.5), 0, 0.15);
+          }
         } else if (player.mode === 'snowmobile' && player.moto) {
           const isBike = (player.moto.kind === 'bike');
-          skierRoot.visible = (camMode !== 2) && !player.isAiming;
+          const isSuv  = (player.moto.kind === '4x4');
+          skierRoot.visible = (camMode !== 2) && !player.isAiming && !isSuv;
           skierRoot.position.copy(player.moto.mesh.position);
           skierRoot.quaternion.copy(player.moto.mesh.quaternion);
           if (isBike) {
@@ -4037,8 +4666,9 @@
           const drv = mp.remotes.get(player.passengerOf);
           const isHeli = (drv.mode === 'heli');
           const isBike = (!isHeli && drv.vehKind === 'b');
-          const seatRef = isHeli ? drv.heli.group : (isBike ? drv.bike.group : drv.moto.group);
-          skierRoot.visible = (camMode !== 2) && !player.isAiming && !isHeli;
+          const isSuv  = (!isHeli && drv.vehKind === '4');
+          const seatRef = isHeli ? drv.heli.group : (isBike ? drv.bike.group : isSuv ? drv.suv.group : drv.moto.group);
+          skierRoot.visible = (camMode !== 2) && !player.isAiming && !isHeli && !isSuv;
           skierRoot.position.copy(seatRef.position);
           skierRoot.quaternion.copy(seatRef.quaternion);
           skierRoot.translateY(isHeli ? 1.15 : (isBike ? 0.50 : 0.48));
@@ -4147,6 +4777,18 @@
           camera.position.copy(camP);
           camera.lookAt(camP.x + fx * 120, camP.y + fy * 120, camP.z + fz * 120);
           camera.fov = THREE.MathUtils.lerp(camera.fov, def.zoomFov, Math.min(1, dt * 16));
+        } else if (player.mode === 'heli_cabin') {
+          // Open-cabin view inside the 6-seat helicopter so you can walk around & aim out the open doors!
+          const dirX = Math.sin(player.yaw), dirZ = Math.cos(player.yaw);
+          const dist = camMode === 2 ? 0.0 : (camMode === 1 ? 1.8 : 3.2);
+          const eyeY = player.pos.y + (player.heliSeat >= 0 ? 1.38 : 1.58);
+          const desiredPos = new THREE.Vector3(player.pos.x - dirX * dist, eyeY + (dist > 0 ? 0.35 : 0), player.pos.z - dirZ * dist);
+          const desiredLook = new THREE.Vector3(player.pos.x + dirX * 26, eyeY - 1.4, player.pos.z + dirZ * 26);
+          camPosSmooth.lerp(desiredPos, Math.min(1, dt * 14));
+          camLookSmooth.lerp(desiredLook, Math.min(1, dt * 16));
+          camera.position.copy(camPosSmooth);
+          camera.lookAt(camLookSmooth);
+          camera.fov = THREE.MathUtils.lerp(camera.fov, 72, dt * 6);
         } else if (player.mode === 'heli' && player.heli) {
           const dirX = Math.sin(player.yaw), dirZ = Math.cos(player.yaw);
           const dist = camMode === 2 ? -2.2 : (camMode === 1 ? 13.5 : 18.5 + clamp(speed * 0.06, 0, 5.0));
@@ -4212,9 +4854,10 @@
         let stText = 'À PIED';
         if (player.mode === 'gondola') stText = 'TÉLÉCABINE';
         else if (player.mode === 'heli') stText = `HÉLICO · ${Math.round(kmh * 0.54)} KT`;
+        else if (player.mode === 'heli_cabin') stText = player.heliSeat >= 0 ? `SIÈGE ${player.heliSeat + 1}/6` : 'CABINE LIBRE';
         else if (player.mode === 'snowmobile') {
-          const isBike = (player.moto && player.moto.kind === 'bike');
-          stText = player.state === 'air' ? 'SAUT MOTO' : isBike ? (getInputs().shift ? 'BOOST 250' : 'MOTO 250') : (getInputs().shift ? 'TURBO 170' : 'MOTONEIGE');
+          const k = player.moto ? player.moto.kind : 'snowmobile';
+          stText = player.state === 'air' ? 'SAUT' : k === 'bike' ? (getInputs().shift ? 'BOOST 250' : 'MOTO 250') : k === '4x4' ? (getInputs().shift ? 'TURBO 4×4' : '4×4 ALPIN') : (getInputs().shift ? 'TURBO 170' : 'MOTONEIGE');
         }
         else if (player.mode === 'passenger') stText = 'PASSAGER';
         else if (player.mode === 'ski') {
@@ -4372,9 +5015,9 @@
       }
 
       function updateNameplate(np, name, colorCss, mode, trickText, vehKind = 'm', weapon = '') {
-        const icon = mode === 'heli' ? '🚁'
+        const icon = (mode === 'heli' || mode === 'heli_cabin') ? '🚁'
           : mode === 'ski' ? '🎿'
-          : (mode === 'snowmobile' || mode === 'passenger') ? (vehKind === 'b' ? '🏍️' : '🛵')
+          : (mode === 'snowmobile' || mode === 'passenger') ? (vehKind === 'b' ? '🏍️' : vehKind === '4' ? '🚙' : '🛵')
           : mode === 'gondola' ? '🚡'
           : weapon === 'sniper' ? '🎯'
           : weapon === 'pistol' ? '🔫'
@@ -4483,6 +5126,10 @@
         bikeBuilt.group.visible = false;
         scene.add(bikeBuilt.group);
 
+        const suvBuilt = buildFourByFourMesh(hex);
+        suvBuilt.group.visible = false;
+        scene.add(suvBuilt.group);
+
         const heliBuilt = buildHelicopterMesh(hex);
         heliBuilt.group.visible = false;
         scene.add(heliBuilt.group);
@@ -4508,10 +5155,12 @@
           handSniper,
           moto: motoBuilt,
           bike: bikeBuilt,
+          suv: suvBuilt,
           heli: heliBuilt,
           vehKind: 'm',
           weapon: '',
           weaponSlot: -1,
+          heliSeat: -1,
           wheelRot: 0,
           rotorAngle: 0,
           nameplate,
@@ -4540,6 +5189,7 @@
         scene.remove(av.root);
         scene.remove(av.moto.group);
         scene.remove(av.bike.group);
+        scene.remove(av.suv.group);
         scene.remove(av.heli.group);
         av.nameplate.tex.dispose();
         mp.remotes.delete(id);
@@ -4552,9 +5202,11 @@
       function buildLocalStatePacket() {
         const trk = (player.mode === 'ski' && player.state === 'air') ? computeTrickLabelAndPoints().label : '';
         const isBike = (player.mode === 'snowmobile' && player.moto && player.moto.kind === 'bike');
+        const isSuv  = (player.mode === 'snowmobile' && player.moto && player.moto.kind === '4x4');
         const isHeli = (player.mode === 'heli' && player.heli);
         const pDrv = (player.mode === 'passenger' && player.passengerOf) ? mp.remotes.get(player.passengerOf) : null;
-        const leanVal = isBike ? (player.moto.leanVis || 0) : player.carveLean;
+        const leanVal = (isBike || isSuv) ? (player.moto.leanVis || 0) : player.carveLean;
+        const vkVal = isBike ? 'b' : isSuv ? '4' : (pDrv ? (pDrv.vehKind || 'm') : 'm');
         return {
           id: mp.myId,
           name: mp.myName,
@@ -4575,9 +5227,10 @@
           wp: Math.round(player.walkPhase * 100) / 100,
           ms: player.moto ? Math.round(player.moto.steerVis * 100) / 100 : 0,
           po: player.passengerOf || '',
-          vk: (isBike || (pDrv && pDrv.vehKind === 'b')) ? 'b' : 'm',
+          vk: vkVal,
           wpn: player.weapon || '',
-          ws: player.weaponSlot
+          ws: player.weaponSlot,
+          hs: player.heliSeat
         };
       }
 
@@ -4612,6 +5265,7 @@
         av.vehKind = s.vk || 'm';
         av.weapon = s.wpn || '';
         av.weaponSlot = (s.ws !== undefined ? s.ws : -1);
+        av.heliSeat = (s.hs !== undefined ? s.hs : -1);
         av.lastSeen = performance.now();
         updateNameplate(av.nameplate, av.name, PLAYER_CSS[av.colorIdx % PLAYER_CSS.length], av.mode, av.trick, av.vehKind, av.weapon);
       }
@@ -4943,23 +5597,26 @@
           const isSki  = av.mode === 'ski';
           const isMoto = av.mode === 'snowmobile';
           const isBike = isMoto && (av.vehKind === 'b');
+          const isSuv  = isMoto && (av.vehKind === '4');
           const isHeli = av.mode === 'heli';
+          const isCab  = av.mode === 'heli_cabin';
           const isGond = av.mode === 'gondola';
 
-          av.root.visible = !isGond && !isHeli;
+          av.root.visible = !isGond;
           av.skiGroup.visible = isSki;
           av.backSkis.visible = !isSki;
           av.handPistol.visible = (av.weapon === 'pistol');
           av.handSniper.visible = (av.weapon === 'sniper');
-          av.moto.group.visible = isMoto && !isBike;
+          av.moto.group.visible = isMoto && !isBike && !isSuv;
           av.bike.group.visible = isBike;
+          av.suv.group.visible  = isSuv;
           av.heli.group.visible = isHeli;
 
           // Scale nameplate slightly with camera distance so friends stay readable across the massif!
           const camDist = camera.position.distanceTo(av.pos);
           const npScale = clamp(1.0 + camDist * 0.012, 1.0, 5.5);
           av.nameplate.sprite.scale.set(4.2 * npScale, 1.2 * npScale, 1);
-          av.nameplate.sprite.position.y = (isHeli ? 4.4 : 2.6) + npScale * 0.35;
+          av.nameplate.sprite.position.y = (isHeli ? 4.8 : 2.6) + npScale * 0.35;
 
           if (isHeli) {
             av.heli.group.position.copy(av.pos);
@@ -4968,17 +5625,32 @@
             av.rotorAngle = (av.rotorAngle || 0) + dt * 26.0;
             av.heli.mainRotor.rotation.y = av.rotorAngle;
             av.heli.tailRotor.rotation.x = av.rotorAngle * 1.9;
-            av.root.position.copy(av.pos);
-            av.root.visible = true;
-            av.body.visible = false;
-          } else {
+            // Pilot visibly seated in Front-Left Seat (1/6)!
             av.body.visible = true;
-          }
-
-          if (isHeli) {
-            // Handled above
+            av.root.position.copy(av.heli.group.position);
+            av.root.quaternion.copy(av.heli.group.quaternion);
+            av.root.translateX(HELI_SEATS[0].x);
+            av.root.translateY(HELI_SEATS[0].y + 0.06);
+            av.root.translateZ(HELI_SEATS[0].z);
+            av.body.rotation.set(0, 0, 0);
+            av.legL.rotation.x = -0.65; av.legR.rotation.x = -0.65;
+          } else if (isCab) {
+            // Remote player walking freely or seated inside the 6-seat open-cabin helicopter!
+            av.body.visible = true;
+            av.root.position.copy(av.pos);
+            _remYawQ.setFromAxisAngle(_upVec, av.yaw);
+            av.root.quaternion.slerp(_remYawQ, lerpRot);
+            av.body.rotation.set(0, 0, 0);
+            if (av.heliSeat >= 0) {
+              av.upper.position.y = 0.58;
+              av.legL.rotation.x = -0.65; av.legR.rotation.x = -0.65;
+            } else {
+              const sw = Math.sin(av.walkPhase) * 0.45;
+              av.upper.position.y = 0.72;
+              av.legL.rotation.x = sw; av.legR.rotation.x = -sw;
+            }
           } else if (isMoto) {
-            const vehGroup = isBike ? av.bike.group : av.moto.group;
+            const vehGroup = isBike ? av.bike.group : isSuv ? av.suv.group : av.moto.group;
             vehGroup.position.copy(av.pos);
             getSurfaceNormal(av.pos.x, av.pos.z, _remNormal);
             _remSlopeQ.setFromUnitVectors(_upVec, _remNormal);
@@ -4991,11 +5663,18 @@
               av.wheelRot = (av.wheelRot || 0) + (av.speed / 3.6) * dt / 0.38;
               av.bike.wheelF.rotation.x = av.wheelRot;
               av.bike.wheelR.rotation.x = av.wheelRot;
+            } else if (isSuv) {
+              av.suv.pivFL.rotation.y = av.motoSteer;
+              av.suv.pivFR.rotation.y = av.motoSteer;
+              av.wheelRot = (av.wheelRot || 0) + (av.speed / 3.6) * dt / 0.46;
+              for (let w = 0; w < av.suv.wheels.length; w++) av.suv.wheels[w].rotation.x = av.wheelRot;
+              av.suv.body.rotation.z = av.lean;
             } else {
               av.moto.skiPivotL.rotation.y = av.motoSteer;
               av.moto.skiPivotR.rotation.y = av.motoSteer;
             }
 
+            av.body.visible = !isSuv;
             av.root.position.copy(vehGroup.position);
             av.root.quaternion.copy(vehGroup.quaternion);
             av.root.translateY(isBike ? 0.46 : 0.45);
@@ -5004,27 +5683,26 @@
             av.upper.rotation.x = isBike ? 0.46 : 0.25;
             av.legL.rotation.x = isBike ? -0.45 : -0.35; av.legR.rotation.x = isBike ? -0.45 : -0.35;
           } else if (av.mode === 'passenger') {
-            // Remote passenger riding on our local vehicle OR another friend's snowmobile / road bike / helicopter!
-            let seatRef = null, seatIsBike = false, seatIsHeli = false, seatLean = 0;
+            av.body.visible = true;
+            let seatRef = null, seatIsBike = false, seatIsSuv = false, seatLean = 0;
             if (av.passengerOf === mp.myId && player.mode === 'snowmobile' && player.moto) {
               seatRef = player.moto.mesh;
               seatIsBike = (player.moto.kind === 'bike');
+              seatIsSuv = (player.moto.kind === '4x4');
               seatLean = seatIsBike ? (player.moto.leanVis || 0) : 0;
-            } else if (av.passengerOf === mp.myId && player.mode === 'heli' && player.heli) {
-              seatRef = player.heli.mesh;
-              seatIsHeli = true;
             } else if (mp.remotes.has(av.passengerOf)) {
               const drv = mp.remotes.get(av.passengerOf);
-              seatIsHeli = (drv.mode === 'heli');
-              seatIsBike = (!seatIsHeli && drv.vehKind === 'b');
-              seatRef = seatIsHeli ? drv.heli.group : (seatIsBike ? drv.bike.group : drv.moto.group);
+              seatIsBike = (drv.vehKind === 'b');
+              seatIsSuv = (drv.vehKind === '4');
+              seatRef = seatIsBike ? drv.bike.group : seatIsSuv ? drv.suv.group : drv.moto.group;
               seatLean = seatIsBike ? drv.lean : 0;
             }
             if (seatRef) {
+              av.body.visible = !seatIsSuv;
               av.root.position.copy(seatRef.position);
               av.root.quaternion.copy(seatRef.quaternion);
-              av.root.translateY(seatIsHeli ? 1.1 : (seatIsBike ? 0.50 : 0.48));
-              av.root.translateZ(seatIsHeli ? 0.25 : (seatIsBike ? -0.82 : -0.96));
+              av.root.translateY(seatIsBike ? 0.50 : 0.48);
+              av.root.translateZ(seatIsBike ? -0.82 : -0.96);
               av.body.rotation.set(0, 0, seatLean);
               av.upper.rotation.x = seatIsBike ? 0.36 : 0.22;
               av.legL.rotation.x = -0.35; av.legR.rotation.x = -0.35;
@@ -5032,6 +5710,7 @@
               av.root.position.copy(av.pos);
             }
           } else if (av.mode === 'foot') {
+            av.body.visible = true;
             av.root.position.copy(av.pos);
             _remYawQ.setFromAxisAngle(_upVec, av.yaw);
             av.root.quaternion.slerp(_remYawQ, lerpRot);
@@ -5042,6 +5721,7 @@
             av.upper.rotation.x = 0.05;
           } else {
             // Ski mode
+            av.body.visible = true;
             av.root.position.copy(av.pos);
             av.legL.rotation.x = 0; av.legR.rotation.x = 0;
             if (av.state === 'ground') {
@@ -5551,6 +6231,7 @@
         if (meta.church) churchMeta = meta.church;
         if (meta.helicopter) setupHelicopterFromMeta(meta.helicopter);
         if (meta.weapons) setupChurchWeaponsFromMeta(meta.weapons);
+        setupAlpineWildlife();
       }
 
       // Procedural fallback if opened directly via file:// without HTTP server
@@ -5626,11 +6307,13 @@
             if (player.mode === 'foot') stepFoot(subDt, inp);
             else if (player.mode === 'gondola') stepGondola(subDt, inp);
             else if (player.mode === 'heli') stepHelicopter(subDt, inp);
+            else if (player.mode === 'heli_cabin') stepHeliCabin(subDt, inp);
             else if (player.mode === 'snowmobile') stepSnowmobile(subDt, inp);
             else if (player.mode === 'passenger') stepPassenger(subDt);
             else stepSki(subDt, inp);
           }
 
+          stepAnimals(dt);
           stepCombat(dt);
           stepMultiplayer(dt);
           updateRemoteAvatars(dt);
