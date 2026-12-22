@@ -2,11 +2,15 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0; url=./mountain-park.html" />
-  <title>Pentu — Mountain Park</title>
-  <script>window.location.replace('./mountain-park.html');</script>
+  <title>Pentu — Puy-Saint-Vincent</title>
+  <script>
+    window.location.replace('./mountain-park.html' + window.location.search + window.location.hash);
+  </script>
 </head>
 <body>
-  <p>Redirection vers <a href="./mountain-park.html">Mountain Park</a>…</p>
+  <p>Redirection vers <a id="redir" href="./mountain-park.html">Pentu — Puy-Saint-Vincent</a>…</p>
+  <script>
+    document.getElementById('redir').href = './mountain-park.html' + window.location.search + window.location.hash;
+  </script>
 </body>
 </html>

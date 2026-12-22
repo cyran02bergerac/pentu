@@ -8,6 +8,12 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 
 *(Lien direct : [`mountain-park.html`](https://cyran02bergerac.github.io/pentu/mountain-park.html))*
 
+## 👥 Multijoueur Peer-to-Peer (jusqu'à 6 joueurs)
+
+- Clique sur **`👥 Multi (1/6)`** en haut à droite → **`+ Créer un salon (Max 6)`**.
+- Partage le **lien d'invitation** (`?room=PSV-XXXX`) ou fais scanner le **QR Code** affiché : tes amis rejoignent directement ta session en WebRTC P2P sans serveur !
+- Jusqu'à **6 joueurs simultanés** avec couleurs de veste distinctes, pseudos flottants, synchro des motoneiges/tricks/télécabines et bouton **`TP`** pour te téléporter directement près d'un ami sur la montagne.
+
 ## 🏔️ Secteurs du massif (1400 m → 2700 m)
 
 - **PSV 1400 · Village Bas** : point de départ à pied au milieu de la forêt de mélèzes, chalets, **3 motoneiges** et départ des **Œufs Express 1400 → La Pendine 2700 m**.

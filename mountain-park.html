@@ -295,10 +295,10 @@
     .hud-btn:active { transform: scale(0.96); }
     .hud-btn.active { background: #ff6b35; border-color: rgba(255,255,255,0.45); }
 
-    /* Tuning drawer */
-    #tuning-panel {
-      width: 270px;
-      background: rgba(10, 18, 32, 0.86);
+    /* Tuning & Multiplayer drawers */
+    #tuning-panel, #multi-panel {
+      width: 295px;
+      background: rgba(10, 18, 32, 0.90);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 14px;
@@ -306,9 +306,93 @@
       display: none;
       flex-direction: column;
       gap: 10px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.40);
+      max-height: 76vh;
+      overflow-y: auto;
     }
-    #tuning-panel.open { display: flex; }
+    #tuning-panel.open, #multi-panel.open { display: flex; }
+    .mp-input-row { display: flex; gap: 6px; }
+    .mp-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(255,255,255,0.10);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 8px;
+      padding: 7px 9px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      outline: none;
+      user-select: text;
+    }
+    .mp-input:focus { border-color: #38bdf8; background: rgba(255,255,255,0.15); }
+    .mp-btn {
+      background: #ff6b35;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 8px 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mp-btn:hover { filter: brightness(1.1); }
+    .mp-btn.secondary { background: #0284c7; }
+    .mp-btn.danger { background: #dc2626; }
+    .mp-btn.ghost { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); }
+    .mp-status {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.08);
+      color: #cbd5e1;
+    }
+    .mp-status.ok { background: rgba(34, 197, 94, 0.22); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .mp-status.err { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    .mp-qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    #mp-qr-wrap {
+      background: #ffffff;
+      padding: 8px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #mp-qr-wrap img, #mp-qr-wrap canvas { display: block; width: 156px; height: 156px; image-rendering: pixelated; }
+    .mp-roster { display: flex; flex-direction: column; gap: 5px; }
+    .mp-player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: rgba(255,255,255,0.07);
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 11.5px;
+    }
+    .mp-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .mp-tp-btn {
+      background: rgba(56, 189, 248, 0.25);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #bae6fd;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .mp-tp-btn:hover { background: #38bdf8; color: #082032; }
     .panel-header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #93c5fd; }
     .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .preset-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 11px; font-weight: 700; padding: 6px 4px; border-radius: 8px; cursor: pointer; }
@@ -415,10 +499,45 @@
       <button class="hud-btn" data-spawn="4" title="Touche 5">5 · La Pendine 2700</button>
     </div>
     <div class="btn-row">
+      <button class="hud-btn" id="btn-multi">👥 Multi (1/6)</button>
       <button class="hud-btn" id="btn-mode">Mode : À pied (X)</button>
       <button class="hud-btn" id="btn-cam">Cam : Chase (C)</button>
       <button class="hud-btn" id="btn-audio">Son : ON (M)</button>
       <button class="hud-btn" id="btn-tune">⚙ Physique (Tab)</button>
+    </div>
+
+    <!-- Peer-to-Peer Multiplayer Panel (Max 6 players, URL + QR Code) -->
+    <div id="multi-panel">
+      <div class="panel-header">
+        <span>Multijoueur P2P</span>
+        <span id="mp-count-badge" style="color:#4ade80;font-size:11px;">1 / 6 joueurs</span>
+      </div>
+      <div class="mp-input-row">
+        <input class="mp-input" id="mp-name" maxlength="16" placeholder="Ton pseudo…" />
+      </div>
+      <div id="mp-status" class="mp-status">Mode solo — Crée un salon ou rejoins un ami</div>
+
+      <div id="mp-lobby-view" style="display:flex;flex-direction:column;gap:8px;">
+        <button class="mp-btn" id="btn-mp-host">+ Créer un salon (Max 6)</button>
+        <div class="mp-input-row">
+          <input class="mp-input" id="mp-code-input" placeholder="Code salon (ex: PSV-4829)" />
+          <button class="mp-btn secondary" id="btn-mp-join">Rejoindre</button>
+        </div>
+      </div>
+
+      <div id="mp-room-view" style="display:none;flex-direction:column;gap:9px;">
+        <div class="mp-qr-box">
+          <div style="font-size:11px;font-weight:700;opacity:0.85;">Scanne le QR code ou partage le lien</div>
+          <div id="mp-qr-wrap"></div>
+          <div class="mp-input-row" style="width:100%;">
+            <input class="mp-input" id="mp-share-url" readonly />
+            <button class="mp-btn secondary" id="btn-mp-copy">Copier</button>
+          </div>
+        </div>
+        <div style="font-size:10.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.7;font-weight:800;">Joueurs dans le salon</div>
+        <div class="mp-roster" id="mp-roster"></div>
+        <button class="mp-btn danger" id="btn-mp-leave">Quitter le salon</button>
+      </div>
     </div>
 
     <div id="tuning-panel">
@@ -487,7 +606,19 @@
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js" onerror="loadFallbackThree()"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js" onerror="loadFallbackGLTF()"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="loadFallbackPeer()"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" onerror="loadFallbackQR()"></script>
   <script>
+    function loadFallbackPeer() {
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      document.head.appendChild(s);
+    }
+    function loadFallbackQR() {
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';
+      document.head.appendChild(s);
+    }
     function loadFallbackThree() {
       const s = document.createElement('script');
       s.src = 'https://unpkg.com/three@0.146.0/build/three.min.js';
@@ -1087,7 +1218,7 @@
         upperGroup.add(armR);
         const poleR = armR.children[1];
 
-        return { skiGroup, backSkis, upperGroup, legL, legR, armL, armR, poleL, poleR };
+        return { skiGroup, backSkis, upperGroup, legL, legR, armL, armR, poleL, poleR, jacketMat };
       }
       const parts = buildSkier();
 
@@ -1319,6 +1450,7 @@
       let jumpBufferTimer = 0;
 
       window.addEventListener('keydown', (e) => {
+        if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
         ensureAudio();
         const code = e.code;
         if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(code)) e.preventDefault();
@@ -1712,6 +1844,7 @@
         document.getElementById('btn-audio').textContent = `Son : ${audioEnabled ? 'ON' : 'OFF'} (M)`;
       }
       function toggleTuningPanel() {
+        document.getElementById('multi-panel').classList.remove('open');
         document.getElementById('tuning-panel').classList.toggle('open');
       }
 
@@ -2579,7 +2712,725 @@
       }
 
       // ============================================================
-      // 16. LOAD BLENDER GLB MAP (assets/mountain.glb) + START LOOP
+      // 16. PEER-TO-PEER WEBRTC MULTIPLAYER (MAX 6 PLAYERS · URL + QR)
+      // ============================================================
+      const MAX_PLAYERS = 6;
+      const PLAYER_COLORS = [0xff5722, 0x38bdf8, 0x22c55e, 0xe879f9, 0xfacc15, 0xa855f7];
+      const PLAYER_CSS    = ['#ff5722', '#38bdf8', '#22c55e', '#e879f9', '#facc15', '#a855f7'];
+
+      const mp = {
+        role: 'solo', // 'solo' | 'host' | 'guest'
+        peer: null,
+        roomCode: '',
+        myId: 'local',
+        myName: localStorage.getItem('pentu_name') || ('Skieur-' + Math.floor(10 + Math.random() * 89)),
+        myColorIdx: 0,
+        hostConn: null,       // Guest -> Host DataConnection
+        guestConns: new Map(),// Host -> Map<peerId, { conn, colorIdx, state }>
+        remotes: new Map(),   // Map<peerId, RemoteAvatar>
+        sendAccum: 0,
+        rosterTimer: 0
+      };
+
+      const elBtnMulti    = document.getElementById('btn-multi');
+      const elMultiPanel  = document.getElementById('multi-panel');
+      const elMpCount     = document.getElementById('mp-count-badge');
+      const elMpName      = document.getElementById('mp-name');
+      const elMpStatus    = document.getElementById('mp-status');
+      const elMpLobbyView = document.getElementById('mp-lobby-view');
+      const elMpRoomView  = document.getElementById('mp-room-view');
+      const elMpCodeInput = document.getElementById('mp-code-input');
+      const elMpShareUrl  = document.getElementById('mp-share-url');
+      const elMpQrWrap    = document.getElementById('mp-qr-wrap');
+      const elMpRoster    = document.getElementById('mp-roster');
+
+      elMpName.value = mp.myName;
+      elMpName.addEventListener('input', () => {
+        mp.myName = (elMpName.value.trim() || 'Skieur').slice(0, 16);
+        localStorage.setItem('pentu_name', mp.myName);
+        renderRoster();
+      });
+
+      function toggleMultiPanel() {
+        document.getElementById('tuning-panel').classList.remove('open');
+        elMultiPanel.classList.toggle('open');
+      }
+      elBtnMulti.addEventListener('click', (e) => { toggleMultiPanel(); e.target.blur(); });
+
+      function setMpStatus(text, kind = '') {
+        elMpStatus.textContent = text;
+        elMpStatus.className = 'mp-status' + (kind ? ' ' + kind : '');
+      }
+
+      function setMyColorIndex(idx) {
+        mp.myColorIdx = idx % PLAYER_COLORS.length;
+        if (parts.jacketMat) parts.jacketMat.color.setHex(PLAYER_COLORS[mp.myColorIdx]);
+      }
+
+      function normalizeRoomCode(raw) {
+        let s = (raw || '').trim().toUpperCase();
+        // Also allow pasting full invite URL into the code box!
+        try {
+          if (s.includes('ROOM=')) {
+            const u = new URL(raw.trim());
+            const r = u.searchParams.get('room');
+            if (r) s = r.trim().toUpperCase();
+          }
+        } catch (e) {}
+        s = s.replace(/[^A-Z0-9-]/g, '');
+        if (s && !s.startsWith('PSV-') && s.length <= 6) s = 'PSV-' + s;
+        return s;
+      }
+
+      function roomCodeToPeerId(code) {
+        return 'pentu-room-' + code.toLowerCase().replace(/[^a-z0-9]/g, '');
+      }
+
+      function buildShareUrl(code) {
+        const u = new URL(window.location.href);
+        // Prefer clean directory root on GitHub Pages (index.html forwards ?room=...)
+        if (u.pathname.endsWith('/mountain-park.html')) {
+          u.pathname = u.pathname.replace('/mountain-park.html', '/');
+        }
+        u.search = '?room=' + encodeURIComponent(code);
+        u.hash = '';
+        return u.toString();
+      }
+
+      function renderRoomQR(url) {
+        elMpQrWrap.innerHTML = '';
+        if (typeof window.qrcode === 'function') {
+          try {
+            const qr = window.qrcode(0, 'M');
+            qr.addData(url);
+            qr.make();
+            const size = 156;
+            const modCount = qr.getModuleCount();
+            const cell = Math.max(2, Math.floor(size / modCount));
+            const canvas = document.createElement('canvas');
+            canvas.width = cell * modCount;
+            canvas.height = cell * modCount;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#0f172a';
+            for (let r = 0; r < modCount; r++) {
+              for (let c = 0; c < modCount; c++) {
+                if (qr.isDark(r, c)) ctx.fillRect(c * cell, r * cell, cell, cell);
+              }
+            }
+            elMpQrWrap.appendChild(canvas);
+            return;
+          } catch (e) { console.warn('QR render error:', e); }
+        }
+        // Fallback text if QR script unavailable
+        elMpQrWrap.innerHTML = `<div style="color:#0f172a;font-size:12px;font-weight:800;padding:12px;">Code : ${mp.roomCode}</div>`;
+      }
+
+      function showRoomUI(code) {
+        const url = buildShareUrl(code);
+        elMpLobbyView.style.display = 'none';
+        elMpRoomView.style.display = 'flex';
+        elMpShareUrl.value = url;
+        renderRoomQR(url);
+        try {
+          const next = new URL(window.location.href);
+          next.searchParams.set('room', code);
+          window.history.replaceState({}, '', next.toString());
+        } catch (e) {}
+        renderRoster();
+      }
+
+      function createNameplateSprite() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 72;
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.minFilter = THREE.LinearFilter;
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(4.2, 1.2, 1);
+        sprite.position.set(0, 2.75, 0);
+        return { sprite, canvas, tex, lastText: '' };
+      }
+
+      function updateNameplate(np, name, colorCss, mode, trickText) {
+        const icon = mode === 'ski' ? '🎿' : mode === 'snowmobile' ? '🛵' : mode === 'gondola' ? '🚡' : '🥾';
+        const key = `${name}|${colorCss}|${icon}|${trickText || ''}`;
+        if (np.lastText === key) return;
+        np.lastText = key;
+
+        const ctx = np.canvas.getContext('2d');
+        ctx.clearRect(0, 0, 256, 72);
+
+        // Rounded pill background
+        ctx.fillStyle = 'rgba(10, 18, 32, 0.80)';
+        ctx.beginPath();
+        ctx.roundRect(14, 16, 228, 36, 18);
+        ctx.fill();
+        ctx.strokeStyle = colorCss;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Name + icon
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${icon} ${name}`, 128, 34);
+
+        // Live trick badge if airborne!
+        if (trickText) {
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 14px Segoe UI, sans-serif';
+          ctx.fillText(trickText.slice(0, 24), 128, 63);
+        }
+        np.tex.needsUpdate = true;
+      }
+
+      function createRemoteAvatar(id, colorIdx, name) {
+        const hex = PLAYER_COLORS[colorIdx % PLAYER_COLORS.length];
+        const css = PLAYER_CSS[colorIdx % PLAYER_CSS.length];
+
+        const root = new THREE.Group();
+        const body = new THREE.Group();
+        root.add(body);
+
+        const jacketMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.5 });
+        const pantsMat  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+        const helmetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+        const visorMat  = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.15, metalness: 0.8 });
+        const skiMat    = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.35, metalness: 0.25 });
+
+        const skiGroup = new THREE.Group();
+        [-0.24, 0.24].forEach(sx => {
+          const ski = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 1.95), skiMat);
+          ski.position.set(sx, 0.04, 0.05);
+          ski.castShadow = true;
+          skiGroup.add(ski);
+        });
+        body.add(skiGroup);
+
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.68, 0.2), pantsMat);
+        legL.position.set(-0.22, 0.38, 0);
+        const legR = legL.clone(); legR.position.x = 0.22;
+        body.add(legL, legR);
+
+        const upper = new THREE.Group();
+        upper.position.y = 0.72;
+        body.add(upper);
+
+        const backSkis = new THREE.Group();
+        [-0.14, 0.14].forEach((bx, bi) => {
+          const bs = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.45, 0.04), skiMat);
+          bs.position.set(bx, 0.45, -0.30);
+          bs.rotation.z = bi === 0 ? 0.12 : -0.12;
+          backSkis.add(bs);
+        });
+        upper.add(backSkis);
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.34), jacketMat);
+        torso.position.y = 0.34;
+        torso.castShadow = true;
+        upper.add(torso);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), helmetMat);
+        head.position.set(0, 0.88, 0.04);
+        upper.add(head);
+
+        const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.16), visorMat);
+        goggles.position.set(0, 0.88, 0.21);
+        upper.add(goggles);
+
+        const motoBuilt = buildSnowmobileMesh(hex);
+        motoBuilt.group.visible = false;
+        scene.add(motoBuilt.group);
+
+        const nameplate = createNameplateSprite();
+        root.add(nameplate.sprite);
+        updateNameplate(nameplate, name, css, 'foot', '');
+
+        scene.add(root);
+
+        return {
+          id,
+          name,
+          colorIdx,
+          root,
+          body,
+          upper,
+          skiGroup,
+          backSkis,
+          legL,
+          legR,
+          moto: motoBuilt,
+          nameplate,
+          pos: new THREE.Vector3(0, 20, 1898),
+          targetPos: new THREE.Vector3(0, 20, 1898),
+          yaw: Math.PI, targetYaw: Math.PI,
+          pitch: 0, targetPitch: 0,
+          roll: 0, targetRoll: 0,
+          lean: 0, targetLean: 0,
+          crouch: 0,
+          mode: 'foot',
+          state: 'ground',
+          speed: 0,
+          score: 0,
+          trick: '',
+          walkPhase: 0,
+          motoSteer: 0,
+          lastSeen: performance.now(),
+          initialized: false
+        };
+      }
+
+      function removeRemoteAvatar(id) {
+        const av = mp.remotes.get(id);
+        if (!av) return;
+        scene.remove(av.root);
+        scene.remove(av.moto.group);
+        av.nameplate.tex.dispose();
+        mp.remotes.delete(id);
+      }
+
+      function clearAllRemotes() {
+        for (const id of Array.from(mp.remotes.keys())) removeRemoteAvatar(id);
+      }
+
+      function buildLocalStatePacket() {
+        const trk = (player.mode === 'ski' && player.state === 'air') ? computeTrickLabelAndPoints().label : '';
+        return {
+          id: mp.myId,
+          name: mp.myName,
+          ci: mp.myColorIdx,
+          x: Math.round(player.pos.x * 100) / 100,
+          y: Math.round(player.pos.y * 100) / 100,
+          z: Math.round(player.pos.z * 100) / 100,
+          yaw: Math.round(player.yaw * 1000) / 1000,
+          p: Math.round(player.airPitch * 1000) / 1000,
+          r: Math.round(player.airRoll * 1000) / 1000,
+          ln: Math.round(player.carveLean * 100) / 100,
+          cr: Math.round(player.crouch * 100) / 100,
+          m: player.mode,
+          st: player.state,
+          spd: Math.round(player.vel.length() * 3.6),
+          sc: player.totalScore,
+          trk,
+          wp: Math.round(player.walkPhase * 100) / 100,
+          ms: player.moto ? Math.round(player.moto.steerVis * 100) / 100 : 0
+        };
+      }
+
+      function applyRemoteState(s) {
+        if (!s || !s.id || s.id === mp.myId) return;
+        let av = mp.remotes.get(s.id);
+        if (!av) {
+          av = createRemoteAvatar(s.id, s.ci || 1, s.name || 'Ami');
+          mp.remotes.set(s.id, av);
+          renderRoster();
+        }
+        av.name = s.name || av.name;
+        av.targetPos.set(s.x, s.y, s.z);
+        if (!av.initialized) {
+          av.pos.copy(av.targetPos);
+          av.yaw = s.yaw;
+          av.initialized = true;
+        }
+        av.targetYaw = s.yaw;
+        av.targetPitch = s.p || 0;
+        av.targetRoll = s.r || 0;
+        av.targetLean = s.ln || 0;
+        av.crouch = s.cr || 0;
+        av.mode = s.m || 'foot';
+        av.state = s.st || 'ground';
+        av.speed = s.spd || 0;
+        av.score = s.sc || 0;
+        av.trick = s.trk || '';
+        av.walkPhase = s.wp || 0;
+        av.motoSteer = s.ms || 0;
+        av.lastSeen = performance.now();
+        updateNameplate(av.nameplate, av.name, PLAYER_CSS[av.colorIdx % PLAYER_CSS.length], av.mode, av.trick);
+      }
+
+      function teleportToFriend(id) {
+        const av = mp.remotes.get(id);
+        if (!av) return;
+        if (player.mode === 'snowmobile' && player.moto) { player.moto.vel.set(0, 0, 0); player.moto = null; }
+        player.cabin = null;
+        player.mode = av.mode === 'ski' ? 'ski' : 'foot';
+        player.state = 'ground';
+        const tx = av.pos.x + 2.5, tz = av.pos.z + 2.5;
+        player.pos.set(tx, getSurfaceHeight(tx, tz) + 0.1, tz);
+        player.vel.set(0, 0, 0);
+        player.yaw = av.yaw;
+        resetTrickState();
+        updateModeUI();
+        showToast(`Téléporté près de ${av.name} !`, 'info');
+      }
+
+      function renderRoster() {
+        const totalCount = 1 + mp.remotes.size;
+        elBtnMulti.textContent = mp.role === 'solo' ? `👥 Multi (1/${MAX_PLAYERS})` : `👥 ${mp.roomCode} (${totalCount}/${MAX_PLAYERS})`;
+        elBtnMulti.classList.toggle('active', mp.role !== 'solo');
+        elMpCount.textContent = `${totalCount} / ${MAX_PLAYERS} joueurs`;
+
+        elMpRoster.innerHTML = '';
+        // Local player row
+        const myRow = document.createElement('div');
+        myRow.className = 'mp-player-row';
+        myRow.innerHTML = `
+          <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+            <span class="mp-dot" style="background:${PLAYER_CSS[mp.myColorIdx]}"></span>
+            <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${mp.myName}</strong>
+            <span style="opacity:0.6;font-size:10px;">(Toi${mp.role === 'host' ? ' · Hôte' : ''})</span>
+          </div>
+          <span style="font-size:10.5px;opacity:0.8;">${player.totalScore} pts</span>
+        `;
+        elMpRoster.appendChild(myRow);
+
+        // Remote players
+        mp.remotes.forEach((av) => {
+          const row = document.createElement('div');
+          row.className = 'mp-player-row';
+          const zone = getZoneName(av.pos.x, av.pos.z).split('·')[0].trim();
+          row.innerHTML = `
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <span class="mp-dot" style="background:${PLAYER_CSS[av.colorIdx % PLAYER_CSS.length]}"></span>
+              <div style="min-width:0;">
+                <div style="font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${av.name}</div>
+                <div style="font-size:9.5px;opacity:0.65;">${zone} · ${av.score} pts</div>
+              </div>
+            </div>
+            <button class="mp-tp-btn" data-tp="${av.id}" title="Se téléporter vers ${av.name}">TP</button>
+          `;
+          row.querySelector('[data-tp]').addEventListener('click', (e) => {
+            teleportToFriend(av.id);
+            e.target.blur();
+          });
+          elMpRoster.appendChild(row);
+        });
+      }
+
+      function leaveRoom(silent = false) {
+        if (mp.hostConn) { try { mp.hostConn.close(); } catch (e) {} mp.hostConn = null; }
+        mp.guestConns.forEach(entry => { try { entry.conn.close(); } catch (e) {} });
+        mp.guestConns.clear();
+        if (mp.peer) { try { mp.peer.destroy(); } catch (e) {} mp.peer = null; }
+        clearAllRemotes();
+        mp.role = 'solo';
+        mp.roomCode = '';
+        mp.myId = 'local';
+        setMyColorIndex(0);
+        elMpLobbyView.style.display = 'flex';
+        elMpRoomView.style.display = 'none';
+        if (!silent) setMpStatus('Mode solo — Crée un salon ou rejoins un ami');
+        try {
+          const clean = new URL(window.location.href);
+          clean.searchParams.delete('room');
+          window.history.replaceState({}, '', clean.toString());
+        } catch (e) {}
+        renderRoster();
+      }
+
+      function allocateColorIndex() {
+        const used = new Set([mp.myColorIdx]);
+        mp.guestConns.forEach(e => used.add(e.colorIdx));
+        for (let i = 0; i < PLAYER_COLORS.length; i++) {
+          if (!used.has(i)) return i;
+        }
+        return mp.guestConns.size % PLAYER_COLORS.length;
+      }
+
+      function hostRoom() {
+        if (typeof window.Peer !== 'function') {
+          setMpStatus('PeerJS non chargé (vérifie ta connexion internet).', 'err');
+          return;
+        }
+        leaveRoom(true);
+        const randNum = Math.floor(1000 + Math.random() * 9000);
+        const code = 'PSV-' + randNum;
+        const peerId = roomCodeToPeerId(code);
+        setMpStatus(`Création du salon ${code}…`);
+
+        const peer = new window.Peer(peerId, { debug: 1 });
+        mp.peer = peer;
+
+        peer.on('open', (id) => {
+          mp.role = 'host';
+          mp.roomCode = code;
+          mp.myId = id;
+          setMyColorIndex(0);
+          setMpStatus(`Salon ouvert : ${code} (Hôte · max ${MAX_PLAYERS} joueurs)`, 'ok');
+          showRoomUI(code);
+          showToast(`Salon ${code} créé ! Partage le lien ou QR`, 'good');
+        });
+
+        peer.on('connection', (conn) => {
+          conn.on('open', () => {
+            if (1 + mp.guestConns.size >= MAX_PLAYERS) {
+              conn.send({ type: 'full', max: MAX_PLAYERS });
+              setTimeout(() => conn.close(), 250);
+              return;
+            }
+            const colorIdx = allocateColorIndex();
+            mp.guestConns.set(conn.peer, { conn, colorIdx, state: null });
+            conn.send({ type: 'welcome', yourId: conn.peer, yourColor: colorIdx, roomCode: mp.roomCode });
+            showToast(`Un joueur a rejoint le salon ! (${1 + mp.guestConns.size}/${MAX_PLAYERS})`, 'info');
+            renderRoster();
+          });
+
+          conn.on('data', (msg) => {
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'state' && msg.s) {
+              const entry = mp.guestConns.get(conn.peer);
+              if (entry) {
+                msg.s.id = conn.peer;
+                msg.s.ci = entry.colorIdx;
+                entry.state = msg.s;
+                applyRemoteState(msg.s);
+              }
+            }
+          });
+
+          const onDrop = () => {
+            if (mp.guestConns.has(conn.peer)) {
+              mp.guestConns.delete(conn.peer);
+              removeRemoteAvatar(conn.peer);
+              renderRoster();
+            }
+          };
+          conn.on('close', onDrop);
+          conn.on('error', onDrop);
+        });
+
+        peer.on('error', (err) => {
+          setMpStatus(`Erreur P2P : ${err.type || err.message}`, 'err');
+        });
+      }
+
+      function joinRoom(rawCode) {
+        if (typeof window.Peer !== 'function') {
+          setMpStatus('PeerJS non chargé (vérifie ta connexion internet).', 'err');
+          return;
+        }
+        const code = normalizeRoomCode(rawCode);
+        if (!code) { setMpStatus('Entre un code de salon valide (ex: PSV-4829).', 'err'); return; }
+
+        leaveRoom(true);
+        const hostId = roomCodeToPeerId(code);
+        setMpStatus(`Connexion au salon ${code}…`);
+        elMpCodeInput.value = code;
+
+        const peer = new window.Peer(undefined, { debug: 1 });
+        mp.peer = peer;
+
+        peer.on('open', (myId) => {
+          mp.myId = myId;
+          const conn = peer.connect(hostId, { reliable: false });
+          mp.hostConn = conn;
+
+          conn.on('open', () => {
+            mp.role = 'guest';
+            mp.roomCode = code;
+            setMpStatus(`Connecté au salon ${code} !`, 'ok');
+            showRoomUI(code);
+            showToast(`Connecté au salon ${code} !`, 'good');
+          });
+
+          conn.on('data', (msg) => {
+            if (!msg || typeof msg !== 'object') return;
+            if (msg.type === 'full') {
+              leaveRoom(true);
+              setMpStatus(`Salon ${code} plein (${msg.max}/${msg.max} joueurs max).`, 'err');
+              showToast('Salon plein (6/6) !', 'fail');
+              return;
+            }
+            if (msg.type === 'welcome') {
+              mp.myId = msg.yourId || mp.myId;
+              setMyColorIndex(msg.yourColor || 1);
+              renderRoster();
+              return;
+            }
+            if (msg.type === 'world' && Array.isArray(msg.players)) {
+              const activeIds = new Set();
+              for (let i = 0; i < msg.players.length; i++) {
+                const s = msg.players[i];
+                if (s.id === mp.myId) continue;
+                activeIds.add(s.id);
+                applyRemoteState(s);
+              }
+              // Remove players who left
+              for (const id of Array.from(mp.remotes.keys())) {
+                if (!activeIds.has(id)) { removeRemoteAvatar(id); renderRoster(); }
+              }
+              // Gentle sync of gondola lift phases so everyone shares the exact same Egg Cabins!
+              if (Array.isArray(msg.liftT) && player.mode !== 'gondola') {
+                for (let l = 0; l < Math.min(msg.liftT.length, gondolaLifts.length); l++) {
+                  const lf = gondolaLifts[l];
+                  if (lf.cabins.length > 0) {
+                    const baseT = msg.liftT[l];
+                    for (let c = 0; c < lf.cabins.length; c++) {
+                      const target = (baseT + c / lf.cabins.length) % 1;
+                      let diff = target - lf.cabins[c].t;
+                      if (diff > 0.5) diff -= 1;
+                      if (diff < -0.5) diff += 1;
+                      lf.cabins[c].t = (lf.cabins[c].t + diff * 0.25 + 1) % 1;
+                    }
+                  }
+                }
+              }
+            }
+          });
+
+          conn.on('close', () => {
+            if (mp.role === 'guest') {
+              leaveRoom(true);
+              setMpStatus(`L'hôte du salon ${code} s'est déconnecté.`, 'err');
+              showToast('Salon fermé par l\'hôte', 'fail');
+            }
+          });
+        });
+
+        peer.on('error', (err) => {
+          leaveRoom(true);
+          const msg = err.type === 'peer-unavailable'
+            ? `Salon ${code} introuvable (vérifie le code ou si l'hôte est en ligne).`
+            : `Erreur P2P : ${err.type || err.message}`;
+          setMpStatus(msg, 'err');
+        });
+      }
+
+      function stepMultiplayer(dt) {
+        if (mp.role === 'solo') return;
+
+        mp.sendAccum += dt;
+        if (mp.sendAccum >= 0.05) { // 20 Hz P2P state sync
+          mp.sendAccum = 0;
+          const myState = buildLocalStatePacket();
+
+          if (mp.role === 'host') {
+            const allPlayers = [myState];
+            mp.guestConns.forEach(entry => { if (entry.state) allPlayers.push(entry.state); });
+            const liftT = gondolaLifts.map(lf => lf.cabins.length ? lf.cabins[0].t : 0);
+            const packet = { type: 'world', players: allPlayers, liftT };
+            mp.guestConns.forEach(entry => {
+              if (entry.conn.open) { try { entry.conn.send(packet); } catch (e) {} }
+            });
+          } else if (mp.role === 'guest' && mp.hostConn && mp.hostConn.open) {
+            try { mp.hostConn.send({ type: 'state', s: myState }); } catch (e) {}
+          }
+        }
+
+        // Refresh roster scores/sectors smoothly every 1.2s
+        mp.rosterTimer += dt;
+        if (mp.rosterTimer >= 1.2) {
+          mp.rosterTimer = 0;
+          if (elMultiPanel.classList.contains('open')) renderRoster();
+        }
+      }
+
+      const _remNormal = new THREE.Vector3();
+      const _remSlopeQ = new THREE.Quaternion();
+      const _remYawQ   = new THREE.Quaternion();
+      const _remTargetQ = new THREE.Quaternion();
+      const _remEuler  = new THREE.Euler(0, 0, 0, 'YXZ');
+
+      function updateRemoteAvatars(dt) {
+        const lerpPos = Math.min(1, dt * 13);
+        const lerpRot = Math.min(1, dt * 14);
+
+        mp.remotes.forEach(av => {
+          av.pos.lerp(av.targetPos, lerpPos);
+          // Shortest-angle yaw interpolation
+          let dy = ((av.targetYaw - av.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+          if (dy < -Math.PI) dy += Math.PI * 2;
+          av.yaw += dy * lerpRot;
+          av.pitch = THREE.MathUtils.lerp(av.pitch, av.targetPitch, lerpRot);
+          av.roll  = THREE.MathUtils.lerp(av.roll, av.targetRoll, lerpRot);
+          av.lean  = THREE.MathUtils.lerp(av.lean, av.targetLean, lerpRot);
+
+          const isSki  = av.mode === 'ski';
+          const isMoto = av.mode === 'snowmobile';
+          const isGond = av.mode === 'gondola';
+
+          av.root.visible = !isGond;
+          av.skiGroup.visible = isSki;
+          av.backSkis.visible = !isSki;
+          av.moto.group.visible = isMoto;
+
+          // Scale nameplate slightly with camera distance so friends stay readable across the massif!
+          const camDist = camera.position.distanceTo(av.pos);
+          const npScale = clamp(1.0 + camDist * 0.012, 1.0, 5.5);
+          av.nameplate.sprite.scale.set(4.2 * npScale, 1.2 * npScale, 1);
+          av.nameplate.sprite.position.y = 2.6 + npScale * 0.35;
+
+          if (isMoto) {
+            av.moto.group.position.copy(av.pos);
+            getSurfaceNormal(av.pos.x, av.pos.z, _remNormal);
+            _remSlopeQ.setFromUnitVectors(_upVec, _remNormal);
+            _remYawQ.setFromAxisAngle(_upVec, av.yaw);
+            _remTargetQ.multiplyQuaternions(_remSlopeQ, _remYawQ);
+            av.moto.group.quaternion.slerp(_remTargetQ, lerpRot);
+            av.moto.skiPivotL.rotation.y = av.motoSteer;
+            av.moto.skiPivotR.rotation.y = av.motoSteer;
+
+            av.root.position.copy(av.moto.group.position);
+            av.root.quaternion.copy(av.moto.group.quaternion);
+            av.root.translateY(0.45);
+            av.root.translateZ(-0.35);
+            av.body.rotation.set(0, 0, -av.motoSteer * 0.3);
+            av.legL.rotation.x = -0.35; av.legR.rotation.x = -0.35;
+          } else if (av.mode === 'foot') {
+            av.root.position.copy(av.pos);
+            _remYawQ.setFromAxisAngle(_upVec, av.yaw);
+            av.root.quaternion.slerp(_remYawQ, lerpRot);
+            av.body.rotation.set(0, 0, 0);
+            const sw = av.speed > 1 ? Math.sin(av.walkPhase) * 0.55 : 0;
+            av.legL.rotation.x = sw; av.legR.rotation.x = -sw;
+            av.upper.position.y = 0.72;
+            av.upper.rotation.x = 0.05;
+          } else {
+            // Ski mode
+            av.root.position.copy(av.pos);
+            av.legL.rotation.x = 0; av.legR.rotation.x = 0;
+            if (av.state === 'ground') {
+              getSurfaceNormal(av.pos.x, av.pos.z, _remNormal);
+              _remSlopeQ.setFromUnitVectors(_upVec, _remNormal);
+              _remYawQ.setFromAxisAngle(_upVec, av.yaw);
+              _remTargetQ.multiplyQuaternions(_remSlopeQ, _remYawQ);
+              av.root.quaternion.slerp(_remTargetQ, lerpRot);
+              av.body.rotation.set(0, 0, av.lean);
+            } else {
+              _remEuler.set(av.pitch, av.yaw, av.roll, 'YXZ');
+              _remTargetQ.setFromEuler(_remEuler);
+              av.root.quaternion.slerp(_remTargetQ, lerpRot);
+              av.body.rotation.set(0, 0, 0);
+            }
+            av.upper.position.y = 0.72 - av.crouch * 0.25;
+            av.upper.rotation.x = av.crouch * 0.5;
+          }
+        });
+      }
+
+      // Bind Multiplayer UI buttons
+      document.getElementById('btn-mp-host').addEventListener('click', (e) => { hostRoom(); e.target.blur(); });
+      document.getElementById('btn-mp-join').addEventListener('click', (e) => { joinRoom(elMpCodeInput.value); e.target.blur(); });
+      elMpCodeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(elMpCodeInput.value); });
+      document.getElementById('btn-mp-leave').addEventListener('click', (e) => { leaveRoom(false); e.target.blur(); });
+      document.getElementById('btn-mp-copy').addEventListener('click', async (e) => {
+        try {
+          await navigator.clipboard.writeText(elMpShareUrl.value);
+          showToast('Lien du salon copié !', 'good');
+        } catch (err) {
+          elMpShareUrl.select();
+          document.execCommand('copy');
+          showToast('Lien copié !', 'good');
+        }
+        e.target.blur();
+      });
+
+      // ============================================================
+      // 17. LOAD BLENDER GLB MAP (assets/mountain.glb) + START LOOP
       // ============================================================
       function initMapMetadata(meta) {
         if (!meta) return;
@@ -2659,6 +3510,13 @@
         camPosSmooth.set(player.pos.x, player.pos.y + 4.5, player.pos.z + 9);
         camLookSmooth.set(player.pos.x, player.pos.y + 2.5, player.pos.z - 15);
 
+        // Auto-join multiplayer room if opened via shared link or QR code (?room=PSV-XXXX)!
+        const urlRoom = new URLSearchParams(window.location.search).get('room');
+        if (urlRoom) {
+          elMultiPanel.classList.add('open');
+          setTimeout(() => joinRoom(urlRoom), 450);
+        }
+
         let lastTime = performance.now();
         function animate(now) {
           requestAnimationFrame(animate);
@@ -2678,6 +3536,8 @@
             else stepSki(subDt, inp);
           }
 
+          stepMultiplayer(dt);
+          updateRemoteAvatars(dt);
           updateParticles(dt);
           updateVisuals(dt);
           renderer.render(scene, camera);
