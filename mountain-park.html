@@ -993,7 +993,10 @@
         root.traverse(obj => {
           if (!obj.isMesh) return;
           const name = obj.name || '';
-          const isTerrain = (name === 'Mountain_Terrain') || (name.startsWith('Kicker_') && !name.includes('_Lip') && !name.includes('_Flag') && !name.includes('_Pole'));
+          const isTerrain = (name === 'Mountain_Terrain')
+            || (name === 'Mountain_Roads_Deck')
+            || (name === 'Mountain_Roads_Embankment')
+            || (name.startsWith('Kicker_') && !name.includes('_Lip') && !name.includes('_Flag') && !name.includes('_Pole'));
           if (!isTerrain) return;
 
           const geo = obj.geometry;
@@ -1440,15 +1443,15 @@
           });
         });
 
-        // Add 6 Street Sport Road Motorbikes (250 km/h!) along the mountain road:
+        // Add 6 Street Sport Road Motorbikes (250 km/h!) along the clean mountain road:
         // 2 at Station 1800, 2 at PSV 1400, 2 at Vallouise Village!
         const bikeConfigs = [
-          { x: 112,  z: -480, yaw: 0.75,  color: 0xdc2626 }, // Station 1800 (Ducati Red)
-          { x: 106,  z: -480, yaw: 0.75,  color: 0x22c55e }, // Station 1800 (Kawasaki Green)
-          { x: 1412, z: 525,  yaw: 0.40,  color: 0x2563eb }, // PSV 1400 (Yamaha Blue)
-          { x: 1418, z: 525,  yaw: 0.40,  color: 0xf59e0b }, // PSV 1400 (Gold/Black)
-          { x: 626,  z: 2708, yaw: 3.10,  color: 0xdc2626 }, // Vallouise Village (Red)
-          { x: 620,  z: 2708, yaw: 3.10,  color: 0x2563eb }, // Vallouise Village (Blue)
+          { x: 114,  z: -482, yaw: 0.75,  color: 0xdc2626 }, // Station 1800 (Ducati Red)
+          { x: 108,  z: -482, yaw: 0.75,  color: 0x22c55e }, // Station 1800 (Kawasaki Green)
+          { x: 1430, z: 558,  yaw: 0.40,  color: 0x2563eb }, // PSV 1400 (Yamaha Blue)
+          { x: 1436, z: 560,  yaw: 0.40,  color: 0xf59e0b }, // PSV 1400 (Gold/Black)
+          { x: 626,  z: 2704, yaw: 3.10,  color: 0xdc2626 }, // Vallouise Village (Red)
+          { x: 621,  z: 2704, yaw: 3.10,  color: 0x2563eb }, // Vallouise Village (Blue)
         ];
         bikeConfigs.forEach((cfg) => {
           const built = buildRoadBikeMesh(cfg.color);
@@ -2102,7 +2105,7 @@
           player.state = 'ground';
           resetTrickState();
           playOneShot('click');
-          showToast(m.kind === 'bike' ? '🏍️ Moto Route 250 km/h ! (Shift = Turbo)' : '🛵 Motoneige 2 places ! (Shift = Turbo 170 km/h)', 'info');
+          showToast(m.kind === 'bike' ? '🏍️ Moto Route 250 km/h ! (Z/↑ = 250 · Shift = Boost)' : '🛵 Motoneige 2 places ! (Shift = Turbo 170 km/h)', 'info');
           updateModeUI();
           return;
         }
@@ -2549,13 +2552,13 @@
           _vTan.copy(player.vel).addScaledVector(_normal, -vInto);
           const vTanMag = _vTan.length();
 
-          // Newtonian forces: Sport road bike (250 km/h Turbo / 175 km/h normal) or Snowmobile (170 / 120 km/h)!
+          // Newtonian forces: Sport road bike hits full 250 km/h (69.5 m/s) on normal throttle (Shift = Super Boost accel)!
           _force.set(0, -vehMass * tuning.gravity, 0);
           _force.addScaledVector(_normal, -_force.dot(_normal));
 
-          const maxSpd = isBike ? (inp.shift ? 69.5 : 48.6) : (inp.shift ? 47.3 : 33.4);
-          const driveForce = isBike ? (inp.shift ? 11200.0 : 7200.0) : (inp.shift ? 8600.0 : 5800.0);
-          const brakeForce = isBike ? -10800.0 : -5600.0;
+          const maxSpd = isBike ? 69.5 : (inp.shift ? 47.3 : 33.4);
+          const driveForce = isBike ? (inp.shift ? 4400.0 : 2900.0) : (inp.shift ? 8600.0 : 5800.0);
+          const brakeForce = isBike ? -5400.0 : -5600.0;
           const vFwdCur = _vTan.dot(_forward);
           if (throttle > 0 && vFwdCur < maxSpd) {
             _force.addScaledVector(_forward, driveForce);
@@ -2570,8 +2573,8 @@
           // Tire / track rolling resistance & aero drag tuned so top speed hits 250 km/h (bike) or 170 km/h (moto) cleanly
           if (vTanMag > 0.05) {
             _vHat.copy(_vTan).divideScalar(vTanMag);
-            const cdA = isBike ? 0.30 : 0.44;
-            const rollDrag = isBike ? 150.0 : 220.0;
+            const cdA = isBike ? 0.26 : 0.44;
+            const rollDrag = isBike ? 130.0 : 220.0;
             const fDrag = 0.5 * AIR_DENSITY * cdA * vTanMag * vTanMag + rollDrag * Math.tanh(vTanMag / 0.8);
             _force.addScaledVector(_vHat, -fDrag);
           }
@@ -3214,7 +3217,7 @@
         if (player.mode === 'gondola') stText = 'TÉLÉCABINE';
         else if (player.mode === 'snowmobile') {
           const isBike = (player.moto && player.moto.kind === 'bike');
-          stText = player.state === 'air' ? 'SAUT MOTO' : isBike ? (getInputs().shift ? 'TURBO 250' : 'MOTO ROUTE') : (getInputs().shift ? 'TURBO 170' : 'MOTONEIGE');
+          stText = player.state === 'air' ? 'SAUT MOTO' : isBike ? (getInputs().shift ? 'BOOST 250' : 'MOTO 250') : (getInputs().shift ? 'TURBO 170' : 'MOTONEIGE');
         }
         else if (player.mode === 'passenger') stText = 'PASSAGER';
         else if (player.mode === 'ski') {
@@ -4565,8 +4568,11 @@
           gltf.scene.traverse(obj => {
             if (obj.isMesh) {
               const nm = obj.name || '';
-              if (nm === 'Mountain_Terrain' || nm.startsWith('Kicker_')) {
+              if (nm === 'Mountain_Terrain' || nm === 'Mountain_Roads_Deck' || nm.startsWith('Kicker_')) {
                 obj.receiveShadow = true;
+              } else if (nm === 'Mountain_Roads_Lines') {
+                obj.castShadow = false;
+                obj.receiveShadow = false;
               } else {
                 obj.castShadow = true;
                 obj.receiveShadow = true;

@@ -83,11 +83,27 @@ def get_downhill_dir_xz(x, z):
 
 
 # ============================================================
-# SPATIAL HASHES FOR PISTES & ROADS
+# SPATIAL HASHES FOR PISTES & CLEAN DRIVABLE MOUNTAIN ROADS
 # ============================================================
 HASH_CELL = 45.0
 piste_buckets = {}
 road_buckets = {}
+
+DRIVABLE_ROAD_KINDS = {"primary", "secondary", "tertiary", "unclassified", "residential"}
+ROAD_WIDTH_BY_KIND = {
+    "primary": 10.0,
+    "secondary": 9.4,
+    "tertiary": 8.4,
+    "unclassified": 7.0,
+    "residential": 6.2,
+}
+ROAD_PRIORITY_Y = {
+    "primary": 0.04,
+    "secondary": 0.03,
+    "tertiary": 0.02,
+    "unclassified": 0.01,
+    "residential": 0.00,
+}
 
 for p in OSM["pistes"]:
     pts = p["pts"]
@@ -101,15 +117,99 @@ for p in OSM["pistes"]:
             for cz in range(int(math.floor((min(az, bz) - 26) / HASH_CELL)), int(math.floor((max(az, bz) + 26) / HASH_CELL)) + 1):
                 piste_buckets.setdefault((cx, cz), []).append(seg)
 
-for r in OSM.get("roads", []):
+
+def smoothstep(edge0, edge1, x):
+    t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def build_clean_road_polylines():
+    """Filter drivable roads, split cleanly at map bounds (zero cross-map bridges!),
+    resample every ~9m, and smooth interior elevations while pinning junctions."""
+    margin = 42.0
+    cleaned = []
+    for r in OSM.get("roads", []):
+        kind = r.get("kind", "unclassified")
+        if kind not in DRIVABLE_ROAD_KINDS:
+            continue
+        pts = r["pts"]
+        if len(pts) < 2:
+            continue
+
+        # 1) Split into strictly continuous in-bounds sub-polylines
+        sub_chains = []
+        cur = []
+        for px, pz in pts:
+            if X_MIN + margin < px < X_MAX - margin and Z_MIN + margin < pz < Z_MAX - margin:
+                if not cur or math.hypot(px - cur[-1][0], pz - cur[-1][1]) > 0.8:
+                    cur.append((px, pz))
+            else:
+                if len(cur) >= 2:
+                    sub_chains.append(cur)
+                cur = []
+        if len(cur) >= 2:
+            sub_chains.append(cur)
+
+        hw = ROAD_WIDTH_BY_KIND.get(kind, 6.4) * 0.5
+        y_prio = ROAD_PRIORITY_Y.get(kind, 0.0)
+
+        for chain in sub_chains:
+            # 2) Resample every <= 9.0m so roads hug the mountain smoothly
+            dense = []
+            for i in range(len(chain) - 1):
+                ax, az = chain[i]
+                bx, bz = chain[i + 1]
+                seg_len = math.hypot(bx - ax, bz - az)
+                steps = max(1, int(math.ceil(seg_len / 9.0)))
+                for s in range(steps):
+                    t = s / steps
+                    dense.append((ax + (bx - ax) * t, az + (bz - az) * t))
+            dense.append(chain[-1])
+            if len(dense) < 2:
+                continue
+
+            # 3) Gentle XY smoothing on interior vertices (keeps endpoints pinned so junctions match!)
+            for _ in range(1):
+                if len(dense) >= 3:
+                    nxt = [dense[0]]
+                    for i in range(1, len(dense) - 1):
+                        sx = dense[i - 1][0] * 0.2 + dense[i][0] * 0.6 + dense[i + 1][0] * 0.2
+                        sz = dense[i - 1][1] * 0.2 + dense[i][1] * 0.6 + dense[i + 1][1] * 0.2
+                        nxt.append((sx, sz))
+                    nxt.append(dense[-1])
+                    dense = nxt
+
+            # 4) Smooth deck elevation along road centerline (endpoints pinned to ground + 0.35m)
+            ys = [get_world_y(px, pz) + 0.35 + y_prio for px, pz in dense]
+            for _ in range(4):
+                if len(ys) >= 3:
+                    nys = [ys[0]]
+                    for i in range(1, len(ys) - 1):
+                        nys.append(ys[i - 1] * 0.25 + ys[i] * 0.50 + ys[i + 1] * 0.25)
+                    nys.append(ys[-1])
+                    ys = nys
+
+            cleaned.append({
+                "kind": kind,
+                "hw": hw,
+                "pts": [(dense[i][0], ys[i], dense[i][1]) for i in range(len(dense))]
+            })
+    return cleaned
+
+
+CLEAN_ROADS = build_clean_road_polylines()
+
+for r in CLEAN_ROADS:
     pts = r["pts"]
-    kind = r.get("kind", "unclassified")
+    hw = r["hw"]
+    kind = r["kind"]
+    pad = hw + 26.0
     for i in range(len(pts) - 1):
-        ax, az = pts[i]
-        bx, bz = pts[i + 1]
-        seg = (ax, az, bx, bz, kind)
-        for cx in range(int(math.floor((min(ax, bx) - 18) / HASH_CELL)), int(math.floor((max(ax, bx) + 18) / HASH_CELL)) + 1):
-            for cz in range(int(math.floor((min(az, bz) - 18) / HASH_CELL)), int(math.floor((max(az, bz) + 18) / HASH_CELL)) + 1):
+        ax, ay, az = pts[i]
+        bx, by, bz = pts[i + 1]
+        seg = (ax, ay, az, bx, by, bz, hw, kind)
+        for cx in range(int(math.floor((min(ax, bx) - pad) / HASH_CELL)), int(math.floor((max(ax, bx) + pad) / HASH_CELL)) + 1):
+            for cz in range(int(math.floor((min(az, bz) - pad) / HASH_CELL)), int(math.floor((max(az, bz) + pad) / HASH_CELL)) + 1):
                 road_buckets.setdefault((cx, cz), []).append(seg)
 
 
@@ -128,19 +228,26 @@ def nearest_piste_info(x, z):
     return math.sqrt(best_d2), best_diff, best_type
 
 
-def nearest_road_dist(x, z):
+def nearest_road_info(x, z):
+    """Returns (distance_to_centerline, road_half_width, interpolated_deck_y)."""
     segs = road_buckets.get((int(math.floor(x / HASH_CELL)), int(math.floor(z / HASH_CELL))))
     if not segs:
-        return 999.0
-    best_d2 = 1e12
-    for ax, az, bx, bz, _ in segs:
+        return 999.0, 0.0, 0.0
+    best_d2, best_hw, best_y = 1e12, 0.0, 0.0
+    for ax, ay, az, bx, by, bz, hw, _ in segs:
         dx, dz = bx - ax, bz - az
         l2 = dx * dx + dz * dz
         t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0.0, 1.0) if l2 > 1e-4 else 0.0
         d2 = (x - (ax + t * dx)) ** 2 + (z - (az + t * dz)) ** 2
         if d2 < best_d2:
             best_d2 = d2
-    return math.sqrt(best_d2)
+            best_hw = hw
+            best_y = ay + (by - ay) * t
+    return math.sqrt(best_d2), best_hw, best_y
+
+
+def nearest_road_dist(x, z):
+    return nearest_road_info(x, z)[0]
 
 
 # ============================================================
@@ -236,10 +343,10 @@ def create_empty(name, col, pos_g, extra_props=None):
 
 
 # ============================================================
-# 1. FULL 6.0 x 6.7 KM REAL IGN TERRAIN MESH
+# 1. FULL 6.0 x 6.7 KM REAL IGN TERRAIN MESH (CARVED UNDER ROADS!)
 # ============================================================
 def build_real_ign_terrain(col, mat_terrain):
-    seg_x, seg_z = 180, 180
+    seg_x, seg_z = 220, 220
     bm = bmesh.new()
     grid = []
     for iz in range(seg_z + 1):
@@ -248,6 +355,12 @@ def build_real_ign_terrain(col, mat_terrain):
         for ix in range(seg_x + 1):
             x = X_MIN + (ix / seg_x) * (X_MAX - X_MIN)
             y = get_world_y(x, z)
+            # Smoothly carve & bench terrain slightly below road decks so snow NEVER pokes through asphalt!
+            rdist, rhw, rdeck_y = nearest_road_info(x, z)
+            if rdist < rhw + 20.0:
+                w = 1.0 - smoothstep(rhw + 2.0, rhw + 20.0, rdist)
+                target_y = rdeck_y - 0.42
+                y = y * (1.0 - w) + target_y * w
             row.append(bm.verts.new(to_blender(x, y, z)))
         grid.append(row)
 
@@ -321,79 +434,122 @@ def build_real_ign_terrain(col, mat_terrain):
 
 
 # ============================================================
-# 2. REAL 3D MOUNTAIN ROADS RIBBON (1800 -> 1600 -> 1400 -> VALLOUISE!)
+# 2. REAL 3D MOUNTAIN ROADS (FLAT DECK + SOLID EMBANKMENTS + LANE LINES!)
 # ============================================================
 def build_real_mountain_roads(col_roads):
-    mat_asphalt = make_material("Mat_Alpine_Road", (0.24, 0.27, 0.32, 1.0), roughness=0.88)
-    bm = bmesh.new()
+    mat_asphalt = make_material("Mat_Alpine_Road", (0.20, 0.22, 0.26, 1.0), roughness=0.86)
+    mat_embank  = make_material("Mat_Road_Embankment", (0.38, 0.37, 0.36, 1.0), roughness=0.95)
+    mat_lines   = make_material("Mat_Road_Lines", (0.95, 0.96, 0.98, 1.0), roughness=0.55)
 
-    width_by_kind = {
-        "primary": 9.5,
-        "secondary": 8.5,
-        "tertiary": 7.8,
-        "unclassified": 6.4,
-        "residential": 5.5,
-        "living_street": 5.0,
-        "service": 4.4,
-    }
+    bm_deck = bmesh.new()
+    bm_emb  = bmesh.new()
+    bm_line = bmesh.new()
 
-    for r in OSM.get("roads", []):
+    for r in CLEAN_ROADS:
         pts = r["pts"]
-        hw = width_by_kind.get(r.get("kind", "unclassified"), 6.0) * 0.5
-        # Subdivide segments longer than 28m so the road ribbon hugs the real IGN terrain smoothly!
-        dense = []
-        for i in range(len(pts) - 1):
-            ax, az = pts[i]
-            bx, bz = pts[i + 1]
-            # Clip strictly inside terrain bounds
-            if not (X_MIN + 20 < ax < X_MAX - 20 and Z_MIN + 20 < az < Z_MAX - 20):
-                continue
-            if not (X_MIN + 20 < bx < X_MAX - 20 and Z_MIN + 20 < bz < Z_MAX - 20):
-                continue
-            seg_len = math.hypot(bx - ax, bz - az)
-            steps = max(1, int(seg_len / 26.0))
-            for s in range(steps):
-                t = s / steps
-                dense.append((ax + (bx - ax) * t, az + (bz - az) * t))
-        if len(pts) > 0:
-            ex, ez = pts[-1]
-            if X_MIN + 20 < ex < X_MAX - 20 and Z_MIN + 20 < ez < Z_MAX - 20:
-                dense.append((ex, ez))
-        if len(dense) < 2:
+        hw = r["hw"]
+        kind = r["kind"]
+        if len(pts) < 2:
             continue
 
-        prev_l = prev_r = None
-        for i, (px, pz) in enumerate(dense):
-            if i == 0:
-                dx, dz = dense[1][0] - px, dense[1][1] - pz
-            elif i == len(dense) - 1:
-                dx, dz = px - dense[i - 1][0], pz - dense[i - 1][1]
-            else:
-                dx, dz = dense[i + 1][0] - dense[i - 1][0], dense[i + 1][1] - dense[i - 1][1]
+        # Compute clean miter-clamped lateral normals at every cross-section
+        seg_normals = []
+        for i in range(len(pts) - 1):
+            dx = pts[i + 1][0] - pts[i][0]
+            dz = pts[i + 1][2] - pts[i][2]
             L = math.hypot(dx, dz)
             if L < 1e-4:
-                continue
-            nx, nz = -dz / L, dx / L
-            lx, lz = px + nx * hw, pz + nz * hw
-            rx, rz = px - nx * hw, pz - nz * hw
-            # Float slightly (+0.22m) above terrain so there is zero Z-fighting across 6km!
-            vl = bm.verts.new(to_blender(lx, get_world_y(lx, lz) + 0.22, lz))
-            vr = bm.verts.new(to_blender(rx, get_world_y(rx, rz) + 0.22, rz))
+                seg_normals.append((0.0, 1.0))
+            else:
+                seg_normals.append((-dz / L, dx / L))
+
+        prev_l = prev_r = None
+        prev_el = prev_er = prev_ol = prev_or = None
+        prev_cl = prev_cr = None
+        dash_acc = 0.0
+
+        for i, (px, py, pz) in enumerate(pts):
+            if i == 0:
+                nx, nz = seg_normals[0]
+                miter = 1.0
+            elif i == len(pts) - 1:
+                nx, nz = seg_normals[-1]
+                miter = 1.0
+            else:
+                n0x, n0z = seg_normals[i - 1]
+                n1x, n1z = seg_normals[i]
+                bx, bz = n0x + n1x, n0z + n1z
+                bl = math.hypot(bx, bz)
+                if bl < 1e-3:
+                    nx, nz, miter = n1x, n1z, 1.0
+                else:
+                    nx, nz = bx / bl, bz / bl
+                    dot = max(0.45, nx * n1x + nz * n1z)
+                    miter = min(1.35, 1.0 / dot)
+
+            eff_hw = hw * miter
+            lx, lz = px + nx * eff_hw, pz + nz * eff_hw
+            rx, rz = px - nx * eff_hw, pz - nz * eff_hw
+
+            # 1) FLAT horizontal asphalt deck (left and right at EXACT same py -> zero sideways tilt!)
+            vl = bm_deck.verts.new(to_blender(lx, py, lz))
+            vr = bm_deck.verts.new(to_blender(rx, py, rz))
             if prev_l is not None:
                 try:
-                    bm.faces.new((prev_l, prev_r, vr, vl))
+                    bm_deck.faces.new((prev_l, prev_r, vr, vl))
                 except ValueError:
                     pass
             prev_l, prev_r = vl, vr
 
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new("Mountain_Roads")
-    bm.to_mesh(mesh)
-    bm.free()
-    obj = bpy.data.objects.new("Mountain_Roads", mesh)
-    obj.data.materials.append(mat_asphalt)
-    link_obj(obj, col_roads)
-    return obj
+            # 2) Solid 3D Retaining Embankment / Sloped Shoulder anchored deep into mountain!
+            skirt_w = eff_hw + 4.4
+            olx, olz = px + nx * skirt_w, pz + nz * skirt_w
+            orx, orz = px - nx * skirt_w, pz - nz * skirt_w
+            oly = min(get_world_y(olx, olz) - 2.2, py - 5.2)
+            ory = min(get_world_y(orx, orz) - 2.2, py - 5.2)
+
+            el = bm_emb.verts.new(to_blender(lx, py - 0.02, lz))
+            er = bm_emb.verts.new(to_blender(rx, py - 0.02, rz))
+            ol = bm_emb.verts.new(to_blender(olx, oly, olz))
+            orv = bm_emb.verts.new(to_blender(orx, ory, orz))
+            if prev_el is not None:
+                try:
+                    bm_emb.faces.new((prev_ol, prev_el, el, ol))
+                    bm_emb.faces.new((prev_er, prev_or, orv, er))
+                except ValueError:
+                    pass
+            prev_el, prev_er, prev_ol, prev_or = el, er, ol, orv
+
+            # 3) Crisp dashed center line on major mountain roads (helps read hairpins at 250 km/h!)
+            if kind in ("primary", "secondary", "tertiary"):
+                if i > 0:
+                    dash_acc += math.hypot(px - pts[i - 1][0], pz - pts[i - 1][2])
+                clw = 0.14
+                cl = bm_line.verts.new(to_blender(px + nx * clw, py + 0.045, pz + nz * clw))
+                cr = bm_line.verts.new(to_blender(px - nx * clw, py + 0.045, pz - nz * clw))
+                if prev_cl is not None and (int(dash_acc / 9.0) % 2 == 0):
+                    try:
+                        bm_line.faces.new((prev_cl, prev_cr, cr, cl))
+                    except ValueError:
+                        pass
+                prev_cl, prev_cr = cl, cr
+
+    for mname, bm_src, mat in [
+        ("Mountain_Roads_Deck", bm_deck, mat_asphalt),
+        ("Mountain_Roads_Embankment", bm_emb, mat_embank),
+        ("Mountain_Roads_Lines", bm_line, mat_lines),
+    ]:
+        bm_src.normal_update()
+        for f in bm_src.faces:
+            if f.normal.z < 0.0:
+                f.normal_flip()
+        mesh = bpy.data.meshes.new(mname)
+        bm_src.to_mesh(mesh)
+        bm_src.free()
+        obj = bpy.data.objects.new(mname, mesh)
+        obj.data.materials.append(mat)
+        link_obj(obj, col_roads)
+    print(f"      Built {len(CLEAN_ROADS)} clean flat-deck drivable mountain roads with solid embankments")
 
 
 # ============================================================
@@ -648,29 +804,34 @@ def build_villages_and_forest(col_props):
     obstacles = []
     bm_walls, bm_roofs = bmesh.new(), bmesh.new()
 
-    # Keep Snowmobile pads & spawn plazas clear of buildings!
+    # Keep Snowmobile/Bike pads & spawn plazas clear of buildings!
     clear_zones = [
-        (132.0, -482.0, 26.0),  # Station 1800 Motos Pad
-        (638.0, 2710.0, 28.0),  # Vallouise Village Plaza + Motos Pad
+        (132.0, -482.0, 28.0),  # Station 1800 Motos Pad
+        (638.0, 2710.0, 30.0),  # Vallouise Village Plaza + Motos Pad
         (1387.0, 508.0, 28.0),  # PSV 1400 Les Pres Lift
+        (1432.0, 559.0, 24.0),  # PSV 1400 Road Bike Pad
         (446.0, -320.0, 24.0),  # Station 1600
     ]
 
     # Sample up to 480 real OSM buildings cleanly distributed across Vallouise, Le Puy, Les Alberts, 1400, 1600, 1800!
     raw_b = OSM.get("buildings", [])
-    step = max(1, len(raw_b) // 480)
+    step = max(1, len(raw_b) // 560)
     placed = []
     for idx in range(0, len(raw_b), step):
+        if len(placed) >= 480:
+            break
         bx, bz, bw, bd = raw_b[idx]
         if not (X_MIN + 60 < bx < X_MAX - 60 and Z_MIN + 60 < bz < Z_MAX - 60):
             continue
         if any(math.hypot(bx - cx, bz - cz) < cr for cx, cz, cr in clear_zones):
             continue
         # Avoid overlapping buildings too tightly
-        if any(abs(bx - px) < 9.0 and abs(bz - pz) < 9.0 for px, pz in placed):
+        b_rad = math.hypot(bw, bd) * 0.5
+        if any(math.hypot(bx - px, bz - pz) < (b_rad + pr + 2.5) for px, pz, pr in placed):
             continue
-        # Don't place directly on top of a road!
-        if nearest_road_dist(bx, bz) < 5.0:
+        # STRICT road clearance: account for full building radius + road half-width + embankment/sidewalk!
+        rdist, rhw, _ = nearest_road_info(bx, bz)
+        if rdist < (b_rad + rhw + 5.5):
             continue
 
         by = get_world_y(bx, bz)
@@ -679,7 +840,7 @@ def build_villages_and_forest(col_props):
         bmesh.ops.create_cube(bm_walls, size=1.0, matrix=mx_w)
         mx_r = Matrix.Translation(to_blender(bx, by + bh + bh * 0.25, bz)) @ Matrix.Rotation(math.pi / 4.0, 4, 'Z')
         bmesh.ops.create_cone(bm_roofs, cap_ends=True, segments=4, radius1=max(bw, bd) * 0.76, radius2=0.0, depth=bh * 0.55, matrix=mx_r)
-        placed.append((bx, bz))
+        placed.append((bx, bz, b_rad))
         obstacles.append({"x": round(bx, 1), "z": round(bz, 1), "r": round(max(bw, bd) * 0.52, 1), "type": "chalet"})
 
     for mname, bm_src, mat in [("Villages_OSM_Walls", bm_walls, mat_walls), ("Villages_OSM_Roofs", bm_roofs, mat_roof)]:
@@ -733,7 +894,7 @@ def build_villages_and_forest(col_props):
             continue
         if nearest_road_dist(x, z) < 20.0:
             continue
-        if any(abs(x - px) < 22.0 and abs(z - pz) < 22.0 for px, pz in placed):
+        if any(abs(x - px) < 22.0 and abs(z - pz) < 22.0 for px, pz, _ in placed):
             continue
 
         s = 1.05 + rand() * 1.25
