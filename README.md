@@ -1,48 +1,43 @@
-# 🎿 Pentu — Puy-Saint-Vincent (1400–2700 m)
+# 🎿 Pentu — Puy-Saint-Vincent 1:1 (IGN RGE ALTI + OSM)
 
-Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), basé sur le massif de **Puy-Saint-Vincent** (Hautes-Alpes / Écrins) modélisé en formes primitives dans **Blender**, avec **2 télécabines (les œufs)**, **4 motoneiges**, **mode à pied** et **physique newtonienne**.
+Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), reconstruit à l'**échelle réelle 1:1** (~4,4 km × 4,4 km, vraies altitudes **1400 m → 2749 m**) depuis les données officielles **IGN RGE ALTI** et **OpenStreetMap**, modélisé dans **Blender**, avec **multijoueur P2P (max 6 joueurs)**, **7 vraies remontées mécaniques**, **motoneiges 2 places à 170 km/h** à la station 1800, **mode passager** et **mode à pied**.
 
 ## ▶️ Jouer en ligne
 
-👉 **[Lancer Pentu — Puy-Saint-Vincent](https://cyran02bergerac.github.io/pentu/)**
+👉 **[Lancer Pentu — Puy-Saint-Vincent 1:1](https://cyran02bergerac.github.io/pentu/)**
 
 *(Lien direct : [`mountain-park.html`](https://cyran02bergerac.github.io/pentu/mountain-park.html))*
 
 ## 👥 Multijoueur Peer-to-Peer (jusqu'à 6 joueurs)
 
-- Clique sur **`👥 Multi (1/6)`** en haut à droite → **`+ Créer un salon (Max 6)`**.
-- Partage le **lien d'invitation** (`?room=PSV-XXXX`) ou fais scanner le **QR Code** affiché : tes amis rejoignent directement ta session en WebRTC P2P sans serveur !
-- Jusqu'à **6 joueurs simultanés** avec couleurs de veste distinctes, pseudos flottants, synchro des motoneiges/tricks/télécabines et bouton **`TP`** pour te téléporter directement près d'un ami sur la montagne.
+- Clique sur **`👥 Multi (1/6)`** → **`+ Créer un salon (Max 6)`**.
+- Partage le **lien d'invitation** (`?room=PSV-XXXX`) ou fais scanner le **QR Code** généré.
+- **Motoneige 2 places (Conducteur + Passager)** : en multijoueur, approche-toi de la motoneige d'un ami (même en mouvement !) et appuie sur **`F`** pour t'asseoir **en passager** derrière lui jusqu'à **170 km/h**, puis **`F`** à tout moment pour sauter en ski !
+- Bouton **`TP`** dans la liste des joueurs pour te téléporter directement à côté d'un ami.
 
-## 🏔️ Secteurs du massif (1400 m → 2700 m)
+## 🏔️ Le vrai massif de Puy-Saint-Vincent (échelle 1:1)
 
-- **PSV 1400 · Village Bas** : point de départ à pied au milieu de la forêt de mélèzes, chalets, **3 motoneiges** et départ des **Œufs Express 1400 → La Pendine 2700 m**.
-- **PSV 1600 · Front de Neige** : cœur de station, résidences, **1 motoneige** et départ des **Œufs Crête des Bans 1600 → 2278 m**.
-- **PSV 1800 · Les Prés** : terrasse intermédiaire sur le flanc droit.
-- **Secteur 2000 m** : **Snowpark 2000** (tables + rails/boxes), **Boardercross / Halfpipe** et piste bleue **Les Rhodos**.
-- **Crête des Bans (2278 m)** : épaule panoramique et gros Big Air.
-- **La Pendine (2700 m)** : sommet emblématique, face noire et freeride face aux sommets des Écrins.
+- **Relief réel IGN RGE ALTI** (`data.geopf.fr`, exact au mètre près de 1400 m à 2749 m) + **95 vraies pistes** OpenStreetMap peintes sur la neige et balisées par couleur (vert, bleu, rouge, noir, snowpark).
+- **7 vraies remontées jouables en Œufs (`F`)** : *Les Prés*, *Crête des Bans*, *Pendine*, *Bergerie*, *Escapade*, *Rocher Noir* et *TSF Lauzes* (`Espace` = Turbo en cabine).
+- **Station 1800 (Les Prés) — Parking Motoneiges** : **4 motoneiges 2 places** capables de grimper n'importe où sur le massif et d'atteindre **170 km/h** avec `Shift` (Turbo).
+- **Snowpark réel (~2290 m)** + kickers et rails sur le domaine.
 
 ## 🎮 Commandes (AZERTY / QWERTY / Flèches)
 
 | Touche | Action |
 | --- | --- |
 | `Z` / `Q` / `S` / `D` (ou `W`/`A`/`S`/`D` ou Flèches) | Marcher / Carve & Spin / Conduire la motoneige |
-| `F` | Interagir : **Prendre les Œufs** / **Monter ou descendre Motoneige** |
-| `X` | Basculer **Mode À pied ↔ Mode Ski** (chausser / déchausser) |
+| `F` | **Prendre les Œufs** / **Conduire ou monter en Passager Motoneige** / **Sauter en ski** |
+| `X` | Basculer **Mode À pied ↔ Mode Ski** |
 | `Espace` | Sauter (instantané, maintenir = plus haut) / **Turbo Télécabine** |
-| `Shift` / `E` | Sprint (à pied) · **Grab** (ski en l'air) · **Turbo** (motoneige) |
+| `Shift` / `E` | Sprint (à pied) · **Grab** (ski en l'air) · **Turbo 170 km/h** (motoneige) |
 | `S` / `↓` en l'air | Backflip (`Z` relâché puis ré-appuyé en l'air = Frontflip) |
-| `1` `2` `3` `4` `5` | Téléportation rapide (`PSV 1400` / `PSV 1600` / `Snowpark 2000` / `Crête des Bans` / `La Pendine 2700`) |
-| `R` | Respawn à la zone active |
-| `C` | Changer de caméra (Chase / Steep proche / GoPro FPV) |
-| `Tab` | Panneau **Physique Newton** en temps réel |
-| `M` | Couper / activer le son |
+| `1` `2` `3` `4` `5` | Téléportation (`PSV 1400` / `PSV 1600` / `PSV 1800 Motos` / `Snowpark` / `La Pendine`) |
+| `R` | Respawn · `C` Caméra · `Tab` Physique Newton · `M` Son |
 
-## 🧊 Modifier la montagne dans Blender
+## 🧊 Pipeline Blender + IGN
 
-- **Fichier source :** [`blender/mountain.blend`](blender/mountain.blend) (`Terrain_PSV`, `Remontees_Mecaniques`, `Villages_Et_Park`, `Spawns_Meta`)
-- **Export utilisé par le jeu :** [`assets/mountain.glb`](assets/mountain.glb)
-- **Script générateur :** [`blender/generate_mountain.py`](blender/generate_mountain.py)
-
-Si tu modifies `Mountain_Terrain` ou les `Kicker_*` dans `blender/mountain.blend` puis ré-exportes en `assets/mountain.glb` (*Format: glTF Binary (.glb), +Y Up, Custom Properties activé*), la physique de Pentu recalcule automatiquement les collisions depuis ton mesh Blender.
+- **Récupération données IGN + OSM :** [`blender/fetch_psv_ign.py`](blender/fetch_psv_ign.py)
+- **Générateur Blender :** [`blender/generate_mountain.py`](blender/generate_mountain.py)
+- **Scène éditable Blender :** [`blender/mountain.blend`](blender/mountain.blend)
+- **Map exportée pour le jeu :** [`assets/mountain.glb`](assets/mountain.glb)

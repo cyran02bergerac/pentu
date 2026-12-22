@@ -494,9 +494,9 @@
     <div class="btn-row">
       <button class="hud-btn active" data-spawn="0" title="Touche 1">1 · PSV 1400</button>
       <button class="hud-btn" data-spawn="1" title="Touche 2">2 · PSV 1600</button>
-      <button class="hud-btn" data-spawn="2" title="Touche 3">3 · Snowpark 2000</button>
-      <button class="hud-btn" data-spawn="3" title="Touche 4">4 · Crête des Bans</button>
-      <button class="hud-btn" data-spawn="4" title="Touche 5">5 · La Pendine 2700</button>
+      <button class="hud-btn" data-spawn="2" title="Touche 3">3 · PSV 1800 (Motos)</button>
+      <button class="hud-btn" data-spawn="3" title="Touche 4">4 · Snowpark</button>
+      <button class="hud-btn" data-spawn="4" title="Touche 5">5 · La Pendine</button>
     </div>
     <div class="btn-row">
       <button class="hud-btn" id="btn-multi">👥 Multi (1/6)</button>
@@ -648,11 +648,12 @@
       const SKIER_MASS = 75.0;
       const MOTO_MASS  = 240.0;
       const AIR_DENSITY = 1.00;
-      let MOUNTAIN_HALF_W = 280.0;
-      let Z_MIN = -60.0;
-      let Z_MAX = 2060.0;
-      let ALT_BASE = 1380.0;
-      let ALT_SCALE = 2.75;
+      let X_MIN = -2211.0;
+      let X_MAX = 2211.0;
+      let Z_MIN = -2222.0;
+      let Z_MAX = 2222.0;
+      let ALT_BASE = 1100.0;
+      let ALT_SCALE = 1.0;
 
       const tuning = {
         gravity: 9.81,
@@ -681,9 +682,9 @@
       const container = document.getElementById('canvas-container');
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9fd3ff);
-      scene.fog = new THREE.FogExp2(0xc4e2fb, 0.00125);
+      scene.fog = new THREE.FogExp2(0xc4e2fb, 0.00034);
 
-      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.2, 1800);
+      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 5800);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -714,16 +715,16 @@
       scene.add(sunLight.target);
 
       const sunDisc = new THREE.Mesh(
-        new THREE.SphereGeometry(28, 16, 16),
+        new THREE.SphereGeometry(55, 16, 16),
         new THREE.MeshBasicMaterial({ color: 0xfff8d6, fog: false })
       );
-      sunDisc.position.set(420, 480, 900);
+      sunDisc.position.set(-1800, 1950, -1800);
       scene.add(sunDisc);
 
       // ============================================================
-      // 3. SPATIAL TRIANGLE-GRID COLLIDER (FOR REAL BLENDER GLB MESH)
+      // 3. SPATIAL TRIANGLE-GRID COLLIDER (FOR REAL 1:1 BLENDER GLB MESH)
       // ============================================================
-      const GRID_CELL = 8.0;
+      const GRID_CELL = 30.0;
       let terrainTris = null; // Float32Array: 9 floats per tri (ax,ay,az, bx,by,bz, cx,cy,cz)
       let terrainGrid = new Map();
       let useBlenderCollider = false;
@@ -898,18 +899,18 @@
         return out;
       }
 
-      function getZoneName(x, z) {
-        if (z < 270) return 'La Pendine (2700 m)';
-        if (z < 640) return 'Crête des Bans (2278 m)';
-        if (z < 1140) {
-          if (x < -34) return 'Boardercross / Pipe 2000';
-          if (x > 52) return 'Piste Les Rhodos';
-          return 'Snowpark 2000';
-        }
-        if (z < 1380) return x > 62 ? 'PSV 1800 · Les Prés' : 'Combe · Retour 1600';
-        if (z < 1630) return 'PSV 1600 · Front de Neige';
-        if (z < 1810) return 'Forêt des Mélèzes';
-        return 'PSV 1400 · Village Bas';
+      function getZoneName(x, z, alt) {
+        if (Math.hypot(x - 1545, z - 1175) < 280) return 'PSV 1400 · Les Prés';
+        if (Math.hypot(x - 604, z - 347) < 240) return 'PSV 1600 · Front de Neige';
+        if (Math.hypot(x - 290, z - 195) < 220) return 'PSV 1800 · Motoneiges';
+        if (Math.hypot(x - (-1100), z - (-950)) < 320) return 'Snowpark (2290 m)';
+        if (Math.hypot(x - (-1750), z - (-1460)) < 420 || (alt && alt > 2480)) return 'La Pendine (2749 m)';
+        if (Math.hypot(x - (-91), z - (-1383)) < 340) return 'Crête des Bans (2278 m)';
+        if (Math.hypot(x - (-618), z - (-1460)) < 320) return 'Rocher Noir (2384 m)';
+        if (Math.hypot(x - (-357), z - (-803)) < 340) return 'Secteur Bergerie';
+        if (alt && alt > 2100) return 'Haut Domaine · Écrins';
+        if (alt && alt < 1520) return 'Vallée · PSV 1400';
+        return 'Domaine Puy-Saint-Vincent';
       }
 
       // ============================================================
@@ -917,15 +918,15 @@
       // ============================================================
       let railRuntime = [];
       let obstacles = [];
-      const gondolaLifts = []; // supports multiple Puy-Saint-Vincent lifts!
+      const gondolaLifts = [];
       const snowmobiles = [];
 
       const SPAWNS = [
-        { name: 'PSV 1400 · Village', x: 0,   z: 1898, yaw: Math.PI, mode: 'foot' },
-        { name: 'PSV 1600 · Front',   x: 24,  z: 1515, yaw: Math.PI, mode: 'foot' },
-        { name: 'Snowpark 2000',      x: -4,  z: 685,  yaw: 0,       mode: 'ski'  },
-        { name: 'Crête des Bans',     x: 26,  z: 485,  yaw: 0,       mode: 'ski'  },
-        { name: 'La Pendine 2700',    x: 0,   z: 58,   yaw: 0,       mode: 'ski'  }
+        { name: 'PSV 1400 · Village',  x: 1560,  z: 1190,  yaw: -2.35, mode: 'foot' },
+        { name: 'PSV 1600 · Front',    x: 625,   z: 355,   yaw: -2.35, mode: 'foot' },
+        { name: 'PSV 1800 · Motos',    x: 295,   z: 202,   yaw: -2.35, mode: 'foot' },
+        { name: 'Snowpark (2290m)',    x: -1150, z: -975,  yaw: 0.95,  mode: 'ski'  },
+        { name: 'La Pendine (2665m)',  x: -1720, z: -1435, yaw: 0.95,  mode: 'ski'  }
       ];
       let currentSpawnIndex = 0;
 
@@ -1064,11 +1065,23 @@
         nose.castShadow = true;
         g.add(nose);
 
-        // Seat
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.32, 1.15), darkMat);
-        seat.position.set(0, 0.98, -0.42);
+        // Extended 2-Seater Dual Saddle Seat (Driver + Passenger!)
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.34, 1.72), darkMat);
+        seat.position.set(0, 0.98, -0.62);
         seat.castShadow = true;
         g.add(seat);
+
+        // Rear passenger backrest & grab handles
+        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.42, 0.14), bodyMat);
+        backrest.position.set(0, 1.28, -1.42);
+        backrest.rotation.x = -0.18;
+        g.add(backrest);
+        [-0.36, 0.36].forEach(gx => {
+          const grabBar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 5), steelMat);
+          grabBar.rotation.x = Math.PI / 2;
+          grabBar.position.set(gx, 1.12, -1.05);
+          g.add(grabBar);
+        });
 
         // Windshield
         const shield = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.46, 0.08), glassMat);
@@ -1528,8 +1541,9 @@
         gondolaGoingUp: true,
         gondolaCamYaw: 0,
 
-        // Snowmobile state
+        // Snowmobile & Passenger state
         moto: null,
+        passengerOf: null, // remote peerId whose snowmobile we're riding behind!
 
         // Rail grind state
         rail: null,
@@ -1583,7 +1597,8 @@
           foot:       { pill: 'À PIED',    cls: 'mode-pill foot',       btn: 'Mode : À pied (X)' },
           ski:        { pill: 'SKI',       cls: 'mode-pill',            btn: 'Mode : Ski (X)' },
           gondola:    { pill: 'ŒUFS',      cls: 'mode-pill gondola',    btn: 'Dans les Œufs (F)' },
-          snowmobile: { pill: 'MOTONEIGE', cls: 'mode-pill snowmobile', btn: 'Motoneige (F)' }
+          snowmobile: { pill: 'MOTONEIGE', cls: 'mode-pill snowmobile', btn: 'Motoneige (F)' },
+          passenger:  { pill: 'PASSAGER',  cls: 'mode-pill snowmobile', btn: 'Passager Moto (F)' }
         };
         const m = map[player.mode];
         elModePill.textContent = m.pill;
@@ -1603,7 +1618,7 @@
       }
 
       function toggleSkiFootMode() {
-        if (player.mode === 'gondola' || player.mode === 'snowmobile') return;
+        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'passenger') return;
         if (player.state === 'crash') return;
         if (player.mode === 'ski') {
           player.mode = 'foot';
@@ -1631,32 +1646,50 @@
           activeInteraction = { type: 'exit_gondola', label: 'Sortir de la cabine (sauter / descendre)' };
         } else if (player.mode === 'snowmobile') {
           activeInteraction = { type: 'exit_moto', label: 'Descendre de la Motoneige' };
+        } else if (player.mode === 'passenger') {
+          activeInteraction = { type: 'exit_passenger', label: 'Sauter de la Motoneige (en ski !)' };
         } else {
-          // Check Snowmobiles first (within 5.5m)
-          let closestMoto = null, bestMotoDist = 5.5;
-          for (let i = 0; i < snowmobiles.length; i++) {
-            const d = player.pos.distanceTo(snowmobiles[i].pos);
-            if (d < bestMotoDist) { bestMotoDist = d; closestMoto = snowmobiles[i]; }
-          }
-          if (closestMoto) {
-            activeInteraction = { type: 'moto', target: closestMoto, label: 'Conduire la Motoneige' };
-          } else if (gondolaLifts.length > 0) {
-            let bestLift = null, bestType = null, bestD = 16.0;
-            for (let i = 0; i < gondolaLifts.length; i++) {
-              const lf = gondolaLifts[i];
-              const dBase = player.pos.distanceTo(new THREE.Vector3(...lf.baseStation));
-              const dTop  = player.pos.distanceTo(new THREE.Vector3(...lf.summitStation));
-              if (dBase < bestD) { bestD = dBase; bestLift = lf; bestType = 'gondola_up'; }
-              if (dTop  < bestD) { bestD = dTop;  bestLift = lf; bestType = 'gondola_down'; }
+          // 1) Check if a multiplayer friend is driving a snowmobile nearby -> ride as PASSENGER!
+          let bestFriendMoto = null, bestFriendDist = 8.0;
+          mp.remotes.forEach(av => {
+            if (av.mode === 'snowmobile') {
+              const d = player.pos.distanceTo(av.pos);
+              if (d < bestFriendDist) { bestFriendDist = d; bestFriendMoto = av; }
             }
-            if (bestLift) {
-              activeInteraction = {
-                type: bestType,
-                lift: bestLift,
-                label: bestType === 'gondola_up'
-                  ? `Prendre ${bestLift.name}`
-                  : `Descendre via ${bestLift.name}`
-              };
+          });
+          if (bestFriendMoto) {
+            activeInteraction = {
+              type: 'board_passenger',
+              driver: bestFriendMoto,
+              label: `Monter en passager (Motoneige de ${bestFriendMoto.name})`
+            };
+          } else {
+            // 2) Check parked local snowmobiles (within 5.5m)
+            let closestMoto = null, bestMotoDist = 5.5;
+            for (let i = 0; i < snowmobiles.length; i++) {
+              const d = player.pos.distanceTo(snowmobiles[i].pos);
+              if (d < bestMotoDist) { bestMotoDist = d; closestMoto = snowmobiles[i]; }
+            }
+            if (closestMoto) {
+              activeInteraction = { type: 'moto', target: closestMoto, label: 'Conduire la Motoneige (170 km/h)' };
+            } else if (gondolaLifts.length > 0) {
+              let bestLift = null, bestType = null, bestD = 18.0;
+              for (let i = 0; i < gondolaLifts.length; i++) {
+                const lf = gondolaLifts[i];
+                const dBase = player.pos.distanceTo(new THREE.Vector3(...lf.baseStation));
+                const dTop  = player.pos.distanceTo(new THREE.Vector3(...lf.summitStation));
+                if (dBase < bestD) { bestD = dBase; bestLift = lf; bestType = 'gondola_up'; }
+                if (dTop  < bestD) { bestD = dTop;  bestLift = lf; bestType = 'gondola_down'; }
+              }
+              if (bestLift) {
+                activeInteraction = {
+                  type: bestType,
+                  lift: bestLift,
+                  label: bestType === 'gondola_up'
+                    ? `Prendre ${bestLift.name}`
+                    : `Descendre via ${bestLift.name}`
+                };
+              }
             }
           }
         }
@@ -1673,6 +1706,39 @@
         updateAvailableInteraction();
         if (!activeInteraction) return;
 
+        if (activeInteraction.type === 'board_passenger') {
+          const drv = activeInteraction.driver;
+          player.mode = 'passenger';
+          player.passengerOf = drv.id;
+          player.state = 'ground';
+          resetTrickState();
+          playOneShot('click');
+          showToast(`Passager derrière ${drv.name} ! ([F] pour sauter en ski)`, 'epic');
+          updateModeUI();
+          return;
+        }
+
+        if (activeInteraction.type === 'exit_passenger') {
+          const drv = mp.remotes.get(player.passengerOf);
+          player.passengerOf = null;
+          player.mode = 'ski';
+          player.state = 'air';
+          player.airTime = 0;
+          player.takeoffGrace = 0.14;
+          if (drv) {
+            const spd = (drv.speed || 0) / 3.6;
+            player.vel.set(Math.sin(drv.yaw) * spd, 4.5, Math.cos(drv.yaw) * spd);
+            player.yaw = drv.yaw;
+          } else {
+            player.vel.set(0, 3.5, 0);
+          }
+          player.pos.y += 0.6;
+          playOneShot('pop');
+          showToast('Saut hors de la motoneige — Skis chaussés !', 'good');
+          updateModeUI();
+          return;
+        }
+
         if (activeInteraction.type === 'moto') {
           const m = activeInteraction.target;
           player.mode = 'snowmobile';
@@ -1683,7 +1749,7 @@
           player.state = 'ground';
           resetTrickState();
           playOneShot('click');
-          showToast('Motoneige démarrée ! (Shift = Turbo)', 'info');
+          showToast('Motoneige 2 places démarrée ! (Shift = Turbo 170 km/h)', 'info');
           updateModeUI();
           return;
         }
@@ -1805,9 +1871,13 @@
           player.moto = null;
         }
         player.cabin = null;
+        player.passengerOf = null;
         player.mode = sp.mode;
         player.pos.set(sp.x, y + 0.08, sp.z);
-        player.vel.set(0, 0, sp.mode === 'ski' ? (idx === 1 ? 5 : 14) : 0);
+        player.vel.set(0, 0, 0);
+        if (sp.mode === 'ski') {
+          player.vel.set(Math.sin(sp.yaw) * 10, 0, Math.cos(sp.yaw) * 10);
+        }
         player.yaw = sp.yaw;
         player.airPitch = 0; player.airRoll = 0;
         player.angVelYaw = 0; player.angVelPitch = 0;
@@ -2032,8 +2102,8 @@
           player.vel.y -= tuning.gravity * dt;
         }
 
-        player.pos.x = clamp(player.pos.x + player.vel.x * dt, -MOUNTAIN_HALF_W + 12, MOUNTAIN_HALF_W - 12);
-        player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 18, Z_MAX - 18);
+        player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 25, X_MAX - 25);
+        player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 25, Z_MAX - 25);
         player.pos.y += player.vel.y * dt;
 
         const sy = getSurfaceHeight(player.pos.x, player.pos.z);
@@ -2094,22 +2164,22 @@
         updateAudio(jumpHeld ? 26 : 12, 0, 'gondola');
       }
 
-      // ---- MODE C: DRIVABLE SNOWMOBILE (CLIMBS ANYWHERE!) ----
+      // ---- MODE C: DRIVABLE 2-SEATER SNOWMOBILE (170 KM/H TURBO · CLIMBS ANYWHERE!) ----
       function stepSnowmobile(dt, inp) {
         const m = player.moto;
         if (!m) return;
         if (jumpBufferTimer > 0) jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
 
         const throttle = (inp.tuck ? 1 : 0) - (inp.brake ? 1 : 0);
-        const turboMult = inp.shift ? 1.45 : 1.0;
+        const turboMult = inp.shift ? 1.42 : 1.0;
         m.steerVis = THREE.MathUtils.lerp(m.steerVis, inp.steer * 0.45, Math.min(1, dt * 10));
 
         if (player.state === 'ground') {
           getSurfaceNormal(player.pos.x, player.pos.z, _normal);
           const hSpd = Math.hypot(player.vel.x, player.vel.z);
 
-          // Responsive steering (even at low speed so maneuvering around village is easy!)
-          const steerRate = 1.85 * (0.55 + 0.45 * clamp(hSpd / 12, 0, 1));
+          // Responsive steering (smooth at high 170 km/h speed, nimble at low speed!)
+          const steerRate = 1.95 * (0.55 + 0.45 * clamp(hSpd / 18, 0, 1)) * (1.0 - clamp((hSpd - 28) / 45, 0, 0.42));
           const revSign = (throttle < 0 && hSpd > 0.5 && player.vel.dot(_forward) < -0.2) ? -1 : 1;
           player.yaw += inp.steer * steerRate * revSign * dt;
 
@@ -2121,44 +2191,43 @@
           _vTan.copy(player.vel).addScaledVector(_normal, -vInto);
           const vTanMag = _vTan.length();
 
-          // Newtonian forces: High-torque caterpillar track engine easily climbs steep mountain slopes!
+          // Newtonian forces: High-torque sport snowmobile climbs steep 1:1 alpine slopes & hits 170 km/h!
           _force.set(0, -MOTO_MASS * tuning.gravity, 0);
-          _force.addScaledVector(_normal, -_force.dot(_normal)); // gravity along slope
+          _force.addScaledVector(_normal, -_force.dot(_normal));
 
-          // Engine drive force along snowmobile heading (2600 N normal, 3800 N Turbo!)
-          const maxSpd = 24.0 * turboMult; // ~86 km/h normal, ~125 km/h turbo!
+          // Max speed: 33.4 m/s (~120 km/h normal), 47.3 m/s (170 km/h Turbo!)
+          const maxSpd = inp.shift ? 47.3 : 33.4;
           const vFwdCur = _vTan.dot(_forward);
           if (throttle > 0 && vFwdCur < maxSpd) {
-            _force.addScaledVector(_forward, 2900.0 * turboMult);
+            _force.addScaledVector(_forward, inp.shift ? 8600.0 : 5800.0);
           } else if (throttle < 0) {
             if (vFwdCur > 1.0) {
-              // Strong brakes when moving forward
-              _force.addScaledVector(_forward, -3400.0);
-            } else if (vFwdCur > -9.0) {
-              // Reverse gear
-              _force.addScaledVector(_forward, -1400.0);
+              _force.addScaledVector(_forward, -5600.0);
+            } else if (vFwdCur > -12.0) {
+              _force.addScaledVector(_forward, -2200.0);
             }
           }
 
-          // Snow track resistance & quadratic air drag
+          // Track resistance & realistic aero drag tuned so top speed hits 170 km/h cleanly
           if (vTanMag > 0.05) {
             _vHat.copy(_vTan).divideScalar(vTanMag);
-            const fDrag = 0.5 * AIR_DENSITY * 0.72 * vTanMag * vTanMag + 220.0 * Math.tanh(vTanMag / 0.8);
+            const fDrag = 0.5 * AIR_DENSITY * 0.44 * vTanMag * vTanMag + 220.0 * Math.tanh(vTanMag / 0.8);
             _force.addScaledVector(_vHat, -fDrag);
           }
 
           _vTan.addScaledVector(_force, dt / MOTO_MASS);
 
-          // High lateral track & ski grip (prevents sliding sideways down slopes!)
+          // High lateral track & ski grip (prevents sliding sideways down steep slopes!)
           let vFwd = _vTan.dot(_forward);
           let vSide = _vTan.dot(_right);
-          vSide *= Math.exp(-9.5 * dt);
+          vSide *= Math.exp(-10.0 * dt);
           if (throttle === 0 && Math.abs(vFwd) < 1.5) vFwd *= Math.exp(-5.0 * dt);
+          vFwd = clamp(vFwd, -12.0, 47.3); // hard cap at exact 170 km/h!
 
           player.vel.copy(_forward).multiplyScalar(vFwd).addScaledVector(_right, vSide);
           player.pos.addScaledVector(player.vel, dt);
-          player.pos.x = clamp(player.pos.x, -MOUNTAIN_HALF_W + 12, MOUNTAIN_HALF_W - 12);
-          player.pos.z = clamp(player.pos.z, Z_MIN + 18, Z_MAX - 18);
+          player.pos.x = clamp(player.pos.x, X_MIN + 25, X_MAX - 25);
+          player.pos.z = clamp(player.pos.z, Z_MIN + 25, Z_MAX - 25);
 
           const sy = getSurfaceHeight(player.pos.x, player.pos.z);
           getSurfaceNormal(player.pos.x, player.pos.z, _normalAfter);
@@ -2218,6 +2287,28 @@
         m.vel.copy(player.vel);
         m.yaw = player.yaw;
         updateAudio(player.vel.length(), 0, 'snowmobile', throttle);
+      }
+
+      // ---- MODE C2: PASSENGER ON A FRIEND'S SNOWMOBILE ----
+      function stepPassenger(dt) {
+        const drv = mp.remotes.get(player.passengerOf);
+        if (!drv || drv.mode !== 'snowmobile') {
+          // Driver dismounted or disconnected -> hop cleanly onto ground!
+          player.passengerOf = null;
+          player.mode = 'foot';
+          player.state = 'ground';
+          player.pos.y = getSurfaceHeight(player.pos.x, player.pos.z);
+          player.vel.set(0, 0, 0);
+          updateModeUI();
+          showToast('Conducteur descendu — retour au sol', 'info');
+          return;
+        }
+        player.pos.copy(drv.pos);
+        player.yaw = drv.yaw;
+        const spdMs = (drv.speed || 0) / 3.6;
+        player.vel.set(Math.sin(drv.yaw) * spdMs, 0, Math.cos(drv.yaw) * spdMs);
+        player.gForce = 1.0;
+        updateAudio(spdMs, 0, 'snowmobile', spdMs > 5 ? 0.6 : 0.1);
       }
 
       // ---- MODE D: NEWTONIAN SKIING ----
@@ -2354,8 +2445,8 @@
           }
 
           player.pos.addScaledVector(player.vel, dt);
-          player.pos.x = clamp(player.pos.x, -MOUNTAIN_HALF_W + 12, MOUNTAIN_HALF_W - 12);
-          player.pos.z = clamp(player.pos.z, Z_MIN + 15, Z_MAX - 15);
+          player.pos.x = clamp(player.pos.x, X_MIN + 25, X_MAX - 25);
+          player.pos.z = clamp(player.pos.z, Z_MIN + 25, Z_MAX - 25);
 
           const surfY = getSurfaceHeight(player.pos.x, player.pos.z);
           getSurfaceNormal(player.pos.x, player.pos.z, _normalAfter);
@@ -2560,16 +2651,30 @@
           skierRoot.visible = false;
         } else if (player.mode === 'snowmobile' && player.moto) {
           skierRoot.visible = (camMode !== 2);
-          // Sit rider cleanly on the snowmobile seat!
           skierRoot.position.copy(player.moto.mesh.position);
           skierRoot.quaternion.copy(player.moto.mesh.quaternion);
           skierRoot.translateY(0.45);
-          skierRoot.translateZ(-0.35);
+          skierRoot.translateZ(-0.22);
           skierBody.rotation.set(0, 0, -player.moto.steerVis * 0.35);
           parts.upperGroup.position.y = 0.64;
           parts.upperGroup.rotation.x = 0.25;
           parts.armL.rotation.set(-0.95, 0, -0.1);
           parts.armR.rotation.set(-0.95, 0, 0.1);
+          parts.legL.rotation.x = -0.35;
+          parts.legR.rotation.x = -0.35;
+        } else if (player.mode === 'passenger' && mp.remotes.has(player.passengerOf)) {
+          const drv = mp.remotes.get(player.passengerOf);
+          skierRoot.visible = (camMode !== 2);
+          // Sit passenger cleanly behind the driver on the rear seat!
+          skierRoot.position.copy(drv.moto.group.position);
+          skierRoot.quaternion.copy(drv.moto.group.quaternion);
+          skierRoot.translateY(0.48);
+          skierRoot.translateZ(-0.96);
+          skierBody.rotation.set(0, 0, -drv.motoSteer * 0.35);
+          parts.upperGroup.position.y = 0.64;
+          parts.upperGroup.rotation.x = 0.22;
+          parts.armL.rotation.set(-0.75, 0, -0.18);
+          parts.armR.rotation.set(-0.75, 0, 0.18);
           parts.legL.rotation.x = -0.35;
           parts.legR.rotation.x = -0.35;
         } else {
@@ -2663,7 +2768,7 @@
             if (Math.hypot(player.vel.x, player.vel.z) > 2.5) camYaw = Math.atan2(player.vel.x, player.vel.z);
           }
           const dirX = Math.sin(camYaw), dirZ = Math.cos(camYaw);
-          const baseDist = player.mode === 'foot' ? 6.5 : player.mode === 'snowmobile' ? 9.5 : 9.0;
+          const baseDist = player.mode === 'foot' ? 6.5 : (player.mode === 'snowmobile' || player.mode === 'passenger') ? 9.8 : 9.0;
           const dist = camMode === 0 ? (baseDist + clamp(speed * 0.08, 0, 3.8)) : (baseDist * 0.68 + clamp(speed * 0.05, 0, 2.2));
           const height = player.mode === 'foot' ? 3.2 : (camMode === 0 ? (4.4 + (player.state === 'air' ? 0.9 : 0)) : 2.9);
 
@@ -2686,20 +2791,22 @@
         }
         camera.updateProjectionMatrix();
 
-        elVignette.style.opacity = (player.mode === 'ski' || player.mode === 'snowmobile')
-          ? clamp((speed - 22) / 24, 0, 0.85).toFixed(2)
+        elVignette.style.opacity = (player.mode === 'ski' || player.mode === 'snowmobile' || player.mode === 'passenger')
+          ? clamp((speed - 22) / 26, 0, 0.85).toFixed(2)
           : '0';
 
-        // Telemetry HUD (Real Puy-Saint-Vincent altitudes: 1400m -> 2700m!)
+        // Telemetry HUD (Real 1:1 IGN Puy-Saint-Vincent altitudes!)
+        const realAlt = Math.round(ALT_BASE + player.pos.y * ALT_SCALE);
         elSpeed.textContent = kmh;
-        elAlt.textContent = Math.round(ALT_BASE + player.pos.y * ALT_SCALE) + ' m';
+        elAlt.textContent = realAlt + ' m';
         elGForce.textContent = player.gForce.toFixed(1) + ' G';
         elAir.textContent = (player.state === 'air' && player.mode !== 'gondola') ? player.airTime.toFixed(1) + ' s' : '0.0 s';
-        elZone.textContent = getZoneName(player.pos.x, player.pos.z);
+        elZone.textContent = getZoneName(player.pos.x, player.pos.z, realAlt);
 
         let stText = 'À PIED';
         if (player.mode === 'gondola') stText = 'TÉLÉCABINE';
-        else if (player.mode === 'snowmobile') stText = player.state === 'air' ? 'SAUT MOTO' : 'MOTONEIGE';
+        else if (player.mode === 'snowmobile') stText = player.state === 'air' ? 'SAUT MOTO' : (getInputs().shift ? 'TURBO 170' : 'MOTONEIGE');
+        else if (player.mode === 'passenger') stText = 'PASSAGER';
         else if (player.mode === 'ski') {
           stText = { ground: getInputs().brake ? 'FREINAGE' : getInputs().tuck ? 'SCHUSS' : 'CARVING', air: 'EN L\'AIR', grind: 'RAIL GRIND', crash: 'WIPEOUT' }[player.state];
         }
@@ -2855,7 +2962,7 @@
       }
 
       function updateNameplate(np, name, colorCss, mode, trickText) {
-        const icon = mode === 'ski' ? '🎿' : mode === 'snowmobile' ? '🛵' : mode === 'gondola' ? '🚡' : '🥾';
+        const icon = mode === 'ski' ? '🎿' : (mode === 'snowmobile' || mode === 'passenger') ? '🛵' : mode === 'gondola' ? '🚡' : '🥾';
         const key = `${name}|${colorCss}|${icon}|${trickText || ''}`;
         if (np.lastText === key) return;
         np.lastText = key;
@@ -3017,7 +3124,8 @@
           sc: player.totalScore,
           trk,
           wp: Math.round(player.walkPhase * 100) / 100,
-          ms: player.moto ? Math.round(player.moto.steerVis * 100) / 100 : 0
+          ms: player.moto ? Math.round(player.moto.steerVis * 100) / 100 : 0,
+          po: player.passengerOf || ''
         };
       }
 
@@ -3048,6 +3156,7 @@
         av.trick = s.trk || '';
         av.walkPhase = s.wp || 0;
         av.motoSteer = s.ms || 0;
+        av.passengerOf = s.po || '';
         av.lastSeen = performance.now();
         updateNameplate(av.nameplate, av.name, PLAYER_CSS[av.colorIdx % PLAYER_CSS.length], av.mode, av.trick);
       }
@@ -3377,9 +3486,27 @@
             av.root.position.copy(av.moto.group.position);
             av.root.quaternion.copy(av.moto.group.quaternion);
             av.root.translateY(0.45);
-            av.root.translateZ(-0.35);
+            av.root.translateZ(-0.22);
             av.body.rotation.set(0, 0, -av.motoSteer * 0.3);
             av.legL.rotation.x = -0.35; av.legR.rotation.x = -0.35;
+          } else if (av.mode === 'passenger') {
+            // Remote passenger riding on our local snowmobile OR another friend's snowmobile!
+            let seatRef = null;
+            if (av.passengerOf === mp.myId && player.mode === 'snowmobile' && player.moto) {
+              seatRef = player.moto.mesh;
+            } else if (mp.remotes.has(av.passengerOf)) {
+              seatRef = mp.remotes.get(av.passengerOf).moto.group;
+            }
+            if (seatRef) {
+              av.root.position.copy(seatRef.position);
+              av.root.quaternion.copy(seatRef.quaternion);
+              av.root.translateY(0.48);
+              av.root.translateZ(-0.96);
+              av.body.rotation.set(0, 0, 0);
+              av.legL.rotation.x = -0.35; av.legR.rotation.x = -0.35;
+            } else {
+              av.root.position.copy(av.pos);
+            }
           } else if (av.mode === 'foot') {
             av.root.position.copy(av.pos);
             _remYawQ.setFromAxisAngle(_upVec, av.yaw);
@@ -3434,12 +3561,18 @@
       // ============================================================
       function initMapMetadata(meta) {
         if (!meta) return;
-        if (meta.halfW) MOUNTAIN_HALF_W = meta.halfW;
+        if (meta.xMin !== undefined) X_MIN = meta.xMin;
+        if (meta.xMax !== undefined) X_MAX = meta.xMax;
         if (meta.zMin !== undefined) Z_MIN = meta.zMin;
         if (meta.zMax !== undefined) Z_MAX = meta.zMax;
         if (meta.altBase !== undefined) ALT_BASE = meta.altBase;
         if (meta.altScale !== undefined) ALT_SCALE = meta.altScale;
 
+        if (meta.spawns && Array.isArray(meta.spawns)) {
+          for (let i = 0; i < Math.min(meta.spawns.length, SPAWNS.length); i++) {
+            Object.assign(SPAWNS[i], meta.spawns[i]);
+          }
+        }
         if (meta.rails) {
           railRuntime = meta.rails.map(r => {
             const p0 = new THREE.Vector3(...r.p0);
@@ -3456,14 +3589,12 @@
           setupGondolaLift(meta.gondola);
         }
         if (meta.snowmobiles) setupSnowmobilesFromMeta(meta.snowmobiles);
-        if (meta.baseSpawn) { SPAWNS[0].x = meta.baseSpawn[0]; SPAWNS[0].z = meta.baseSpawn[2]; }
-        if (meta.summitSpawn) { SPAWNS[4].x = meta.summitSpawn[0]; SPAWNS[4].z = meta.summitSpawn[2]; }
       }
 
       // Procedural fallback if opened directly via file:// without HTTP server
       function buildLocalFallbackScene() {
         document.getElementById('map-source').textContent = 'Puy-Saint-Vincent · Fallback local (ouvre via GitHub Pages ou serveur HTTP pour mountain.glb)';
-        const geo = new THREE.PlaneGeometry(MOUNTAIN_HALF_W * 2, Z_MAX - Z_MIN, 90, 220);
+        const geo = new THREE.PlaneGeometry(X_MAX - X_MIN, Z_MAX - Z_MIN, 90, 90);
         geo.rotateX(-Math.PI / 2);
         const pos = geo.attributes.position;
         for (let i = 0; i < pos.count; i++) {
@@ -3533,6 +3664,7 @@
             if (player.mode === 'foot') stepFoot(subDt, inp);
             else if (player.mode === 'gondola') stepGondola(subDt, inp);
             else if (player.mode === 'snowmobile') stepSnowmobile(subDt, inp);
+            else if (player.mode === 'passenger') stepPassenger(subDt);
             else stepSki(subDt, inp);
           }
 
@@ -3568,7 +3700,7 @@
 
           buildTerrainColliderFromGLB(gltf.scene);
           if (metaObj) initMapMetadata(metaObj);
-          document.getElementById('map-source').textContent = 'Puy-Saint-Vincent (1400–2700m) · Blender GLB';
+          document.getElementById('map-source').textContent = 'Puy-Saint-Vincent 1:1 · IGN RGE ALTI + OSM';
           startLoop();
         },
         (xhr) => {
