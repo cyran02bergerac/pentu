@@ -300,30 +300,80 @@
     }
     #heli-hud.visible { display: block; }
 
-    /* Clean dropdown panel for Places (Lieux) */
+    /* Clean dropdown panel for Places (Lieux) with collapsible Valley sub-lists */
     #places-panel {
       display: none;
-      width: 265px;
-      background: rgba(10, 18, 32, 0.90);
+      width: 288px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      background: rgba(10, 18, 32, 0.92);
       backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 14px;
-      padding: 12px;
+      padding: 10px;
       flex-direction: column;
       gap: 6px;
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 189, 248, 0.45) transparent;
     }
     #places-panel.open { display: flex; }
+    .valley-group {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .valley-group[open] {
+      border-color: rgba(56, 189, 248, 0.40);
+      background: rgba(15, 23, 42, 0.55);
+    }
+    .valley-summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      user-select: none;
+      transition: background 0.14s;
+    }
+    .valley-summary::-webkit-details-marker { display: none; }
+    .valley-summary:hover { background: rgba(255, 255, 255, 0.09); }
+    .valley-summary .v-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      color: #93c5fd;
+    }
+    .valley-summary .v-chev {
+      display: inline-block;
+      transition: transform 0.16s ease;
+    }
+    .valley-group[open] .valley-summary .v-chev { transform: rotate(90deg); }
+    .valley-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 4px 6px 7px;
+    }
     .place-item {
       width: 100%;
       text-align: left;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.14);
       color: #fff;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
-      padding: 8px 10px;
-      border-radius: 9px;
+      padding: 7px 9px;
+      border-radius: 8px;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -332,7 +382,7 @@
     }
     .place-item:hover { background: rgba(255, 255, 255, 0.18); }
     .place-item.active { background: #ff6b35; border-color: #ff9a6c; }
-    .place-item small { opacity: 0.72; font-size: 10px; font-weight: 800; }
+    .place-item small { opacity: 0.72; font-size: 10px; font-weight: 800; flex-shrink: 0; margin-left: 6px; }
     .map-source {
       font-size: 10px;
       opacity: 0.72;
@@ -662,15 +712,17 @@
       margin-right: 3px;
     }
 
-    /* Smartphone Ski-GPS Piste Map */
+    /* Smartphone Ski-GPS Piste Map (Expandable to Large Map View!) */
     #phone-shell {
       position: fixed;
       bottom: 20px;
       left: 20px;
-      width: 306px;
-      height: 548px;
+      width: 332px;
+      height: 560px;
+      max-width: calc(100vw - 40px);
+      max-height: calc(100vh - 90px);
       background: #0b1120;
-      border-radius: 40px;
+      border-radius: 34px;
       border: 5px solid #1e293b;
       box-shadow: 0 26px 65px rgba(0, 0, 0, 0.58), inset 0 0 0 1.5px rgba(255, 255, 255, 0.16);
       display: flex;
@@ -680,12 +732,62 @@
       transform: translateY(120%) scale(0.92);
       opacity: 0;
       pointer-events: none;
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, width 0.22s ease, height 0.22s ease, border-radius 0.22s ease;
+    }
+    #phone-shell.expanded {
+      width: min(760px, calc(100vw - 40px));
+      height: min(640px, calc(100vh - 96px));
+      border-radius: 20px;
     }
     #phone-shell.open {
       transform: translateY(0) scale(1);
       opacity: 1;
       pointer-events: auto;
+    }
+    .phone-quickbar {
+      display: flex;
+      gap: 4px;
+      padding: 5px 8px;
+      background: #0b1325;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .phone-quickbar::-webkit-scrollbar { display: none; }
+    .phone-qbtn {
+      flex: 1 0 auto;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #e0f2fe;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s;
+    }
+    .phone-qbtn:hover { background: #0284c7; color: #fff; }
+    .phone-zoom-bar {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 10px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+    .phone-zoom-bar input[type="range"] {
+      width: 78px;
+      accent-color: #38bdf8;
+      cursor: pointer;
     }
     .phone-statusbar {
       display: flex;
@@ -928,34 +1030,66 @@
       <button class="hud-btn" id="btn-tune">⚙ Physique (Tab)</button>
     </div>
 
-    <!-- Places (Teleport) Dropdown Panel -->
+    <!-- Places (Teleport) Dropdown Panel — Grouped by Valley Sub-lists! -->
     <div id="places-panel">
       <div class="panel-header">
-        <span>📍 Téléportation · 2 Vallées</span>
-        <span style="opacity:0.6;font-size:10px;">1–7 &amp; Liste</span>
+        <span>📍 Destinations · 4 Vallées</span>
+        <span style="opacity:0.65;font-size:10px;">18 lieux</span>
       </div>
-      <div style="font-size:9.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.6;font-weight:800;margin-top:2px;">Vallée de la Vallouise</div>
-      <button class="place-item active" data-spawn="0"><span>1 · PSV 1400 &amp; ⛪ Église</span><small>1410 m</small></button>
-      <button class="place-item" data-spawn="1"><span>2 · PSV 1600 · Front</span><small>1600 m</small></button>
-      <button class="place-item" data-spawn="2"><span>3 · PSV 1800 · Motos, 4×4 &amp; 🚁×2</span><small>1750 m</small></button>
-      <button class="place-item" data-spawn="3"><span>4 · Snowpark PSV</span><small>2305 m</small></button>
-      <button class="place-item" data-spawn="4"><span>5 · La Pendine · Sommet</span><small>2660 m</small></button>
-      <button class="place-item" data-spawn="5"><span>6 · Vallouise · 4×4 &amp; ✈️ Altiport</span><small>1168 m</small></button>
-      <button class="place-item" data-spawn="6"><span>7 · Pelvoux-Vallouise</span><small>1250 m</small></button>
-      <div style="font-size:9.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.6;font-weight:800;margin-top:5px;">Serre Chevalier Vallée</div>
-      <button class="place-item" data-spawn="7"><span>8 · Briançon · Prorel &amp; ✈️ Altiport</span><small>1200 m</small></button>
-      <button class="place-item" data-spawn="8"><span>9 · Chantemerle · Ratier</span><small>1350 m</small></button>
-      <button class="place-item" data-spawn="9"><span>10 · Villeneuve · Aravet</span><small>1400 m</small></button>
-      <button class="place-item" data-spawn="10"><span>11 · Le Monêtier · Bachas</span><small>1500 m</small></button>
-      <div style="font-size:9.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.6;font-weight:800;margin-top:5px;">Lautaret · Galibier · La Grave</div>
-      <button class="place-item" data-spawn="11"><span>12 · Col du Lautaret (Motos)</span><small>2058 m</small></button>
-      <button class="place-item" data-spawn="12"><span>13 · Col du Galibier</span><small>2642 m</small></button>
-      <button class="place-item" data-spawn="13"><span>14 · La Grave · La Meije</span><small>1480 m</small></button>
-      <div style="font-size:9.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.6;font-weight:800;margin-top:5px;">Risoul · Les Orres · Lac Serre-Ponçon</div>
-      <button class="place-item" data-spawn="14"><span>15 · Risoul 1850 · Forêt Blanche</span><small>1858 m</small></button>
-      <button class="place-item" data-spawn="15"><span>16 · Les Orres 1650</span><small>1545 m</small></button>
-      <button class="place-item" data-spawn="16"><span>17 · Embrun · Lac &amp; ✈️ Altiport</span><small>800 m</small></button>
-      <button class="place-item" data-spawn="17"><span>18 · 🌊 Lac Serre-Ponçon · Savines</span><small>780 m</small></button>
+
+      <details class="valley-group" open>
+        <summary class="valley-summary">
+          <span>🏔️ Vallée de la Vallouise</span>
+          <span class="v-right"><span>7</span><span class="v-chev">▸</span></span>
+        </summary>
+        <div class="valley-list">
+          <button class="place-item active" data-spawn="0"><span>1 · PSV 1400 &amp; ⛪ Église</span><small>1410 m</small></button>
+          <button class="place-item" data-spawn="1"><span>2 · PSV 1600 · Front</span><small>1600 m</small></button>
+          <button class="place-item" data-spawn="2"><span>3 · PSV 1800 · 🚁×2, 4×4, Motos</span><small>1750 m</small></button>
+          <button class="place-item" data-spawn="3"><span>4 · Snowpark PSV</span><small>2305 m</small></button>
+          <button class="place-item" data-spawn="4"><span>5 · La Pendine · Sommet</span><small>2660 m</small></button>
+          <button class="place-item" data-spawn="5"><span>6 · Vallouise · 4×4 &amp; ✈️ Altiport</span><small>1168 m</small></button>
+          <button class="place-item" data-spawn="6"><span>7 · Pelvoux-Vallouise</span><small>1250 m</small></button>
+        </div>
+      </details>
+
+      <details class="valley-group">
+        <summary class="valley-summary">
+          <span>⛷️ Serre Chevalier Vallée</span>
+          <span class="v-right"><span>4</span><span class="v-chev">▸</span></span>
+        </summary>
+        <div class="valley-list">
+          <button class="place-item" data-spawn="7"><span>8 · Briançon · Prorel &amp; ✈️ Altiport</span><small>1200 m</small></button>
+          <button class="place-item" data-spawn="8"><span>9 · Chantemerle · Ratier</span><small>1350 m</small></button>
+          <button class="place-item" data-spawn="9"><span>10 · Villeneuve · Aravet</span><small>1400 m</small></button>
+          <button class="place-item" data-spawn="10"><span>11 · Le Monêtier · Bachas</span><small>1500 m</small></button>
+        </div>
+      </details>
+
+      <details class="valley-group">
+        <summary class="valley-summary">
+          <span>⛰️ Lautaret · Galibier · La Grave</span>
+          <span class="v-right"><span>3</span><span class="v-chev">▸</span></span>
+        </summary>
+        <div class="valley-list">
+          <button class="place-item" data-spawn="11"><span>12 · Col du Lautaret (Motos)</span><small>2058 m</small></button>
+          <button class="place-item" data-spawn="12"><span>13 · Col du Galibier</span><small>2642 m</small></button>
+          <button class="place-item" data-spawn="13"><span>14 · La Grave · La Meije</span><small>1480 m</small></button>
+        </div>
+      </details>
+
+      <details class="valley-group">
+        <summary class="valley-summary">
+          <span>🌊 Durance · Risoul · Serre-Ponçon</span>
+          <span class="v-right"><span>4</span><span class="v-chev">▸</span></span>
+        </summary>
+        <div class="valley-list">
+          <button class="place-item" data-spawn="14"><span>15 · Risoul 1850 · Forêt Blanche</span><small>1858 m</small></button>
+          <button class="place-item" data-spawn="15"><span>16 · Les Orres 1650</span><small>1545 m</small></button>
+          <button class="place-item" data-spawn="16"><span>17 · Embrun · Lac &amp; ✈️ Altiport</span><small>800 m</small></button>
+          <button class="place-item" data-spawn="17"><span>18 · 🌊 Lac Serre-Ponçon · Savines</span><small>780 m</small></button>
+        </div>
+      </details>
     </div>
 
     <!-- Peer-to-Peer Multiplayer Panel (Max 6 players, URL + QR Code) -->
@@ -1042,17 +1176,31 @@
     </div>
     <div class="phone-appbar">
       <div>
-        <div class="phone-app-title">🎿 PSV Live Map</div>
+        <div class="phone-app-title">🗺️ Grand Écrins Live GPS (Nord ↑)</div>
         <div class="phone-app-sub" id="phone-loc">PSV 1400 · 1413 m</div>
       </div>
-      <button class="phone-close" id="btn-phone-close" title="Fermer (P)">✕</button>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="phone-close" id="btn-phone-expand" title="Agrandir / Réduire la carte" style="font-size:13px;">⛶</button>
+        <button class="phone-close" id="btn-phone-close" title="Fermer (P)">✕</button>
+      </div>
+    </div>
+    <div class="phone-quickbar">
+      <button class="phone-qbtn" data-map-jump="-6000,25200,3.2">⛰️ Galibier</button>
+      <button class="phone-qbtn" data-map-jump="7200,12200,3.6">⛷️ Serre Che</button>
+      <button class="phone-qbtn" data-map-jump="300,800,5.2">🎿 PSV</button>
+      <button class="phone-qbtn" data-map-jump="-4500,-32600,2.8">🌊 Serre-Ponçon</button>
     </div>
     <div class="phone-map-stage" id="phone-map-stage">
-      <canvas id="phone-map-canvas" width="300" height="400"></canvas>
+      <canvas id="phone-map-canvas" width="320" height="420"></canvas>
+      <div class="phone-zoom-bar">
+        <span id="phone-zoom-lbl">3.5×</span>
+        <input type="range" id="sl-map-zoom" min="0" max="100" step="1" value="38" title="Zoom fluide" />
+      </div>
       <div class="phone-map-ctrls">
-        <button class="phone-ctrl-btn" id="btn-map-zin" title="Zoomer">+</button>
-        <button class="phone-ctrl-btn" id="btn-map-zout" title="Dézoomer">−</button>
-        <button class="phone-ctrl-btn active" id="btn-map-center" title="Suivre ma position">🎯</button>
+        <button class="phone-ctrl-btn" id="btn-map-zin" title="Zoomer (+)">+</button>
+        <button class="phone-ctrl-btn" id="btn-map-zout" title="Dézoomer (−)">−</button>
+        <button class="phone-ctrl-btn" id="btn-map-fit" title="Voir toute la carte (33×69 km)">🗺️</button>
+        <button class="phone-ctrl-btn active" id="btn-map-center" title="Centrer & suivre ma position">🎯</button>
       </div>
       <div class="phone-pin-bar" id="phone-pin-bar">
         <span id="phone-pin-dist">📍 Repère : 0 m</span>
@@ -6795,18 +6943,36 @@
 
       const phoneMap = {
         open: false,
+        expanded: false,
         data: null,
         reliefCanvas: null,
-        zoom: 2.6,        // 0.85 = full 20x23km dual-valley world, up to 14x street-level zoom!
+        zoom: 4.0,        // 0.85 = full 33x69km world, up to 38x street/piste zoom!
+        targetZoom: 4.0,
         followMe: true,
         viewX: 300,       // world X center of phone viewport
         viewZ: 200,       // world Z center of phone viewport
+        velX: 0,          // smooth pan inertia
+        velZ: 0,
         dragging: false,
         dragMoved: 0,
         lastClientX: 0,
         lastClientY: 0,
+        pointers: new Map(),
+        pinchDist: 0,
         pin: null         // { x, z } custom GPS waypoint
       };
+      const MAP_ZMIN = 0.85, MAP_ZMAX = 38.0;
+      const elMapZoomSlider = document.getElementById('sl-map-zoom');
+      const elMapZoomLbl    = document.getElementById('phone-zoom-lbl');
+      function syncZoomSliderUI() {
+        const t = Math.log(phoneMap.targetZoom / MAP_ZMIN) / Math.log(MAP_ZMAX / MAP_ZMIN);
+        elMapZoomSlider.value = Math.round(clamp(t, 0, 1) * 100);
+        elMapZoomLbl.textContent = phoneMap.zoom.toFixed(1) + '×';
+      }
+      function clampMapView() {
+        phoneMap.viewX = clamp(phoneMap.viewX, X_MIN - 2000, X_MAX + 2000);
+        phoneMap.viewZ = clamp(phoneMap.viewZ, Z_MIN - 2000, Z_MAX + 2000);
+      }
 
       // Glowing 3D sky beacon on the mountain for the phone GPS waypoint pin!
       const pinBeacon = new THREE.Mesh(
@@ -6839,10 +7005,9 @@
         }
       }
 
-      // Pre-render IGN Shaded Topographic Relief + 150m Contour Lines onto an offscreen canvas!
-      // Map orientation matches real Puy-Saint-Vincent plan des pistes:
-      //   TOP = South (La Pendine 2749m, Z_MIN), BOTTOM = North (PSV 1400, Z_MAX)
-      //   LEFT = East (X_MAX), RIGHT = West (X_MIN)
+      // Pre-render IGN Shaded Topographic Relief + 150m Contour Lines (Standard NORTH-UP orientation!)
+      //   TOP = North (Galibier / La Grave, Z_MAX), BOTTOM = South (Lac de Serre-Poncon, Z_MIN)
+      //   LEFT = West (X_MIN), RIGHT = East (Briancon / Risoul, X_MAX)
       function buildReliefOffscreen(data) {
         const w = data.gw, h = data.gh;
         const c = document.createElement('canvas');
@@ -6852,33 +7017,30 @@
         const elev = data.elev;
 
         for (let py = 0; py < h; py++) {
-          // py = 0 is TOP = South (row h-1 of GeoTIFF); py = h-1 is BOTTOM = North (row 0 of GeoTIFF)
-          const sr = (h - 1) - py;
+          const sr = py;
           for (let px = 0; px < w; px++) {
-            // px = 0 is LEFT = East (col w-1); px = w-1 is RIGHT = West (col 0)
-            const sc = (w - 1) - px;
+            const sc = px;
             const alt = elev[sr * w + sc];
-            const altL = elev[sr * w + Math.min(w - 1, sc + 1)];
-            const altR = elev[sr * w + Math.max(0, sc - 1)];
-            const altU = elev[Math.min(h - 1, sr + 1) * w + sc];
-            const altD = elev[Math.max(0, sr - 1) * w + sc];
+            const altL = elev[sr * w + Math.max(0, sc - 1)];
+            const altR = elev[sr * w + Math.min(w - 1, sc + 1)];
+            const altU = elev[Math.max(0, sr - 1) * w + sc];
+            const altD = elev[Math.min(h - 1, sr + 1) * w + sc];
 
-            // Simple crisp NW hillshade
+            // Crisp NW hillshade
             const dx = (altR - altL) * 0.045;
             const dy = (altD - altU) * 0.045;
-            const shade = clamp(0.86 + dx * 0.45 - dy * 0.35, 0.56, 1.08);
+            const shade = clamp(0.86 - dx * 0.45 - dy * 0.35, 0.56, 1.08);
 
             // Altitude tint + vivid turquoise for Lac de Serre-Poncon!
-            const worldZ = data.zMin + (py / Math.max(1, h - 1)) * (data.zMax - data.zMin);
+            const worldZ = data.zMax - (py / Math.max(1, h - 1)) * (data.zMax - data.zMin);
             let r, g, b;
             if (worldZ < -27400 && alt >= 772 && alt <= 783.5) {
-              r = 18; g = 165; b = 228;
+              r = 14; g = 165; b = 233;
             } else {
               const altT = clamp((alt - 1350) / 1350, 0, 1);
               r = (205 + altT * 46) * shade;
               g = (224 + altT * 28) * shade;
               b = (238 + altT * 16) * shade;
-              // Subtle topographic contour lines every 150m
               const band = Math.floor(alt / 150);
               if (band !== Math.floor(altR / 150) || band !== Math.floor(altD / 150)) {
                 r *= 0.84; g *= 0.87; b *= 0.92;
@@ -6896,24 +7058,41 @@
         phoneMap.reliefCanvas = c;
       }
 
-      // World (x, z) <-> Phone Canvas Pixel (px, py)
-      function mapScalePxPerMeter() {
+      // World (x, z) <-> Phone Canvas Pixel (px, py) — NORTH-UP & EAST-RIGHT!
+      function mapScalePxPerMeter(zVal = phoneMap.zoom) {
         const span = Math.max(X_MAX - X_MIN, Z_MAX - Z_MIN);
-        return (Math.min(phoneCanvas.width, phoneCanvas.height) / span) * phoneMap.zoom;
+        return (Math.min(phoneCanvas.width, phoneCanvas.height) / span) * zVal;
       }
       function worldToPhone(wx, wz) {
         const s = mapScalePxPerMeter();
         return {
-          x: phoneCanvas.width * 0.5 - (wx - phoneMap.viewX) * s,
-          y: phoneCanvas.height * 0.5 + (wz - phoneMap.viewZ) * s
+          x: phoneCanvas.width * 0.5 + (wx - phoneMap.viewX) * s,
+          y: phoneCanvas.height * 0.5 - (wz - phoneMap.viewZ) * s
         };
       }
       function phoneToWorld(px, py) {
         const s = mapScalePxPerMeter();
         return {
-          x: phoneMap.viewX - (px - phoneCanvas.width * 0.5) / s,
-          z: phoneMap.viewZ + (py - phoneCanvas.height * 0.5) / s
+          x: phoneMap.viewX + (px - phoneCanvas.width * 0.5) / s,
+          z: phoneMap.viewZ - (py - phoneCanvas.height * 0.5) / s
         };
+      }
+      function zoomPhoneMapAt(newTargetZoom, pivotPx = null, pivotPy = null) {
+        const clamped = clamp(newTargetZoom, MAP_ZMIN, MAP_ZMAX);
+        if (pivotPx !== null && pivotPy !== null) {
+          const before = phoneToWorld(pivotPx, pivotPy);
+          phoneMap.zoom = clamped;
+          phoneMap.targetZoom = clamped;
+          const sNew = mapScalePxPerMeter(clamped);
+          phoneMap.viewX = before.x - (pivotPx - phoneCanvas.width * 0.5) / sNew;
+          phoneMap.viewZ = before.z + (pivotPy - phoneCanvas.height * 0.5) / sNew;
+          phoneMap.followMe = false;
+          elBtnMapCenter.classList.remove('active');
+          clampMapView();
+        } else {
+          phoneMap.targetZoom = clamped;
+        }
+        syncZoomSliderUI();
       }
 
       function setMapPin(wx, wz) {
@@ -6938,9 +7117,21 @@
         const realAlt = Math.round(ALT_BASE + player.pos.y * ALT_SCALE);
         elPhoneLoc.textContent = `${getZoneName(player.pos.x, player.pos.z, realAlt)} · ${realAlt} m`;
 
+        // Smooth zoom interpolation & inertial pan glide!
+        if (Math.abs(phoneMap.zoom - phoneMap.targetZoom) > 0.005) {
+          phoneMap.zoom = THREE.MathUtils.lerp(phoneMap.zoom, phoneMap.targetZoom, 0.24);
+          elMapZoomLbl.textContent = phoneMap.zoom.toFixed(1) + '×';
+        }
         if (phoneMap.followMe) {
-          phoneMap.viewX = THREE.MathUtils.lerp(phoneMap.viewX, player.pos.x, 0.16);
-          phoneMap.viewZ = THREE.MathUtils.lerp(phoneMap.viewZ, player.pos.z, 0.16);
+          phoneMap.viewX = THREE.MathUtils.lerp(phoneMap.viewX, player.pos.x, 0.18);
+          phoneMap.viewZ = THREE.MathUtils.lerp(phoneMap.viewZ, player.pos.z, 0.18);
+          phoneMap.velX = 0; phoneMap.velZ = 0;
+        } else if (!phoneMap.dragging && (Math.abs(phoneMap.velX) > 1 || Math.abs(phoneMap.velZ) > 1)) {
+          phoneMap.viewX += phoneMap.velX;
+          phoneMap.viewZ += phoneMap.velZ;
+          phoneMap.velX *= 0.86;
+          phoneMap.velZ *= 0.86;
+          clampMapView();
         }
 
         const ctx = phoneCtx;
@@ -6950,32 +7141,44 @@
         ctx.fillStyle = '#c8dff2';
         ctx.fillRect(0, 0, W, H);
 
-        // 1) Draw IGN Shaded Topographic Relief background
+        // Compute visible world bounds for ultra-fast 60 FPS culling while panning/zooming!
+        const visTL = phoneToWorld(-40, -40);
+        const visBR = phoneToWorld(W + 40, H + 40);
+        const visXMin = Math.min(visTL.x, visBR.x), visXMax = Math.max(visTL.x, visBR.x);
+        const visZMin = Math.min(visTL.z, visBR.z), visZMax = Math.max(visTL.z, visBR.z);
+
+        // 1) Draw IGN Shaded Topographic Relief background (NORTH-UP!)
         if (phoneMap.reliefCanvas && phoneMap.data) {
-          const tl = worldToPhone(phoneMap.data.xMax, phoneMap.data.zMin);
-          const br = worldToPhone(phoneMap.data.xMin, phoneMap.data.zMax);
+          const tl = worldToPhone(phoneMap.data.xMin, phoneMap.data.zMax);
+          const br = worldToPhone(phoneMap.data.xMax, phoneMap.data.zMin);
           ctx.imageSmoothingEnabled = true;
           ctx.drawImage(phoneMap.reliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
         }
 
-        // 1.5) Draw REAL Winding Mountain & Village Roads (1800 -> 1600 -> 1400 -> Village -> Vallouise!)
+        // 1.5) Draw REAL Winding Mountain & Village Roads (fast viewport culling!)
         if (phoneMap.data && phoneMap.data.roads) {
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          const rScale = Math.sqrt(phoneMap.zoom);
+          const rScale = clamp(Math.sqrt(phoneMap.zoom) * 0.72, 0.7, 2.8);
           for (let i = 0; i < phoneMap.data.roads.length; i++) {
             const r = phoneMap.data.roads[i];
+            if (phoneMap.zoom < 1.8 && r.k === 0) continue; // Keep zoomed-out map crisp & ultra-fast!
             const pts = r.p;
             if (!pts || pts.length < 2) continue;
+            let inView = false;
+            for (let j = 0; j < pts.length; j++) {
+              if (pts[j][0] >= visXMin && pts[j][0] <= visXMax && pts[j][1] >= visZMin && pts[j][1] <= visZMax) { inView = true; break; }
+            }
+            if (!inView) continue;
             ctx.beginPath();
             for (let j = 0; j < pts.length; j++) {
               const sp = worldToPhone(pts[j][0], pts[j][1]);
               if (j === 0) ctx.moveTo(sp.x, sp.y);
               else ctx.lineTo(sp.x, sp.y);
             }
-            const rw = (r.k === 1 ? 2.4 : 1.2) * dpr * rScale;
+            const rw = (r.k === 1 ? 2.2 : 1.1) * dpr * rScale;
             ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-            ctx.lineWidth = rw + 1.4 * dpr;
+            ctx.lineWidth = rw + 1.2 * dpr;
             ctx.stroke();
             ctx.strokeStyle = r.k === 1 ? '#fde68a' : '#f8fafc';
             ctx.lineWidth = rw;
@@ -7100,9 +7303,9 @@
           ctx.fillText(av.name, sp.x, sp.y - 10 * dpr);
         });
 
-        // 7) Draw YOUR LIVE PULSING GPS BLUE DOT + HEADING CONE!
+        // 7) Draw YOUR LIVE PULSING GPS BLUE DOT + HEADING CONE (NORTH-UP)!
         const me = worldToPhone(player.pos.x, player.pos.z);
-        const headingAngle = Math.atan2(Math.cos(player.yaw), -Math.sin(player.yaw));
+        const headingAngle = Math.atan2(-Math.cos(player.yaw), Math.sin(player.yaw));
         // View direction cone
         ctx.save();
         ctx.translate(me.x, me.y);
@@ -7136,15 +7339,52 @@
         ctx.stroke();
       }
 
-      // Phone UI events (Zoom, Pan, Recenter, Tap-to-Pin!)
+      // Phone UI events (Cursor-centered Zoom, Slider, Fit-All, Expand, Quick Valley Jumps, Inertia Pan, Pinch & Tap-to-Pin!)
       elBtnPhone.addEventListener('click', (e) => { togglePhoneMap(); e.target.blur(); });
       document.getElementById('btn-phone-close').addEventListener('click', (e) => { togglePhoneMap(); e.target.blur(); });
-      document.getElementById('btn-map-zin').addEventListener('click', (e) => { phoneMap.zoom = clamp(phoneMap.zoom * 1.35, 0.85, 14.0); e.target.blur(); });
-      document.getElementById('btn-map-zout').addEventListener('click', (e) => { phoneMap.zoom = clamp(phoneMap.zoom / 1.35, 0.85, 14.0); e.target.blur(); });
+      document.getElementById('btn-phone-expand').addEventListener('click', (e) => {
+        phoneMap.expanded = !phoneMap.expanded;
+        elPhoneShell.classList.toggle('expanded', phoneMap.expanded);
+        e.currentTarget.textContent = phoneMap.expanded ? '🗗' : '⛶';
+        setTimeout(resizePhoneCanvas, 240);
+        resizePhoneCanvas();
+        e.target.blur();
+      });
+      document.getElementById('btn-map-zin').addEventListener('click', (e) => { zoomPhoneMapAt(phoneMap.targetZoom * 1.55); e.target.blur(); });
+      document.getElementById('btn-map-zout').addEventListener('click', (e) => { zoomPhoneMapAt(phoneMap.targetZoom / 1.55); e.target.blur(); });
+      document.getElementById('btn-map-fit').addEventListener('click', (e) => {
+        phoneMap.followMe = false;
+        elBtnMapCenter.classList.remove('active');
+        phoneMap.viewX = (X_MIN + X_MAX) * 0.5;
+        phoneMap.viewZ = (Z_MIN + Z_MAX) * 0.5;
+        phoneMap.velX = 0; phoneMap.velZ = 0;
+        zoomPhoneMapAt(0.95);
+        e.target.blur();
+      });
+      elMapZoomSlider.addEventListener('input', () => {
+        const t = parseFloat(elMapZoomSlider.value) / 100;
+        const z = MAP_ZMIN * Math.pow(MAP_ZMAX / MAP_ZMIN, t);
+        phoneMap.zoom = z;
+        phoneMap.targetZoom = z;
+        elMapZoomLbl.textContent = z.toFixed(1) + '×';
+      });
+      document.querySelectorAll('[data-map-jump]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const [jx, jz, jzoom] = btn.dataset.mapJump.split(',').map(Number);
+          phoneMap.followMe = false;
+          elBtnMapCenter.classList.remove('active');
+          phoneMap.viewX = jx;
+          phoneMap.viewZ = jz;
+          phoneMap.velX = 0; phoneMap.velZ = 0;
+          zoomPhoneMapAt(jzoom);
+          e.target.blur();
+        });
+      });
       elBtnMapCenter.addEventListener('click', (e) => {
         phoneMap.followMe = true;
         phoneMap.viewX = player.pos.x;
         phoneMap.viewZ = player.pos.z;
+        phoneMap.velX = 0; phoneMap.velZ = 0;
         elBtnMapCenter.classList.add('active');
         e.target.blur();
       });
@@ -7152,9 +7392,13 @@
       document.getElementById('btn-pin-tp').addEventListener('click', (e) => {
         if (phoneMap.pin) {
           if (player.mode === 'snowmobile' && player.moto) { player.moto.vel.set(0, 0, 0); player.moto = null; }
+          if (player.mode === 'heli' && player.heli) { player.heli.vel.set(0, 0, 0); player.heli = null; }
+          if (player.mode === 'plane' && player.plane) { player.plane.vel.set(0, 0, 0); player.plane.speed = 0; player.plane = null; }
           player.cabin = null; player.passengerOf = null;
-          player.mode = 'ski'; player.state = 'ground';
-          player.pos.set(phoneMap.pin.x, getSurfaceHeight(phoneMap.pin.x, phoneMap.pin.z) + 0.12, phoneMap.pin.z);
+          if (player.mode !== 'hoverboard') player.mode = 'ski';
+          player.state = 'ground';
+          const ty = getSurfaceHeight(phoneMap.pin.x, phoneMap.pin.z);
+          player.pos.set(phoneMap.pin.x, ty + (player.mode === 'hoverboard' ? 1.0 : 0.12), phoneMap.pin.z);
           updateChunkStreaming(true);
           player.vel.set(0, 0, 0);
           resetTrickState();
@@ -7167,34 +7411,77 @@
       const phoneStage = document.getElementById('phone-map-stage');
       phoneStage.addEventListener('wheel', (e) => {
         e.preventDefault();
-        phoneMap.zoom = clamp(phoneMap.zoom * (e.deltaY < 0 ? 1.18 : 0.85), 0.85, 14.0);
+        const rect = phoneCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const px = (e.clientX - rect.left) * dpr;
+        const py = (e.clientY - rect.top) * dpr;
+        const factor = e.deltaY < 0 ? 1.24 : (1 / 1.24);
+        zoomPhoneMapAt(phoneMap.zoom * factor, px, py);
       }, { passive: false });
 
+      phoneStage.addEventListener('dblclick', (e) => {
+        if (e.target !== phoneCanvas) return;
+        const rect = phoneCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        zoomPhoneMapAt(phoneMap.zoom * 1.9, (e.clientX - rect.left) * dpr, (e.clientY - rect.top) * dpr);
+      });
+
       phoneStage.addEventListener('pointerdown', (e) => {
-        if (e.target.tagName === 'BUTTON') return;
-        phoneMap.dragging = true;
-        phoneMap.dragMoved = 0;
-        phoneMap.lastClientX = e.clientX;
-        phoneMap.lastClientY = e.clientY;
+        if (e.target.closest('button, input, .phone-zoom-bar, .phone-pin-bar')) return;
+        phoneMap.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (phoneMap.pointers.size === 2) {
+          const pts = Array.from(phoneMap.pointers.values());
+          phoneMap.pinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          phoneMap.dragging = false;
+        } else {
+          phoneMap.dragging = true;
+          phoneMap.dragMoved = 0;
+          phoneMap.velX = 0; phoneMap.velZ = 0;
+          phoneMap.lastClientX = e.clientX;
+          phoneMap.lastClientY = e.clientY;
+        }
         phoneStage.setPointerCapture(e.pointerId);
       });
       phoneStage.addEventListener('pointermove', (e) => {
+        if (phoneMap.pointers.has(e.pointerId)) {
+          phoneMap.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+        if (phoneMap.pointers.size === 2) {
+          const pts = Array.from(phoneMap.pointers.values());
+          const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          if (phoneMap.pinchDist > 8 && d > 8) {
+            const rect = phoneCanvas.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const mx = ((pts[0].x + pts[1].x) * 0.5 - rect.left) * dpr;
+            const my = ((pts[0].y + pts[1].y) * 0.5 - rect.top) * dpr;
+            zoomPhoneMapAt(phoneMap.zoom * (d / phoneMap.pinchDist), mx, my);
+          }
+          phoneMap.pinchDist = d;
+          return;
+        }
         if (!phoneMap.dragging) return;
         const dx = e.clientX - phoneMap.lastClientX;
         const dy = e.clientY - phoneMap.lastClientY;
         phoneMap.lastClientX = e.clientX;
         phoneMap.lastClientY = e.clientY;
         phoneMap.dragMoved += Math.hypot(dx, dy);
-        if (phoneMap.dragMoved > 4) {
+        if (phoneMap.dragMoved > 3) {
           phoneMap.followMe = false;
           elBtnMapCenter.classList.remove('active');
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
           const s = mapScalePxPerMeter();
-          phoneMap.viewX += (dx * dpr) / s;
-          phoneMap.viewZ -= (dy * dpr) / s;
+          const stepX = -(dx * dpr) / s;
+          const stepZ = (dy * dpr) / s;
+          phoneMap.viewX += stepX;
+          phoneMap.viewZ += stepZ;
+          phoneMap.velX = stepX * 0.72;
+          phoneMap.velZ = stepZ * 0.72;
+          clampMapView();
         }
       });
-      phoneStage.addEventListener('pointerup', (e) => {
+      function endPhonePointer(e) {
+        phoneMap.pointers.delete(e.pointerId);
+        if (phoneMap.pointers.size < 2) phoneMap.pinchDist = 0;
         if (!phoneMap.dragging) return;
         phoneMap.dragging = false;
         // Tap (< 5px drag) places a GPS waypoint pin + 3D sky beacon!
@@ -7207,7 +7494,10 @@
           setMapPin(wpt.x, wpt.z);
           playOneShot('click');
         }
-      });
+      }
+      phoneStage.addEventListener('pointerup', endPhonePointer);
+      phoneStage.addEventListener('pointercancel', endPhonePointer);
+      syncZoomSliderUI();
 
       // Fetch real Puy-Saint-Vincent piste & relief JSON for the Smartphone GPS!
       fetch('./assets/psv-map.json')
