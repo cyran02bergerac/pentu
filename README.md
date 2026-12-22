@@ -29,6 +29,7 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 | `Z` / `Q` / `S` / `D` (ou `W`/`A`/`S`/`D` ou Flèches) | Marcher / Carve & Spin / Conduire la motoneige |
 | `F` | **Prendre les Œufs** / **Conduire ou monter en Passager Motoneige** / **Sauter en ski** |
 | `X` | Basculer **Mode À pied ↔ Mode Ski** |
+| `P` | Sortir / ranger le **Téléphone GPS** (plan des pistes + position live + amis + repère 3D) |
 | `Espace` | Sauter (instantané, maintenir = plus haut) / **Turbo Télécabine** |
 | `Shift` / `E` | Sprint (à pied) · **Grab** (ski en l'air) · **Turbo 170 km/h** (motoneige) |
 | `S` / `↓` en l'air | Backflip (`Z` relâché puis ré-appuyé en l'air = Frontflip) |

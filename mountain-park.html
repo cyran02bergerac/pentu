@@ -427,6 +427,151 @@
       margin-right: 3px;
     }
 
+    /* Smartphone Ski-GPS Piste Map */
+    #phone-shell {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      width: 306px;
+      height: 548px;
+      background: #0b1120;
+      border-radius: 40px;
+      border: 5px solid #1e293b;
+      box-shadow: 0 26px 65px rgba(0, 0, 0, 0.58), inset 0 0 0 1.5px rgba(255, 255, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 65;
+      transform: translateY(120%) scale(0.92);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+    #phone-shell.open {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .phone-statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px 6px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #0f172a;
+      color: #f8fafc;
+      position: relative;
+    }
+    .phone-island {
+      position: absolute;
+      left: 50%;
+      top: 7px;
+      transform: translateX(-50%);
+      width: 86px;
+      height: 20px;
+      background: #020617;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .phone-appbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 14px 8px;
+      background: #0f172a;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .phone-app-title { font-size: 12.5px; font-weight: 900; letter-spacing: 0.4px; }
+    .phone-app-sub { font-size: 10px; color: #93c5fd; font-weight: 700; }
+    .phone-close {
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .phone-close:hover { background: rgba(239,68,68,0.8); }
+    .phone-map-stage {
+      position: relative;
+      flex: 1;
+      background: #dbeafe;
+      overflow: hidden;
+      cursor: grab;
+    }
+    .phone-map-stage:active { cursor: grabbing; }
+    #phone-map-canvas { width: 100%; height: 100%; display: block; }
+    .phone-map-ctrls {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .phone-ctrl-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .phone-ctrl-btn:hover { background: #0284c7; }
+    .phone-ctrl-btn.active { background: #38bdf8; color: #082032; }
+    .phone-pin-bar {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      border-radius: 12px;
+      padding: 7px 10px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .phone-pin-bar.visible { display: flex; }
+    .phone-footer {
+      background: #0f172a;
+      padding: 7px 10px 8px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .phone-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+    .phone-homebar {
+      width: 104px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.45);
+    }
+
     #error-banner {
       position: fixed;
       inset: 0;
@@ -499,6 +644,7 @@
       <button class="hud-btn" data-spawn="4" title="Touche 5">5 · La Pendine</button>
     </div>
     <div class="btn-row">
+      <button class="hud-btn" id="btn-phone" title="Touche P">📱 Plan (P)</button>
       <button class="hud-btn" id="btn-multi">👥 Multi (1/6)</button>
       <button class="hud-btn" id="btn-mode">Mode : À pied (X)</button>
       <button class="hud-btn" id="btn-cam">Cam : Chase (C)</button>
@@ -576,9 +722,51 @@
   <!-- Bottom Left: Dynamic Controls -->
   <div class="hud-bottom-left" id="controls-hint">
     <div><span class="key">Z/Q/S/D</span> ou <span class="key">Flèches</span> Se déplacer / Carve / Conduire</div>
-    <div><span class="key">F</span> Prendre les Œufs / Monter ou descendre Motoneige</div>
-    <div><span class="key">X</span> Chausser / Déchausser les skis (Mode Pied ↔ Ski)</div>
-    <div><span class="key">Espace</span> Sauter / Accélérer Télécabine &nbsp;·&nbsp; <span class="key">Shift</span> Sprint / Grab / Turbo &nbsp;·&nbsp; <span class="key">R</span> Village</div>
+    <div><span class="key">F</span> Prendre les Œufs / Motoneige (Conducteur ou Passager)</div>
+    <div><span class="key">X</span> Mode Pied ↔ Ski &nbsp;·&nbsp; <span class="key">P</span> Téléphone / Plan des pistes GPS</div>
+    <div><span class="key">Espace</span> Sauter / Turbo Œufs &nbsp;·&nbsp; <span class="key">Shift</span> Sprint / Grab / Turbo 170 km/h</div>
+  </div>
+
+  <!-- Smartphone Ski-GPS App (Plan des pistes Puy-Saint-Vincent + Position live) -->
+  <div id="phone-shell">
+    <div class="phone-statusbar">
+      <span id="phone-clock">16:59</span>
+      <div class="phone-island"></div>
+      <span>5G · 94%</span>
+    </div>
+    <div class="phone-appbar">
+      <div>
+        <div class="phone-app-title">🎿 PSV Live Map</div>
+        <div class="phone-app-sub" id="phone-loc">PSV 1400 · 1413 m</div>
+      </div>
+      <button class="phone-close" id="btn-phone-close" title="Fermer (P)">✕</button>
+    </div>
+    <div class="phone-map-stage" id="phone-map-stage">
+      <canvas id="phone-map-canvas" width="300" height="400"></canvas>
+      <div class="phone-map-ctrls">
+        <button class="phone-ctrl-btn" id="btn-map-zin" title="Zoomer">+</button>
+        <button class="phone-ctrl-btn" id="btn-map-zout" title="Dézoomer">−</button>
+        <button class="phone-ctrl-btn active" id="btn-map-center" title="Suivre ma position">🎯</button>
+      </div>
+      <div class="phone-pin-bar" id="phone-pin-bar">
+        <span id="phone-pin-dist">📍 Repère : 0 m</span>
+        <div style="display:flex;gap:5px;">
+          <button class="mp-tp-btn" id="btn-pin-tp">TP</button>
+          <button class="mp-tp-btn" id="btn-pin-clear" style="border-color:#ef4444;color:#fca5a5;">✕</button>
+        </div>
+      </div>
+    </div>
+    <div class="phone-footer">
+      <div class="phone-legend">
+        <span><b style="color:#22c55e;">●</b> Verte</span>
+        <span><b style="color:#38bdf8;">●</b> Bleue</span>
+        <span><b style="color:#ef4444;">●</b> Rouge</span>
+        <span><b style="color:#94a3b8;">●</b> Noire</span>
+        <span><b style="color:#f59e0b;">●</b> Park</span>
+        <span><b style="color:#fde047;">┄</b> Œufs</span>
+      </div>
+      <div class="phone-homebar"></div>
+    </div>
   </div>
 
   <!-- Bottom Right: Telemetry -->
@@ -1479,6 +1667,7 @@
         if (code === 'Digit3' && !keys[code]) respawnAt(2);
         if (code === 'Digit4' && !keys[code]) respawnAt(3);
         if (code === 'Digit5' && !keys[code]) respawnAt(4);
+        if (code === 'KeyP' && !keys[code]) togglePhoneMap();
         if (code === 'KeyC' && !keys[code]) cycleCamera();
         if (code === 'KeyM' && !keys[code]) toggleAudio();
         if (code === 'Tab' && !keys[code]) toggleTuningPanel();
@@ -3557,6 +3746,415 @@
       });
 
       // ============================================================
+      // 16B. SMARTPHONE SKI-GPS PISTE MAP (PUY-SAINT-VINCENT LIVE)
+      // ============================================================
+      const elPhoneShell = document.getElementById('phone-shell');
+      const elBtnPhone   = document.getElementById('btn-phone');
+      const elPhoneClock = document.getElementById('phone-clock');
+      const elPhoneLoc   = document.getElementById('phone-loc');
+      const elControlsHint = document.getElementById('controls-hint');
+      const phoneCanvas  = document.getElementById('phone-map-canvas');
+      const phoneCtx     = phoneCanvas.getContext('2d');
+      const elBtnMapCenter = document.getElementById('btn-map-center');
+      const elPhonePinBar  = document.getElementById('phone-pin-bar');
+      const elPhonePinDist = document.getElementById('phone-pin-dist');
+
+      const phoneMap = {
+        open: false,
+        data: null,
+        reliefCanvas: null,
+        zoom: 1.35,       // 1.0 = full 4.4km massif, up to 5.5x street-level zoom
+        followMe: true,
+        viewX: 300,       // world X center of phone viewport
+        viewZ: 200,       // world Z center of phone viewport
+        dragging: false,
+        dragMoved: 0,
+        lastClientX: 0,
+        lastClientY: 0,
+        pin: null         // { x, z } custom GPS waypoint
+      };
+
+      // Glowing 3D sky beacon on the mountain for the phone GPS waypoint pin!
+      const pinBeacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 2.2, 160, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+      );
+      pinBeacon.visible = false;
+      scene.add(pinBeacon);
+
+      function togglePhoneMap() {
+        phoneMap.open = !phoneMap.open;
+        elPhoneShell.classList.toggle('open', phoneMap.open);
+        elBtnPhone.classList.toggle('active', phoneMap.open);
+        elControlsHint.style.opacity = phoneMap.open ? '0' : '1';
+        if (phoneMap.open) {
+          resizePhoneCanvas();
+          if (phoneMap.followMe) {
+            phoneMap.viewX = player.pos.x;
+            phoneMap.viewZ = player.pos.z;
+          }
+        }
+      }
+
+      function resizePhoneCanvas() {
+        const rect = document.getElementById('phone-map-stage').getBoundingClientRect();
+        if (rect.width > 10 && rect.height > 10) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          phoneCanvas.width = Math.round(rect.width * dpr);
+          phoneCanvas.height = Math.round(rect.height * dpr);
+        }
+      }
+
+      // Pre-render IGN Shaded Topographic Relief + 150m Contour Lines onto an offscreen canvas!
+      // Map orientation matches real Puy-Saint-Vincent plan des pistes:
+      //   TOP = South (La Pendine 2749m, Z_MIN), BOTTOM = North (PSV 1400, Z_MAX)
+      //   LEFT = East (X_MAX), RIGHT = West (X_MIN)
+      function buildReliefOffscreen(data) {
+        const w = data.gw, h = data.gh;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        const img = ctx.createImageData(w, h);
+        const elev = data.elev;
+
+        for (let py = 0; py < h; py++) {
+          // py = 0 is TOP = South (row h-1 of GeoTIFF); py = h-1 is BOTTOM = North (row 0 of GeoTIFF)
+          const sr = (h - 1) - py;
+          for (let px = 0; px < w; px++) {
+            // px = 0 is LEFT = East (col w-1); px = w-1 is RIGHT = West (col 0)
+            const sc = (w - 1) - px;
+            const alt = elev[sr * w + sc];
+            const altL = elev[sr * w + Math.min(w - 1, sc + 1)];
+            const altR = elev[sr * w + Math.max(0, sc - 1)];
+            const altU = elev[Math.min(h - 1, sr + 1) * w + sc];
+            const altD = elev[Math.max(0, sr - 1) * w + sc];
+
+            // Simple crisp NW hillshade
+            const dx = (altR - altL) * 0.045;
+            const dy = (altD - altU) * 0.045;
+            const shade = clamp(0.86 + dx * 0.45 - dy * 0.35, 0.56, 1.08);
+
+            // Altitude tint: valley teal-green below 1450m -> crisp snow white up to 2749m
+            const altT = clamp((alt - 1350) / 1350, 0, 1);
+            let r = (205 + altT * 46) * shade;
+            let g = (224 + altT * 28) * shade;
+            let b = (238 + altT * 16) * shade;
+
+            // Subtle topographic contour lines every 150m
+            const band = Math.floor(alt / 150);
+            if (band !== Math.floor(altR / 150) || band !== Math.floor(altD / 150)) {
+              r *= 0.84; g *= 0.87; b *= 0.92;
+            }
+
+            const idx = (py * w + px) * 4;
+            img.data[idx]     = clamp(r, 0, 255);
+            img.data[idx + 1] = clamp(g, 0, 255);
+            img.data[idx + 2] = clamp(b, 0, 255);
+            img.data[idx + 3] = 255;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+        phoneMap.reliefCanvas = c;
+      }
+
+      // World (x, z) <-> Phone Canvas Pixel (px, py)
+      function mapScalePxPerMeter() {
+        const span = Math.max(X_MAX - X_MIN, Z_MAX - Z_MIN);
+        return (Math.min(phoneCanvas.width, phoneCanvas.height) / span) * phoneMap.zoom;
+      }
+      function worldToPhone(wx, wz) {
+        const s = mapScalePxPerMeter();
+        return {
+          x: phoneCanvas.width * 0.5 - (wx - phoneMap.viewX) * s,
+          y: phoneCanvas.height * 0.5 + (wz - phoneMap.viewZ) * s
+        };
+      }
+      function phoneToWorld(px, py) {
+        const s = mapScalePxPerMeter();
+        return {
+          x: phoneMap.viewX - (px - phoneCanvas.width * 0.5) / s,
+          z: phoneMap.viewZ + (py - phoneCanvas.height * 0.5) / s
+        };
+      }
+
+      function setMapPin(wx, wz) {
+        phoneMap.pin = { x: clamp(wx, X_MIN + 40, X_MAX - 40), z: clamp(wz, Z_MIN + 40, Z_MAX - 40) };
+        const py = getSurfaceHeight(phoneMap.pin.x, phoneMap.pin.z);
+        pinBeacon.position.set(phoneMap.pin.x, py + 80, phoneMap.pin.z);
+        pinBeacon.visible = true;
+        elPhonePinBar.classList.add('visible');
+      }
+      function clearMapPin() {
+        phoneMap.pin = null;
+        pinBeacon.visible = false;
+        elPhonePinBar.classList.remove('visible');
+      }
+
+      function updatePhoneMap(now) {
+        if (!phoneMap.open) return;
+
+        // Live phone clock & header altitude
+        const d = new Date();
+        elPhoneClock.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        const realAlt = Math.round(ALT_BASE + player.pos.y * ALT_SCALE);
+        elPhoneLoc.textContent = `${getZoneName(player.pos.x, player.pos.z, realAlt)} · ${realAlt} m`;
+
+        if (phoneMap.followMe) {
+          phoneMap.viewX = THREE.MathUtils.lerp(phoneMap.viewX, player.pos.x, 0.16);
+          phoneMap.viewZ = THREE.MathUtils.lerp(phoneMap.viewZ, player.pos.z, 0.16);
+        }
+
+        const ctx = phoneCtx;
+        const W = phoneCanvas.width, H = phoneCanvas.height;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#c8dff2';
+        ctx.fillRect(0, 0, W, H);
+
+        // 1) Draw IGN Shaded Topographic Relief background
+        if (phoneMap.reliefCanvas && phoneMap.data) {
+          const tl = worldToPhone(phoneMap.data.xMax, phoneMap.data.zMin);
+          const br = worldToPhone(phoneMap.data.xMin, phoneMap.data.zMax);
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(phoneMap.reliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+        }
+
+        // 2) Draw all 95 Real OpenStreetMap Ski Pistes!
+        const pisteColors = {
+          novice: '#16a34a',
+          easy: '#0284c7',
+          intermediate: '#dc2626',
+          advanced: '#0f172a',
+          freeride: '#475569'
+        };
+        if (phoneMap.data && phoneMap.data.pistes) {
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const lw = Math.max(1.6, 1.5 * dpr * Math.sqrt(phoneMap.zoom));
+          for (let i = 0; i < phoneMap.data.pistes.length; i++) {
+            const p = phoneMap.data.pistes[i];
+            const pts = p.p;
+            if (!pts || pts.length < 2) continue;
+            ctx.beginPath();
+            for (let j = 0; j < pts.length; j++) {
+              const sp = worldToPhone(pts[j][0], pts[j][1]);
+              if (j === 0) ctx.moveTo(sp.x, sp.y);
+              else ctx.lineTo(sp.x, sp.y);
+            }
+            if (p.d === 'advanced') {
+              ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+              ctx.lineWidth = lw + 1.8 * dpr;
+              ctx.stroke();
+            }
+            ctx.strokeStyle = p.t === 'snow_park' ? '#f59e0b' : (pisteColors[p.d] || '#0284c7');
+            ctx.lineWidth = lw;
+            ctx.stroke();
+          }
+        }
+
+        // 3) Draw Real Lifts (dashed gold/slate lift lines + station dots)
+        const liftList = (phoneMap.data && phoneMap.data.lifts) ? phoneMap.data.lifts : [];
+        ctx.save();
+        ctx.setLineDash([4 * dpr, 3 * dpr]);
+        ctx.lineWidth = 1.6 * dpr;
+        for (let i = 0; i < liftList.length; i++) {
+          const pts = liftList[i].p;
+          if (!pts || pts.length < 2) continue;
+          ctx.beginPath();
+          for (let j = 0; j < pts.length; j++) {
+            const sp = worldToPhone(pts[j][0], pts[j][1]);
+            if (j === 0) ctx.moveTo(sp.x, sp.y);
+            else ctx.lineTo(sp.x, sp.y);
+          }
+          ctx.strokeStyle = '#1e293b';
+          ctx.stroke();
+          // Station dots
+          const s0 = worldToPhone(pts[0][0], pts[0][1]);
+          const s1 = worldToPhone(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.2 * dpr;
+          [s0, s1].forEach(s => { ctx.beginPath(); ctx.arc(s.x, s.y, 3.0 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+          ctx.setLineDash([4 * dpr, 3 * dpr]);
+        }
+        ctx.restore();
+
+        // 4) Draw Puy-Saint-Vincent Landmarks (1400, 1600, 1800 Motos, Snowpark, La Pendine...)
+        const lms = (phoneMap.data && phoneMap.data.landmarks) ? phoneMap.data.landmarks : [];
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `800 ${Math.round(9.5 * dpr)}px Segoe UI, sans-serif`;
+        for (let i = 0; i < lms.length; i++) {
+          const lm = lms[i];
+          const sp = worldToPhone(lm.x, lm.z);
+          if (sp.x < -30 || sp.x > W + 30 || sp.y < -20 || sp.y > H + 20) continue;
+          const tw = ctx.measureText(lm.n).width + 10 * dpr;
+          const th = 15 * dpr;
+          ctx.fillStyle = lm.k === 'moto' ? 'rgba(249, 115, 22, 0.92)'
+                        : lm.k === 'summit' ? 'rgba(220, 38, 38, 0.90)'
+                        : lm.k === 'park' ? 'rgba(217, 119, 6, 0.92)'
+                        : 'rgba(15, 23, 42, 0.78)';
+          ctx.beginPath();
+          ctx.roundRect(sp.x - tw * 0.5, sp.y - th * 0.5, tw, th, 6 * dpr);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(lm.n, sp.x, sp.y + 0.5 * dpr);
+        }
+
+        // 5) Draw Custom Waypoint Pin (if placed)
+        if (phoneMap.pin) {
+          const sp = worldToPhone(phoneMap.pin.x, phoneMap.pin.z);
+          const distM = Math.round(Math.hypot(phoneMap.pin.x - player.pos.x, phoneMap.pin.z - player.pos.z));
+          elPhonePinDist.textContent = `📍 Repère : ${distM} m`;
+          // Dashed line from player to pin
+          const me = worldToPhone(player.pos.x, player.pos.z);
+          ctx.save();
+          ctx.setLineDash([4 * dpr, 4 * dpr]);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 1.8 * dpr;
+          ctx.beginPath(); ctx.moveTo(me.x, me.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+          ctx.restore();
+          // Pin circle
+          ctx.fillStyle = '#f59e0b';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2 * dpr;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, 6 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+
+        // 6) Draw Multiplayer Friends Live on Phone Map!
+        mp.remotes.forEach(av => {
+          const sp = worldToPhone(av.pos.x, av.pos.z);
+          const col = PLAYER_CSS[av.colorIdx % PLAYER_CSS.length];
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2 * dpr;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, 5.2 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.font = `800 ${Math.round(8.5 * dpr)}px Segoe UI, sans-serif`;
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(av.name, sp.x, sp.y - 10 * dpr);
+        });
+
+        // 7) Draw YOUR LIVE PULSING GPS BLUE DOT + HEADING CONE!
+        const me = worldToPhone(player.pos.x, player.pos.z);
+        const headingAngle = Math.atan2(Math.cos(player.yaw), -Math.sin(player.yaw));
+        // View direction cone
+        ctx.save();
+        ctx.translate(me.x, me.y);
+        ctx.rotate(headingAngle);
+        const grad = ctx.createRadialGradient(0, 0, 2 * dpr, 0, 0, 24 * dpr);
+        grad.addColorStop(0, 'rgba(37, 99, 235, 0.55)');
+        grad.addColorStop(1, 'rgba(37, 99, 235, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, 24 * dpr, -0.52, 0.52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Pulsing outer GPS ring
+        const pulse = (Math.sin(now * 0.006) * 0.5 + 0.5);
+        ctx.strokeStyle = `rgba(37, 99, 235, ${(0.7 - pulse * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 2.2 * dpr;
+        ctx.beginPath();
+        ctx.arc(me.x, me.y, (7 + pulse * 9) * dpr, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crisp white-bordered blue GPS dot
+        ctx.fillStyle = '#2563eb';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.6 * dpr;
+        ctx.beginPath();
+        ctx.arc(me.x, me.y, 6.2 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Phone UI events (Zoom, Pan, Recenter, Tap-to-Pin!)
+      elBtnPhone.addEventListener('click', (e) => { togglePhoneMap(); e.target.blur(); });
+      document.getElementById('btn-phone-close').addEventListener('click', (e) => { togglePhoneMap(); e.target.blur(); });
+      document.getElementById('btn-map-zin').addEventListener('click', (e) => { phoneMap.zoom = clamp(phoneMap.zoom * 1.35, 0.9, 6.0); e.target.blur(); });
+      document.getElementById('btn-map-zout').addEventListener('click', (e) => { phoneMap.zoom = clamp(phoneMap.zoom / 1.35, 0.9, 6.0); e.target.blur(); });
+      elBtnMapCenter.addEventListener('click', (e) => {
+        phoneMap.followMe = true;
+        phoneMap.viewX = player.pos.x;
+        phoneMap.viewZ = player.pos.z;
+        elBtnMapCenter.classList.add('active');
+        e.target.blur();
+      });
+      document.getElementById('btn-pin-clear').addEventListener('click', (e) => { clearMapPin(); e.target.blur(); });
+      document.getElementById('btn-pin-tp').addEventListener('click', (e) => {
+        if (phoneMap.pin) {
+          if (player.mode === 'snowmobile' && player.moto) { player.moto.vel.set(0, 0, 0); player.moto = null; }
+          player.cabin = null; player.passengerOf = null;
+          player.mode = 'ski'; player.state = 'ground';
+          player.pos.set(phoneMap.pin.x, getSurfaceHeight(phoneMap.pin.x, phoneMap.pin.z) + 0.12, phoneMap.pin.z);
+          player.vel.set(0, 0, 0);
+          resetTrickState();
+          updateModeUI();
+          showToast('Téléporté au repère GPS !', 'info');
+        }
+        e.target.blur();
+      });
+
+      const phoneStage = document.getElementById('phone-map-stage');
+      phoneStage.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        phoneMap.zoom = clamp(phoneMap.zoom * (e.deltaY < 0 ? 1.18 : 0.85), 0.9, 6.0);
+      }, { passive: false });
+
+      phoneStage.addEventListener('pointerdown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        phoneMap.dragging = true;
+        phoneMap.dragMoved = 0;
+        phoneMap.lastClientX = e.clientX;
+        phoneMap.lastClientY = e.clientY;
+        phoneStage.setPointerCapture(e.pointerId);
+      });
+      phoneStage.addEventListener('pointermove', (e) => {
+        if (!phoneMap.dragging) return;
+        const dx = e.clientX - phoneMap.lastClientX;
+        const dy = e.clientY - phoneMap.lastClientY;
+        phoneMap.lastClientX = e.clientX;
+        phoneMap.lastClientY = e.clientY;
+        phoneMap.dragMoved += Math.hypot(dx, dy);
+        if (phoneMap.dragMoved > 4) {
+          phoneMap.followMe = false;
+          elBtnMapCenter.classList.remove('active');
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const s = mapScalePxPerMeter();
+          phoneMap.viewX += (dx * dpr) / s;
+          phoneMap.viewZ -= (dy * dpr) / s;
+        }
+      });
+      phoneStage.addEventListener('pointerup', (e) => {
+        if (!phoneMap.dragging) return;
+        phoneMap.dragging = false;
+        // Tap (< 5px drag) places a GPS waypoint pin + 3D sky beacon!
+        if (phoneMap.dragMoved < 5 && e.target === phoneCanvas) {
+          const rect = phoneCanvas.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const px = (e.clientX - rect.left) * dpr;
+          const py = (e.clientY - rect.top) * dpr;
+          const wpt = phoneToWorld(px, py);
+          setMapPin(wpt.x, wpt.z);
+          playOneShot('click');
+        }
+      });
+
+      // Fetch real Puy-Saint-Vincent piste & relief JSON for the Smartphone GPS!
+      fetch('./assets/psv-map.json')
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (data) {
+            phoneMap.data = data;
+            buildReliefOffscreen(data);
+          }
+        })
+        .catch(() => {});
+
+      // ============================================================
       // 17. LOAD BLENDER GLB MAP (assets/mountain.glb) + START LOOP
       // ============================================================
       function initMapMetadata(meta) {
@@ -3672,6 +4270,7 @@
           updateRemoteAvatars(dt);
           updateParticles(dt);
           updateVisuals(dt);
+          updatePhoneMap(now);
           renderer.render(scene, camera);
         }
         requestAnimationFrame(animate);
