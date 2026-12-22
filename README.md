@@ -21,7 +21,7 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 - **10 vraies remontées jouables en Œufs (`F`)** :
   - **Puy-Saint-Vincent (7)** : *Les Prés*, *Crête des Bans*, *Pendine*, *Bergerie*, *Escapade*, *Rocher Noir*, *TSF Lauzes*.
   - **Pelvoux-Vallouise (3)** : *Préron* (front de neige 1250 m → 1750 m), *Crête* (1750 m → 2300 m), *Ajourdines* (Puy Aillaud).
-- **2 Hélicoptères Alpins 6 places à 320 km/h (173 nœuds)** : garés à **Station 1800** (`3`) et **Vallouise Village** (`6`). Cabine ouverte avec **2 places avant + 4 places arrière** : appuie sur **`B`** pour **te lever et bouger librement** dans l'hélico (vol stationnaire auto en solo ou en plein vol derrière un ami) et viser des cibles par les portes ouvertes, **`N`** pour changer parmi les **6 places**, et **`F`** pour sauter en ski !
+- **2 Hélicoptères Alpins 6 places à 320 km/h (173 nœuds)** : garés côte à côte sur les héliports de **Station 1800** (`3`). Cabine ouverte avec **2 places avant + 4 places arrière** : appuie sur **`B`** pour **te lever et bouger librement** dans l'hélico (vol stationnaire auto en solo ou en plein vol derrière un ami) et viser des cibles par les portes ouvertes, **`N`** pour changer parmi les **6 places**, et **`F`** pour sauter en ski !
 - **2 Véhicules 4×4 Alpins (185 km/h Turbo)** : garés à **Station 1800** et **Vallouise Village**, tout-terrain + routes de montagne, multi-passagers !
 - **Faune Alpine vivante (30 animaux)** : **bouquetins, marmottes, cerfs et renards** qui se déplacent sur tout le massif, fuient à l'approche et servent aussi de cibles mobiles !
 - **Église de Puy-Saint-Vincent (`⛪ Église PSV`, près de PSV 1400)** : entre par la grande porte ouverte pour trouver les **2 Pistolets** (cachés près des bancs) et les **2 Snipers** (planqués derrière l'autel, lunette 4×). **Tir allié autorisé** en multijoueur (100 HP, headshots, traceurs 3D & KO) !
@@ -36,7 +36,7 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 | `Z` / `Q` / `S` / `D` (ou `W`/`A`/`S`/`D` ou Flèches) | Marcher / Carve & Spin / Conduire Motos / Voler en Hélico (320 km/h) |
 | `F` | **Prendre les Œufs** / **Hélicos, 4×4, Motos, Motoneiges (Conducteur & Passager)** / **Ramasser Armes (Église PSV)** |
 | `B` / `N` (en Hélico) | **`B`** Se lever / bouger librement en cabine ↔ s'asseoir · **`N`** Changer de siège parmi les **6 places** |
-| `Clic Gauche` / `Clic Droit` (ou `V`) | **Tirer** (tir allié ON) · **Viser / Lunette Sniper 4×** (`T` recharger · `G` poser l'arme) |
+| `Clic Gauche` / `Clic Droit` (ou `V`) | **Tirer** (tir allié ON) · **Viser / Lunette Sniper 4×** (`T` recharger · `Retour arrière / Suppr` poser l'arme) |
 | `X` | Basculer **Mode À pied ↔ Mode Ski** |
 | `P` | Sortir / ranger le **Téléphone GPS** (plan des pistes + position live + amis + repère 3D) |
 | `Espace` / `Ctrl` ou `E` | Sauter / **Monter en Hélico** · **Descendre en Hélico** (`Ctrl`/`E`) |

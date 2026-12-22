@@ -219,6 +219,40 @@
       white-space: nowrap;
     }
     #heli-hud.visible { display: block; }
+
+    /* Clean dropdown panel for Places (Lieux) */
+    #places-panel {
+      display: none;
+      width: 265px;
+      background: rgba(10, 18, 32, 0.90);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      padding: 12px;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+    #places-panel.open { display: flex; }
+    .place-item {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .place-item:hover { background: rgba(255, 255, 255, 0.18); }
+    .place-item.active { background: #ff6b35; border-color: #ff9a6c; }
+    .place-item small { opacity: 0.72; font-size: 10px; font-weight: 800; }
     .map-source {
       font-size: 10px;
       opacity: 0.72;
@@ -735,7 +769,7 @@
     </div>
     <div id="weapon-slot-info" style="border-left:1px solid rgba(255,255,255,0.16);padding-left:12px;display:none;">
       <div style="font-size:12px;font-weight:900;" id="weapon-name">🔫 Pistolet</div>
-      <div style="font-size:11px;opacity:0.85;"><strong id="ammo-val">12 / 12</strong> &nbsp;·&nbsp; Clic G Tirer · Clic D/V Viser · T Recharger · G Poser</div>
+      <div style="font-size:11px;opacity:0.85;"><strong id="ammo-val">12 / 12</strong> &nbsp;·&nbsp; 🖱️ Clic Gauche Tirer · 🖱️ Clic Droit Viser · T Recharger · ⌫ Poser</div>
     </div>
   </div>
 
@@ -777,24 +811,31 @@
     <div class="gondola-bar-bg"><div id="gondola-bar-fill"></div></div>
   </div>
 
-  <!-- Top Right: Teleport & Settings -->
+  <!-- Top Right: Compact Menu Bar & Dropdown Panels -->
   <div class="hud-top-right">
     <div class="btn-row">
-      <button class="hud-btn active" data-spawn="0" title="Touche 1">1 · PSV 1400</button>
-      <button class="hud-btn" data-spawn="1" title="Touche 2">2 · PSV 1600</button>
-      <button class="hud-btn" data-spawn="2" title="Touche 3">3 · PSV 1800 (Motos &amp; Hélico)</button>
-      <button class="hud-btn" data-spawn="3" title="Touche 4">4 · Snowpark</button>
-      <button class="hud-btn" data-spawn="4" title="Touche 5">5 · La Pendine</button>
-      <button class="hud-btn" data-spawn="5" title="Touche 6">6 · Vallouise</button>
-      <button class="hud-btn" data-spawn="6" title="Touche 7">7 · Pelvoux-Vallouise</button>
-    </div>
-    <div class="btn-row">
+      <button class="hud-btn" id="btn-places" title="Choisir un lieu (1–7)">📍 Lieux ▾</button>
       <button class="hud-btn" id="btn-phone" title="Touche P">📱 Plan (P)</button>
       <button class="hud-btn" id="btn-multi">👥 Multi (1/6)</button>
       <button class="hud-btn" id="btn-mode">Mode : À pied (X)</button>
       <button class="hud-btn" id="btn-cam">Cam : Chase (C)</button>
       <button class="hud-btn" id="btn-audio">Son : ON (M)</button>
       <button class="hud-btn" id="btn-tune">⚙ Physique (Tab)</button>
+    </div>
+
+    <!-- Places (Teleport) Dropdown Panel -->
+    <div id="places-panel">
+      <div class="panel-header">
+        <span>📍 Téléportation · Lieux</span>
+        <span style="opacity:0.6;font-size:10px;">Touches 1–7</span>
+      </div>
+      <button class="place-item active" data-spawn="0"><span>1 · PSV 1400 &amp; ⛪ Église</span><small>1410 m</small></button>
+      <button class="place-item" data-spawn="1"><span>2 · PSV 1600 · Front</span><small>1600 m</small></button>
+      <button class="place-item" data-spawn="2"><span>3 · PSV 1800 · Motos, 4×4 &amp; 🚁×2</span><small>1750 m</small></button>
+      <button class="place-item" data-spawn="3"><span>4 · Snowpark</span><small>2305 m</small></button>
+      <button class="place-item" data-spawn="4"><span>5 · La Pendine · Sommet</span><small>2660 m</small></button>
+      <button class="place-item" data-spawn="5"><span>6 · Vallouise Village · 4×4</span><small>1168 m</small></button>
+      <button class="place-item" data-spawn="6"><span>7 · Pelvoux-Vallouise</span><small>1250 m</small></button>
     </div>
 
     <!-- Peer-to-Peer Multiplayer Panel (Max 6 players, URL + QR Code) -->
@@ -868,7 +909,7 @@
   <div class="hud-bottom-left" id="controls-hint">
     <div><span class="key">Z/Q/S/D</span> ou <span class="key">Flèches</span> Déplacer / Carve / Conduire / Voler</div>
     <div><span class="key">F</span> Œufs / Hélico / Motos (Conducteur &amp; Passager) / Armes (Église PSV)</div>
-    <div><span class="key">X</span> Pied ↔ Ski &nbsp;·&nbsp; <span class="key">P</span> Téléphone GPS &nbsp;·&nbsp; <span class="key">Clic G/D</span> Tirer / Lunette Sniper</div>
+    <div><span class="key">X</span> Pied ↔ Ski &nbsp;·&nbsp; <span class="key">P</span> Téléphone GPS &nbsp;·&nbsp; <span class="key">Clic Gauche</span> Tirer · <span class="key">Clic Droit</span> Viser</div>
     <div><span class="key">Espace</span> Sauter / Monter Hélico &nbsp;·&nbsp; <span class="key">Ctrl/E</span> Descendre Hélico &nbsp;·&nbsp; <span class="key">Shift</span> Boost</div>
   </div>
 
@@ -1901,24 +1942,25 @@
 
       function setupHelicopterFromMeta(cfg) {
         if (!cfg) return;
-        // Spawn 2× 6-seat Helicopters: #1 Rescue Red at Station 1800, #2 Alpine Blue at Vallouise Village!
+        // Spawn BOTH 6-seat Helicopters side-by-side at Station 1800 so both are immediately visible & ready!
+        const pad2X = cfg.x + 22.0, pad2Z = cfg.z + 7.0;
+        const pad2Y = Math.max(getSurfaceHeight(pad2X, pad2Z) + 1.4, (cfg.y || 0) - 0.8);
         const heliList = [
-          { x: cfg.x, y: cfg.y, z: cfg.z, yaw: cfg.yaw || -2.35, color: 0xdc2626, name: 'Hélico Secours 1800' },
-          { x: 664.0, y: getSurfaceHeight(664.0, 2708.0), z: 2708.0, yaw: 3.10, color: 0x2563eb, name: 'Hélico Vallouise' }
+          { x: cfg.x, y: cfg.y, z: cfg.z, yaw: cfg.yaw || -2.35, color: 0xdc2626, name: 'Hélico Rouge (1/2)' },
+          { x: pad2X, y: pad2Y, z: pad2Z, yaw: cfg.yaw || -2.35, color: 0x2563eb, name: 'Hélico Bleu (2/2)' }
         ];
-        // Add a crisp yellow H pad on the flat ground at Vallouise for Heli #2!
-        const vPadY = getSurfaceHeight(664.0, 2708.0) + 0.08;
-        const vPad = new THREE.Mesh(
-          new THREE.CylinderGeometry(9.2, 9.8, 0.35, 16),
-          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+        // Build solid elevated concrete Helipad #2 with yellow 'H' right beside Helipad #1 at Station 1800!
+        const pad2Mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(10.0, 10.8, 5.6, 16),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.84 })
         );
-        vPad.position.set(664.0, vPadY, 2708.0);
-        vPad.receiveShadow = true;
-        scene.add(vPad);
+        pad2Mesh.position.set(pad2X, pad2Y - 2.8, pad2Z);
+        pad2Mesh.receiveShadow = true;
+        scene.add(pad2Mesh);
         const hMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-        [[-2.0, 0, 1.0, 5.6], [2.0, 0, 1.0, 5.6], [0, 0, 4.0, 1.0]].forEach(([ox, oz, w, d]) => {
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), hMat);
-          bar.position.set(664.0 + ox, vPadY + 0.19, 2708.0 + oz);
+        [[-2.2, 0, 1.1, 6.0], [2.2, 0, 1.1, 6.0], [0, 0, 4.4, 1.1]].forEach(([ox, oz, w, d]) => {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), hMat);
+          bar.position.set(pad2X + ox, pad2Y + 0.05, pad2Z + oz);
           scene.add(bar);
         });
 
@@ -2601,7 +2643,7 @@
         }
         if (code === 'KeyF' && !keys[code]) handleInteract();
         if (code === 'KeyX' && !keys[code]) toggleSkiFootMode();
-        if (code === 'KeyG' && !keys[code]) dropEquippedWeapon();
+        if ((code === 'Backspace' || code === 'Delete') && !keys[code]) dropEquippedWeapon();
         if (code === 'KeyT' && !keys[code]) startReloadWeapon();
         if (code === 'KeyV' && !keys[code]) toggleAimScope();
         if (code === 'KeyB' && !keys[code]) toggleHeliStandSit();
@@ -2628,7 +2670,9 @@
         keys[e.code] = false;
       });
 
-      renderer.domElement.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+      window.addEventListener('contextmenu', (e) => {
+        if (player.weapon) e.preventDefault();
+      });
       window.addEventListener('mousemove', (e) => {
         mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
         mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -2648,7 +2692,9 @@
           lastAimMouseX = null; lastAimMouseY = null;
         }
       });
-      renderer.domElement.addEventListener('mousedown', (e) => {
+      window.addEventListener('mousedown', (e) => {
+        // Ignore clicks inside UI buttons or open dropdown panels!
+        if (e.target && e.target.closest && e.target.closest('button, input, #multi-panel, #tuning-panel, #places-panel, #phone-shell')) return;
         ensureAudio();
         if (e.button === 2) {
           if (player.weapon) {
@@ -3353,7 +3399,7 @@
           player.ammo = def.mag;
           player.reloadTimer = 0;
           playOneShot('click');
-          showToast(`${def.icon} ${def.name} équipé ! (Clic G = Tirer · Clic D/V = Viser · Tir allié ON)`, 'epic');
+          showToast(`${def.icon} ${def.name} équipé ! (Clic Gauche = Tirer · Clic Droit = Viser · ⌫ = Poser)`, 'epic');
           updateWeaponUI();
           return;
         }
@@ -3653,13 +3699,29 @@
         if (audioEnabled) ensureAudio();
         document.getElementById('btn-audio').textContent = `Son : ${audioEnabled ? 'ON' : 'OFF'} (M)`;
       }
+      function togglePlacesPanel() {
+        document.getElementById('multi-panel').classList.remove('open');
+        document.getElementById('tuning-panel').classList.remove('open');
+        const p = document.getElementById('places-panel');
+        const isOpen = p.classList.toggle('open');
+        document.getElementById('btn-places').classList.toggle('active', isOpen);
+      }
       function toggleTuningPanel() {
         document.getElementById('multi-panel').classList.remove('open');
+        document.getElementById('places-panel').classList.remove('open');
+        document.getElementById('btn-places').classList.remove('active');
         document.getElementById('tuning-panel').classList.toggle('open');
       }
 
+      document.getElementById('btn-places').addEventListener('click', (e) => { togglePlacesPanel(); e.target.blur(); });
       document.querySelectorAll('[data-spawn]').forEach(btn => {
-        btn.addEventListener('click', () => { ensureAudio(); respawnAt(Number(btn.dataset.spawn)); btn.blur(); });
+        btn.addEventListener('click', () => {
+          ensureAudio();
+          respawnAt(Number(btn.dataset.spawn));
+          document.getElementById('places-panel').classList.remove('open');
+          document.getElementById('btn-places').classList.remove('active');
+          btn.blur();
+        });
       });
       document.getElementById('btn-mode').addEventListener('click', (e) => {
         if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'passenger') handleInteract();
@@ -4927,6 +4989,8 @@
 
       function toggleMultiPanel() {
         document.getElementById('tuning-panel').classList.remove('open');
+        document.getElementById('places-panel').classList.remove('open');
+        document.getElementById('btn-places').classList.remove('active');
         elMultiPanel.classList.toggle('open');
       }
       elBtnMulti.addEventListener('click', (e) => { toggleMultiPanel(); e.target.blur(); });
