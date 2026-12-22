@@ -826,16 +826,22 @@
     <!-- Places (Teleport) Dropdown Panel -->
     <div id="places-panel">
       <div class="panel-header">
-        <span>📍 Téléportation · Lieux</span>
-        <span style="opacity:0.6;font-size:10px;">Touches 1–7</span>
+        <span>📍 Téléportation · 2 Vallées</span>
+        <span style="opacity:0.6;font-size:10px;">1–7 &amp; Liste</span>
       </div>
+      <div style="font-size:9.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.6;font-weight:800;margin-top:2px;">Vallée de la Vallouise</div>
       <button class="place-item active" data-spawn="0"><span>1 · PSV 1400 &amp; ⛪ Église</span><small>1410 m</small></button>
       <button class="place-item" data-spawn="1"><span>2 · PSV 1600 · Front</span><small>1600 m</small></button>
       <button class="place-item" data-spawn="2"><span>3 · PSV 1800 · Motos, 4×4 &amp; 🚁×2</span><small>1750 m</small></button>
-      <button class="place-item" data-spawn="3"><span>4 · Snowpark</span><small>2305 m</small></button>
+      <button class="place-item" data-spawn="3"><span>4 · Snowpark PSV</span><small>2305 m</small></button>
       <button class="place-item" data-spawn="4"><span>5 · La Pendine · Sommet</span><small>2660 m</small></button>
       <button class="place-item" data-spawn="5"><span>6 · Vallouise Village · 4×4</span><small>1168 m</small></button>
       <button class="place-item" data-spawn="6"><span>7 · Pelvoux-Vallouise</span><small>1250 m</small></button>
+      <div style="font-size:9.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.6;font-weight:800;margin-top:5px;">Serre Chevalier Vallée</div>
+      <button class="place-item" data-spawn="7"><span>8 · Briançon · Prorel</span><small>1200 m</small></button>
+      <button class="place-item" data-spawn="8"><span>9 · Chantemerle · Ratier</span><small>1350 m</small></button>
+      <button class="place-item" data-spawn="9"><span>10 · Villeneuve · Aravet</span><small>1400 m</small></button>
+      <button class="place-item" data-spawn="10"><span>11 · Le Monêtier · Bachas</span><small>1500 m</small></button>
     </div>
 
     <!-- Peer-to-Peer Multiplayer Panel (Max 6 players, URL + QR Code) -->
@@ -1170,7 +1176,32 @@
         return y;
       }
 
-      function buildTerrainColliderFromGLB(root) {
+      // ============================================================
+      // 3B. DYNAMIC OPEN-WORLD CHUNK STREAMING ENGINE (4x4 = 16 CHUNKS)
+      // ============================================================
+      let worldManifest = null;
+      let CHUNK_COLS = 4, CHUNK_ROWS = 4, CHUNK_W = 5000, CHUNK_H = 5600;
+      let fallbackDem = null;
+      const chunkMap = new Map(); // "cx_cz" -> { meta, status, group, tris, grid }
+      let lastStreamChunkKey = '';
+      let streamStartedLoop = false;
+
+      function sampleFallbackDemHeight(x, z) {
+        if (!fallbackDem) return fallbackHeight(x, z);
+        const w = fallbackDem.w, h = fallbackDem.h, vals = fallbackDem.elev;
+        const u = clamp((x - X_MIN) / (X_MAX - X_MIN), 0, 1);
+        const v = clamp((Z_MAX - z) / (Z_MAX - Z_MIN), 0, 1);
+        const fx = u * (w - 1), fy = v * (h - 1);
+        const x0 = Math.min(w - 2, Math.floor(fx));
+        const y0 = Math.min(h - 2, Math.floor(fy));
+        const tx = fx - x0, ty = fy - y0;
+        const h00 = vals[y0 * w + x0],     h10 = vals[y0 * w + x0 + 1];
+        const h01 = vals[(y0 + 1) * w + x0], h11 = vals[(y0 + 1) * w + x0 + 1];
+        const alt = (h00 * (1 - tx) + h10 * tx) * (1 - ty) + (h01 * (1 - tx) + h11 * tx) * ty;
+        return alt - ALT_BASE;
+      }
+
+      function buildChunkColliderData(root) {
         root.updateMatrixWorld(true);
         const triList = [];
         const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
@@ -1178,7 +1209,10 @@
         root.traverse(obj => {
           if (!obj.isMesh) return;
           const name = obj.name || '';
-          const isTerrain = (name === 'Mountain_Terrain')
+          const isTerrain = (name === 'Chunk_Terrain')
+            || (name === 'Mountain_Terrain')
+            || (name === 'Chunk_Roads_Deck')
+            || (name === 'Chunk_Roads_Embankment')
             || (name === 'Mountain_Roads_Deck')
             || (name === 'Mountain_Roads_Embankment')
             || (name === 'PSV_Church_Floor')
@@ -1203,40 +1237,85 @@
           }
         });
 
-        terrainTris = new Float32Array(triList);
-        terrainGrid.clear();
-        const count = terrainTris.length / 9;
+        const tris = new Float32Array(triList);
+        const grid = new Map();
+        const count = tris.length / 9;
 
         for (let t = 0; t < count; t++) {
           const o = t * 9;
-          const ax = terrainTris[o], az = terrainTris[o + 2];
-          const bx = terrainTris[o + 3], bz = terrainTris[o + 5];
-          const cx = terrainTris[o + 6], cz = terrainTris[o + 8];
-
+          const ax = tris[o], az = tris[o + 2];
+          const bx = tris[o + 3], bz = tris[o + 5];
+          const cx = tris[o + 6], cz = tris[o + 8];
           const minCX = Math.floor(Math.min(ax, bx, cx) / GRID_CELL);
           const maxCX = Math.floor(Math.max(ax, bx, cx) / GRID_CELL);
           const minCZ = Math.floor(Math.min(az, bz, cz) / GRID_CELL);
           const maxCZ = Math.floor(Math.max(az, bz, cz) / GRID_CELL);
-
           for (let gx = minCX; gx <= maxCX; gx++) {
             for (let gz = minCZ; gz <= maxCZ; gz++) {
               const key = (gx + 500) * 2000 + (gz + 500);
-              let bucket = terrainGrid.get(key);
-              if (!bucket) { bucket = []; terrainGrid.set(key, bucket); }
+              let bucket = grid.get(key);
+              if (!bucket) { bucket = []; grid.set(key, bucket); }
               bucket.push(t);
             }
           }
         }
-        useBlenderCollider = count > 0;
-        console.log(`[Pentu] Blender terrain collider ready: ${count} triangles in ${terrainGrid.size} cells.`);
+        return { tris, grid };
+      }
+
+      function sampleHeightFromChunk(ch, x, z, bestY) {
+        if (!ch || ch.status !== 'loaded' || !ch.grid) return bestY;
+        const gx = Math.floor(x / GRID_CELL);
+        const gz = Math.floor(z / GRID_CELL);
+        const bucket = ch.grid.get((gx + 500) * 2000 + (gz + 500));
+        if (!bucket) return bestY;
+        const tris = ch.tris;
+        for (let i = 0; i < bucket.length; i++) {
+          const o = bucket[i] * 9;
+          const ax = tris[o], ay = tris[o + 1], az = tris[o + 2];
+          const bx = tris[o + 3], by = tris[o + 4], bz = tris[o + 5];
+          const cx = tris[o + 6], cy = tris[o + 7], cz = tris[o + 8];
+          const v0x = cx - ax, v0z = cz - az;
+          const v1x = bx - ax, v1z = bz - az;
+          const v2x = x - ax,  v2z = z - az;
+          const denom = v0x * v1z - v1x * v0z;
+          if (Math.abs(denom) < 1e-7) continue;
+          const inv = 1.0 / denom;
+          const u = (v2x * v1z - v1x * v2z) * inv;
+          const v = (v0x * v2z - v2x * v0z) * inv;
+          if (u >= -1e-3 && v >= -1e-3 && (u + v) <= 1.001) {
+            const y = ay + u * (cy - ay) + v * (by - ay);
+            if (y > bestY) bestY = y;
+          }
+        }
+        return bestY;
+      }
+
+      function buildTerrainColliderFromGLB(root) {
+        const data = buildChunkColliderData(root);
+        terrainTris = data.tris;
+        terrainGrid.clear();
+        data.grid.forEach((v, k) => terrainGrid.set(k, v));
+        useBlenderCollider = data.tris.length > 0;
       }
 
       function sampleBlenderHeight(x, z) {
+        if (worldManifest) {
+          const cx = clamp(Math.floor((x - X_MIN) / CHUNK_W), 0, CHUNK_COLS - 1);
+          const cz = clamp(Math.floor((z - Z_MIN) / CHUNK_H), 0, CHUNK_ROWS - 1);
+          let bestY = sampleHeightFromChunk(chunkMap.get(`${cx}_${cz}`), x, z, -1e9);
+          // Near a chunk border (< 50m), also sample neighbor so roads crossing seams stay 100% seamless!
+          const localX = x - (X_MIN + cx * CHUNK_W);
+          const localZ = z - (Z_MIN + cz * CHUNK_H);
+          if (localX < 50 && cx > 0) bestY = sampleHeightFromChunk(chunkMap.get(`${cx - 1}_${cz}`), x, z, bestY);
+          else if (localX > CHUNK_W - 50 && cx < CHUNK_COLS - 1) bestY = sampleHeightFromChunk(chunkMap.get(`${cx + 1}_${cz}`), x, z, bestY);
+          if (localZ < 50 && cz > 0) bestY = sampleHeightFromChunk(chunkMap.get(`${cx}_${cz - 1}`), x, z, bestY);
+          else if (localZ > CHUNK_H - 50 && cz < CHUNK_ROWS - 1) bestY = sampleHeightFromChunk(chunkMap.get(`${cx}_${cz + 1}`), x, z, bestY);
+          return bestY > -1e8 ? bestY : sampleFallbackDemHeight(x, z);
+        }
         const gx = Math.floor(x / GRID_CELL);
         const gz = Math.floor(z / GRID_CELL);
         const bucket = terrainGrid.get((gx + 500) * 2000 + (gz + 500));
-        if (!bucket) return fallbackHeight(x, z);
-
+        if (!bucket) return sampleFallbackDemHeight(x, z);
         let bestY = -1e9;
         const tris = terrainTris;
         for (let i = 0; i < bucket.length; i++) {
@@ -1244,24 +1323,131 @@
           const ax = tris[o], ay = tris[o + 1], az = tris[o + 2];
           const bx = tris[o + 3], by = tris[o + 4], bz = tris[o + 5];
           const cx = tris[o + 6], cy = tris[o + 7], cz = tris[o + 8];
-
-          // Fast 2D barycentric in XZ
           const v0x = cx - ax, v0z = cz - az;
           const v1x = bx - ax, v1z = bz - az;
           const v2x = x - ax,  v2z = z - az;
-
           const denom = v0x * v1z - v1x * v0z;
           if (Math.abs(denom) < 1e-7) continue;
           const inv = 1.0 / denom;
           const u = (v2x * v1z - v1x * v2z) * inv;
           const v = (v0x * v2z - v2x * v0z) * inv;
-
           if (u >= -1e-3 && v >= -1e-3 && (u + v) <= 1.001) {
             const y = ay + u * (cy - ay) + v * (by - ay);
             if (y > bestY) bestY = y;
           }
         }
-        return bestY > -1e8 ? bestY : fallbackHeight(x, z);
+        return bestY > -1e8 ? bestY : sampleFallbackDemHeight(x, z);
+      }
+
+      function resnapEntitiesInBounds(x0, x1, z0, z1) {
+        snowmobiles.forEach(m => {
+          if (player.moto !== m && m.pos.x >= x0 && m.pos.x <= x1 && m.pos.z >= z0 && m.pos.z <= z1) {
+            m.pos.y = getSurfaceHeight(m.pos.x, m.pos.z);
+          }
+        });
+        animals.forEach(a => {
+          if (a.pos.x >= x0 && a.pos.x <= x1 && a.pos.z >= z0 && a.pos.z <= z1) {
+            a.pos.y = getSurfaceHeight(a.pos.x, a.pos.z);
+          }
+        });
+        if (player && player.state === 'ground' && (player.mode === 'foot' || player.mode === 'ski')) {
+          if (player.pos.x >= x0 && player.pos.x <= x1 && player.pos.z >= z0 && player.pos.z <= z1) {
+            player.pos.y = getSurfaceHeight(player.pos.x, player.pos.z);
+          }
+        }
+      }
+
+      function disposeChunkGroup(grp) {
+        if (!grp) return;
+        scene.remove(grp);
+        grp.traverse(obj => {
+          if (obj.isMesh) {
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+              if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+              else obj.material.dispose();
+            }
+          }
+        });
+      }
+
+      function updateChunkStatusText() {
+        if (!worldManifest) return;
+        let loaded = 0;
+        chunkMap.forEach(ch => { if (ch.status === 'loaded') loaded++; });
+        document.getElementById('map-source').textContent = `Écrins 1:1 · PSV + Pelvoux + Serre Chevalier (20×23 km · ${loaded}/${worldManifest.chunks.length} chunks)`;
+      }
+
+      function updateChunkStreaming(force = false) {
+        if (!worldManifest) return;
+        const pcx = clamp(Math.floor((player.pos.x - X_MIN) / CHUNK_W), 0, CHUNK_COLS - 1);
+        const pcz = clamp(Math.floor((player.pos.z - Z_MIN) / CHUNK_H), 0, CHUNK_ROWS - 1);
+        const curKey = `${pcx}_${pcz}`;
+        if (!force && curKey === lastStreamChunkKey) return;
+        lastStreamChunkKey = curKey;
+
+        // Load 3x3 chunk neighborhood around player (15x17 km visible!)
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const cx = pcx + dx, cz = pcz + dz;
+            if (cx < 0 || cx >= CHUNK_COLS || cz < 0 || cz >= CHUNK_ROWS) continue;
+            const key = `${cx}_${cz}`;
+            if (chunkMap.has(key)) continue;
+            const cMeta = worldManifest.chunks.find(c => c.cx === cx && c.cz === cz);
+            if (!cMeta) continue;
+            const entry = { meta: cMeta, status: 'loading', group: null, tris: null, grid: null };
+            chunkMap.set(key, entry);
+
+            loader.load(
+              cMeta.file,
+              (gltf) => {
+                if (!chunkMap.has(key)) { disposeChunkGroup(gltf.scene); return; }
+                gltf.scene.traverse(obj => {
+                  if (obj.isMesh) {
+                    const nm = obj.name || '';
+                    if (nm === 'Chunk_Terrain' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm.startsWith('Kicker_')) {
+                      obj.receiveShadow = true;
+                    } else if (nm === 'Chunk_Roads_Lines' || nm === 'Helipad_1800_Markings') {
+                      obj.castShadow = false; obj.receiveShadow = false;
+                    } else {
+                      obj.castShadow = true; obj.receiveShadow = true;
+                    }
+                  }
+                });
+                const colData = buildChunkColliderData(gltf.scene);
+                entry.group = gltf.scene;
+                entry.tris = colData.tris;
+                entry.grid = colData.grid;
+                entry.status = 'loaded';
+                scene.add(gltf.scene);
+                useBlenderCollider = true;
+                resnapEntitiesInBounds(cMeta.xMin, cMeta.xMax, cMeta.zMin, cMeta.zMax);
+                updateChunkStatusText();
+
+                // Start the game loop immediately once the player's starting chunk arrives!
+                if (!streamStartedLoop && key === curKey) {
+                  streamStartedLoop = true;
+                  startLoop();
+                }
+              },
+              undefined,
+              (err) => {
+                console.warn('Chunk load failed:', cMeta.file, err);
+                chunkMap.delete(key);
+              }
+            );
+          }
+        }
+
+        // Unload distant chunks (>= 3 chunks away) to keep browser RAM light!
+        for (const [key, ch] of Array.from(chunkMap.entries())) {
+          const dist = Math.max(Math.abs(ch.meta.cx - pcx), Math.abs(ch.meta.cz - pcz));
+          if (dist >= 3 && ch.status === 'loaded') {
+            disposeChunkGroup(ch.group);
+            chunkMap.delete(key);
+          }
+        }
+        updateChunkStatusText();
       }
 
       function getSurfaceHeight(x, z) {
@@ -1281,7 +1467,16 @@
 
       function getZoneName(x, z, alt) {
         if (Math.hypot(x - 1352, z - 548) < 24) return '⛪ Église · Puy-Saint-Vincent';
-        if (Math.hypot(x - 162, z - (-485)) < 18) return '🚁 Héliport · Station 1800';
+        if (Math.hypot(x - 162, z - (-485)) < 26) return '🚁 Héliport · Station 1800';
+        // Serre Chevalier Vallee & Briancon
+        if (Math.hypot(x - 11860, z - 8320) < 1400) return 'Briançon · Prorel (1200 m)';
+        if (Math.hypot(x - 8500, z - 12340) < 1100) return 'Serre Chevalier · Chantemerle';
+        if (Math.hypot(x - 6670, z - 13460) < 1200) return 'Serre Chevalier · Villeneuve';
+        if (Math.hypot(x - 2318, z - 16580) < 1400) return 'Serre Chevalier · Le Monêtier';
+        if (Math.hypot(x - 5551, z - 9882) < 900) return 'Sommet Serre Chevalier (2491 m)';
+        if (Math.hypot(x - 906, z - 12544) < 900) return 'Sommet Yret · Monêtier (2830 m)';
+        if (z > 7200) return 'Vallée de Serre Chevalier';
+        // Pelvoux-Vallouise
         if (Math.hypot(x - 469, z - 4773) < 420) return 'Pelvoux-Vallouise · Front de Neige';
         if (Math.hypot(x - 572, z - 5210) < 360) return 'Pelvoux · Saint-Antoine';
         if (Math.hypot(x - (-1632), z - 3962) < 480) return 'Pelvoux · Sommet Crête (2300 m)';
@@ -1333,7 +1528,11 @@
         { name: 'Snowpark (2305m)',     x: -1310, z: -1644, yaw: 0.95,  mode: 'ski'  },
         { name: 'La Pendine (2660m)',   x: -1880, z: -2100, yaw: 0.95,  mode: 'ski'  },
         { name: 'Vallouise (1168m)',    x: 635,   z: 2698,  yaw: 3.10,  mode: 'foot' },
-        { name: 'Pelvoux-Vallouise',    x: 492,   z: 4782,  yaw: -1.35, mode: 'foot' }
+        { name: 'Pelvoux-Vallouise',    x: 492,   z: 4782,  yaw: -1.35, mode: 'foot' },
+        { name: 'Briançon · Prorel',    x: 11860, z: 8320,  yaw: -1.60, mode: 'foot' },
+        { name: 'Chantemerle · Ratier', x: 8500,  z: 12340, yaw: -2.15, mode: 'foot' },
+        { name: 'Villeneuve · Aravet',  x: 6670,  z: 13460, yaw: -2.95, mode: 'foot' },
+        { name: 'Le Monêtier · Bachas', x: 2318,  z: 16580, yaw: -2.85, mode: 'foot' }
       ];
       let currentSpawnIndex = 0;
 
@@ -1662,8 +1861,12 @@
           { x: 1436, z: 560,  yaw: 0.40,  color: 0xf59e0b }, // PSV 1400 (Gold/Black)
           { x: 626,  z: 2704, yaw: 3.10,  color: 0xdc2626 }, // Vallouise Village (Red)
           { x: 621,  z: 2704, yaw: 3.10,  color: 0x2563eb }, // Vallouise Village (Blue)
-          { x: 540,  z: 4800, yaw: 2.95,  color: 0xdc2626 }, // Pelvoux-Vallouise (Red)
-          { x: 546,  z: 4804, yaw: 2.95,  color: 0x22c55e }, // Pelvoux-Vallouise (Green)
+          { x: 540,   z: 4800,  yaw: 2.95,  color: 0xdc2626 }, // Pelvoux-Vallouise (Red)
+          { x: 546,   z: 4804,  yaw: 2.95,  color: 0x22c55e }, // Pelvoux-Vallouise (Green)
+          { x: 11872, z: 8328,  yaw: -1.60, color: 0xdc2626 }, // Briancon Prorel (Red)
+          { x: 8512,  z: 12346, yaw: -2.15, color: 0x2563eb }, // Chantemerle (Blue)
+          { x: 6682,  z: 13468, yaw: -2.95, color: 0xf59e0b }, // Villeneuve (Gold)
+          { x: 2328,  z: 16586, yaw: -2.85, color: 0x22c55e }, // Le Monetier (Green)
         ];
         bikeConfigs.forEach((cfg) => {
           const built = buildRoadBikeMesh(cfg.color);
@@ -1691,10 +1894,12 @@
           });
         });
 
-        // Add 2 Alpine 4x4 SUVs (1 at Station 1800, 1 at Vallouise Village!)
+        // Add Alpine 4x4 SUVs across both valleys (PSV 1800, Vallouise, Chantemerle & Monêtier!)
         const suvConfigs = [
-          { x: 100, z: -482, yaw: 0.75, color: 0x15803d }, // Station 1800 (Forest Green 4x4)
-          { x: 612, z: 2704, yaw: 3.10, color: 0xd97706 }, // Vallouise Village (Alpine Sand 4x4)
+          { x: 100,  z: -482,  yaw: 0.75,  color: 0x15803d }, // Station 1800 (Forest Green 4x4)
+          { x: 612,  z: 2704,  yaw: 3.10,  color: 0xd97706 }, // Vallouise Village (Alpine Sand 4x4)
+          { x: 8522, z: 12352, yaw: -2.15, color: 0x15803d }, // Serre Chevalier Chantemerle (4x4)
+          { x: 2338, z: 16590, yaw: -2.85, color: 0xd97706 }, // Serre Chevalier Monêtier (4x4)
         ];
         suvConfigs.forEach((cfg) => {
           const built = buildFourByFourMesh(cfg.color);
@@ -2097,7 +2302,11 @@
           // Pelvoux-Vallouise & La Blanche wildlife
           { k: 'bouquetin', x: -1520, z: 4050  }, { k: 'bouquetin', x: -940,  z: 4410  },
           { k: 'marmotte',  x: -420,  z: 4520  }, { k: 'cerf',      x: 590,   z: 4420  },
-          { k: 'cerf',      x: 210,   z: 3780  }, { k: 'renard',    x: 530,   z: 4920  }
+          { k: 'cerf',      x: 210,   z: 3780  }, { k: 'renard',    x: 530,   z: 4920  },
+          // Serre Chevalier Vallee wildlife
+          { k: 'bouquetin', x: 1120,  z: 12850 }, { k: 'bouquetin', x: 5620,  z: 10040 },
+          { k: 'marmotte',  x: 6500,  z: 11680 }, { k: 'cerf',      x: 8620,  z: 12180 },
+          { k: 'cerf',      x: 2460,  z: 16320 }, { k: 'renard',    x: 11720, z: 8420  }
         ];
         spots.forEach((sp, idx) => {
           const built = buildAnimalMesh(sp.k);
@@ -3660,6 +3869,7 @@
         player.passengerOf = null;
         player.mode = sp.mode;
         player.pos.set(sp.x, y + 0.08, sp.z);
+        updateChunkStreaming(true);
         player.vel.set(0, 0, 0);
         if (sp.mode === 'ski') {
           player.vel.set(Math.sin(sp.yaw) * 10, 0, Math.cos(sp.yaw) * 10);
@@ -3992,7 +4202,7 @@
 
         player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 40, X_MAX - 40);
         player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 40, Z_MAX - 40);
-        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -50, 2250);
+        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -140, 3200);
 
         const sy = getSurfaceHeight(player.pos.x, player.pos.z);
         if (player.pos.y <= sy) {
@@ -5357,6 +5567,7 @@
         player.state = 'ground';
         const tx = av.pos.x + 2.5, tz = av.pos.z + 2.5;
         player.pos.set(tx, getSurfaceHeight(tx, tz) + 0.1, tz);
+        updateChunkStreaming(true);
         player.vel.set(0, 0, 0);
         player.yaw = av.yaw;
         resetTrickState();
@@ -5856,7 +6067,7 @@
         open: false,
         data: null,
         reliefCanvas: null,
-        zoom: 1.35,       // 1.0 = full 4.4km massif, up to 5.5x street-level zoom
+        zoom: 2.6,        // 0.85 = full 20x23km dual-valley world, up to 14x street-level zoom!
         followMe: true,
         viewX: 300,       // world X center of phone viewport
         viewZ: 200,       // world Z center of phone viewport
@@ -6193,8 +6404,8 @@
       // Phone UI events (Zoom, Pan, Recenter, Tap-to-Pin!)
       elBtnPhone.addEventListener('click', (e) => { togglePhoneMap(); e.target.blur(); });
       document.getElementById('btn-phone-close').addEventListener('click', (e) => { togglePhoneMap(); e.target.blur(); });
-      document.getElementById('btn-map-zin').addEventListener('click', (e) => { phoneMap.zoom = clamp(phoneMap.zoom * 1.35, 0.9, 6.0); e.target.blur(); });
-      document.getElementById('btn-map-zout').addEventListener('click', (e) => { phoneMap.zoom = clamp(phoneMap.zoom / 1.35, 0.9, 6.0); e.target.blur(); });
+      document.getElementById('btn-map-zin').addEventListener('click', (e) => { phoneMap.zoom = clamp(phoneMap.zoom * 1.35, 0.85, 14.0); e.target.blur(); });
+      document.getElementById('btn-map-zout').addEventListener('click', (e) => { phoneMap.zoom = clamp(phoneMap.zoom / 1.35, 0.85, 14.0); e.target.blur(); });
       elBtnMapCenter.addEventListener('click', (e) => {
         phoneMap.followMe = true;
         phoneMap.viewX = player.pos.x;
@@ -6209,6 +6420,7 @@
           player.cabin = null; player.passengerOf = null;
           player.mode = 'ski'; player.state = 'ground';
           player.pos.set(phoneMap.pin.x, getSurfaceHeight(phoneMap.pin.x, phoneMap.pin.z) + 0.12, phoneMap.pin.z);
+          updateChunkStreaming(true);
           player.vel.set(0, 0, 0);
           resetTrickState();
           updateModeUI();
@@ -6220,7 +6432,7 @@
       const phoneStage = document.getElementById('phone-map-stage');
       phoneStage.addEventListener('wheel', (e) => {
         e.preventDefault();
-        phoneMap.zoom = clamp(phoneMap.zoom * (e.deltaY < 0 ? 1.18 : 0.85), 0.9, 6.0);
+        phoneMap.zoom = clamp(phoneMap.zoom * (e.deltaY < 0 ? 1.18 : 0.85), 0.85, 14.0);
       }, { passive: false });
 
       phoneStage.addEventListener('pointerdown', (e) => {
@@ -6286,10 +6498,14 @@
         if (meta.altScale !== undefined) ALT_SCALE = meta.altScale;
 
         if (meta.spawns && Array.isArray(meta.spawns)) {
-          for (let i = 0; i < Math.min(meta.spawns.length, SPAWNS.length); i++) {
-            Object.assign(SPAWNS[i], meta.spawns[i]);
-          }
+          SPAWNS.length = 0;
+          meta.spawns.forEach(sp => SPAWNS.push({ ...sp }));
         }
+        if (meta.chunkCols) CHUNK_COLS = meta.chunkCols;
+        if (meta.chunkRows) CHUNK_ROWS = meta.chunkRows;
+        if (meta.chunkW) CHUNK_W = meta.chunkW;
+        if (meta.chunkH) CHUNK_H = meta.chunkH;
+        if (meta.fallbackDem) fallbackDem = meta.fallbackDem;
         if (meta.rails) {
           railRuntime = meta.rails.map(r => {
             const p0 = new THREE.Vector3(...r.p0);
@@ -6394,6 +6610,7 @@
           stepAnimals(dt);
           stepCombat(dt);
           stepMultiplayer(dt);
+          updateChunkStreaming(false);
           updateRemoteAvatars(dt);
           updateParticles(dt);
           updateVisuals(dt);
@@ -6404,45 +6621,26 @@
       }
 
       const loader = new THREE.GLTFLoader();
-      loader.load(
-        './assets/mountain.glb',
-        (gltf) => {
-          scene.add(gltf.scene);
-          let metaObj = null;
-          gltf.scene.traverse(obj => {
-            if (obj.isMesh) {
-              const nm = obj.name || '';
-              if (nm === 'Mountain_Terrain' || nm === 'Mountain_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm.startsWith('Kicker_')) {
-                obj.receiveShadow = true;
-              } else if (nm === 'Mountain_Roads_Lines' || nm === 'Helipad_1800_Markings') {
-                obj.castShadow = false;
-                obj.receiveShadow = false;
-              } else {
-                obj.castShadow = true;
-                obj.receiveShadow = true;
-              }
-            }
-            if (obj.name === 'Pentu_Map_Meta' && obj.userData && obj.userData.pentu_json) {
-              try { metaObj = JSON.parse(obj.userData.pentu_json); } catch (e) { console.warn(e); }
-            }
-          });
 
-          buildTerrainColliderFromGLB(gltf.scene);
-          if (metaObj) initMapMetadata(metaObj);
-          document.getElementById('map-source').textContent = 'Puy-Saint-Vincent + Vallouise + Pelvoux-Vallouise (9,3 km · IGN + OSM)';
-          startLoop();
-        },
-        (xhr) => {
-          if (xhr.total) {
-            document.getElementById('loading-sub').textContent = `assets/mountain.glb (${Math.round(xhr.loaded / xhr.total * 100)}%)`;
-          }
-        },
-        (err) => {
-          console.warn('Could not load ./assets/mountain.glb (likely file:// CORS); using fallback:', err);
+      // Load Open-World Chunk Manifest (16 seamless 1:1 chunks across PSV + Pelvoux + Serre Chevalier!)
+      document.getElementById('loading-sub').textContent = 'Chargement du monde ouvert par chunks (PSV · Pelvoux · Serre Chevalier)…';
+      fetch('./assets/world-manifest.json')
+        .then(r => { if (!r.ok) throw new Error('manifest HTTP ' + r.status); return r.json(); })
+        .then(manifest => {
+          worldManifest = manifest;
+          initMapMetadata(manifest);
+          // Position at PSV 1400 first so the starting chunk (1,0) streams immediately!
+          const sp0 = SPAWNS[0];
+          player.pos.set(sp0.x, sampleFallbackDemHeight(sp0.x, sp0.z) + 0.1, sp0.z);
+          updateChunkStreaming(true);
+          // Safety start after 2.5s even on slow mobile network (fallback DEM keeps ground solid!)
+          setTimeout(() => { if (!streamStartedLoop) { streamStartedLoop = true; startLoop(); } }, 2500);
+        })
+        .catch(err => {
+          console.warn('Could not load ./assets/world-manifest.json (likely file:// CORS); using fallback:', err);
           buildLocalFallbackScene();
           startLoop();
-        }
-      );
+        });
 
       window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;

@@ -1,6 +1,7 @@
 """
-Generates compact assets/psv-map.json from the expanded 6.0 x 6.7 km IGN DEM + OSM data
-(including ALL real mountain roads from 1800 -> 1600 -> 1400 -> Village -> Vallouise!).
+Generates compact assets/psv-map.json for the FULL 19.9 x 22.7 km Dual-Valley World:
+  - Puy-Saint-Vincent + Vallouise + Pelvoux-Vallouise
+  - L'Argentiere + Briancon + Serre Chevalier Vallee (Chantemerle, Villeneuve, Le Monetier)
 """
 import os
 import json
@@ -11,13 +12,13 @@ REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 DATA_DIR = os.path.join(SCRIPT_DIR, "psv_real_data")
 OUT_PATH = os.path.join(REPO_ROOT, "assets", "psv-map.json")
 
-with open(os.path.join(DATA_DIR, "dem_grid.json"), "r", encoding="utf-8") as f:
+with open(os.path.join(DATA_DIR, "world_dem.json"), "r", encoding="utf-8") as f:
     dem = json.load(f)
-with open(os.path.join(DATA_DIR, "osm_ski.json"), "r", encoding="utf-8") as f:
+with open(os.path.join(DATA_DIR, "world_osm.json"), "r", encoding="utf-8") as f:
     osm = json.load(f)
 
 DW, DH = dem["width"], dem["height"]
-TW, TH = 96, 112
+TW, TH = 110, 126
 vals = dem["elevations"]
 small_elev = []
 for r in range(TH):
@@ -27,7 +28,7 @@ for r in range(TH):
         small_elev.append(int(round(vals[sr * DW + sc])))
 
 
-def simplify_pts(pts, min_dist=20.0):
+def simplify_pts(pts, min_dist=35.0):
     if len(pts) <= 2:
         return [[round(p[0]), round(p[1])] for p in pts]
     out = [[round(pts[0][0]), round(pts[0][1])]]
@@ -39,41 +40,42 @@ def simplify_pts(pts, min_dist=20.0):
 
 
 pistes = [
-    {"n": p.get("name", "Piste"), "t": p.get("type", "downhill"), "d": p.get("difficulty", "easy"), "p": simplify_pts(p["pts"], 20.0)}
+    {"n": p.get("name", "Piste"), "t": p.get("type", "downhill"), "d": p.get("difficulty", "easy"), "p": simplify_pts(p["pts"], 32.0)}
     for p in osm["pistes"]
 ]
 
 lifts = [
-    {"n": lf.get("name", "Remontée"), "p": simplify_pts(lf["pts"], 45.0)}
+    {"n": lf.get("name", "Remontée"), "p": simplify_pts(lf["pts"], 60.0)}
     for lf in osm["lifts"]
 ]
 
-# Compact mountain & village roads (skip tiny service alleys for crisp readability!)
+# Keep all major highways & village connecting roads cleanly simplified for the Phone GPS!
 roads = []
 for r in osm.get("roads", []):
     k = r.get("kind", "unclassified")
-    if k == "service":
+    if k not in ("trunk", "primary", "secondary", "tertiary", "unclassified"):
         continue
-    major = k in ("primary", "secondary", "tertiary")
-    roads.append({"k": 1 if major else 0, "p": simplify_pts(r["pts"], 22.0 if major else 30.0)})
+    major = k in ("trunk", "primary", "secondary", "tertiary")
+    roads.append({"k": 1 if major else 0, "p": simplify_pts(r["pts"], 35.0 if major else 55.0)})
 
 landmarks = [
+    # Serre Chevalier Vallee & Briancon
+    {"n": "Le Monêtier 1500m", "x": 2318,  "z": 16580, "k": "moto"},
+    {"n": "Yret 2830m",        "x": 906,   "z": 12544, "k": "summit"},
+    {"n": "Villeneuve 1400m",  "x": 6670,  "z": 13460, "k": "moto"},
+    {"n": "Chantemerle 1350m", "x": 8500,  "z": 12340, "k": "moto"},
+    {"n": "Serre Che 2491m",   "x": 5551,  "z": 9882,  "k": "summit"},
+    {"n": "Briançon 1200m",    "x": 11860, "z": 8320,  "k": "town"},
+    # Pelvoux-Vallouise
     {"n": "Pelvoux-Vallouise", "x": 469,   "z": 4773,  "k": "moto"},
-    {"n": "Sommet Crête 2300m","x": -1632, "z": 3962,  "k": "summit"},
+    {"n": "Crête 2300m",       "x": -1632, "z": 3962,  "k": "summit"},
     {"n": "La Blanche 2954m",  "x": -3657, "z": 3963,  "k": "peak"},
-    {"n": "Saint-Antoine",     "x": 572,   "z": 5210,  "k": "town"},
-    {"n": "Puy Aillaud",       "x": 93,    "z": 3648,  "k": "village"},
     {"n": "Vallouise 1168m",   "x": 627,   "z": 2702,  "k": "town"},
-    {"n": "Le Puy",            "x": 423,   "z": 994,   "k": "village"},
-    {"n": "PSV Village",       "x": 997,   "z": 662,   "k": "village"},
+    # Puy-Saint-Vincent
     {"n": "PSV 1400",          "x": 1387,  "z": 508,   "k": "village"},
     {"n": "⛪ Église PSV",     "x": 1352,  "z": 548,   "k": "park"},
-    {"n": "PSV 1600",          "x": 446,   "z": -320,  "k": "village"},
-    {"n": "1800 🚁🛵",         "x": 138,   "z": -478,  "k": "moto"},
-    {"n": "Bergerie",          "x": -515,  "z": -1470, "k": "sector"},
-    {"n": "Snowpark",          "x": -1311, "z": -1644, "k": "park"},
-    {"n": "Crête des Bans",    "x": -249,  "z": -2050, "k": "peak"},
-    {"n": "Rocher Noir",       "x": -776,  "z": -2126, "k": "peak"},
+    {"n": "1800 🚁×2 🛵",      "x": 138,   "z": -478,  "k": "moto"},
+    {"n": "Snowpark PSV",      "x": -1311, "z": -1644, "k": "park"},
     {"n": "La Pendine 2749m",  "x": -1911, "z": -2125, "k": "summit"},
 ]
 

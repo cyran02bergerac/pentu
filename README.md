@@ -1,6 +1,6 @@
-# 🎿 Pentu — Puy-Saint-Vincent + Pelvoux-Vallouise 1:1 (IGN RGE ALTI + OSM)
+# 🎿 Pentu — Monde Ouvert 1:1 Écrins · Puy-Saint-Vincent · Pelvoux · Serre Chevalier
 
-Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), reconstruit à l'**échelle réelle 1:1** (**7,9 km × 9,3 km**, vraies altitudes **1098 m Vallouise → 3188 m Massif des Écrins**) depuis les données officielles **IGN RGE ALTI** et **OpenStreetMap**, modélisé dans **Blender**, regroupant **2 vraies stations de ski reliées par leurs routes réelles** (**Puy-Saint-Vincent** + **Vallouise** + **Pelvoux-Vallouise**), avec **multijoueur P2P (max 6 joueurs)**, **2 hélicoptères 6 places à 320 km/h (cabine libre)**, **2 véhicules 4×4**, **8 motos route à 250 km/h**, **motoneiges à 170 km/h**, **10 vraies remontées mécaniques**, **2 pistolets & 2 snipers planqués dans l'église de PSV (tir allié ON)**, **36 animaux alpins** et **Téléphone GPS** !
+Jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), reconstruit à l'**échelle réelle 1:1 par 16 chunks dynamiques (`4×4`)** (**19,9 km × 22,7 km**, vraies altitudes **973 m → 3604 m**) depuis les données officielles **IGN RGE ALTI** et **OpenStreetMap**, modélisé dans **Blender**, regroupant **6 stations/villages reliés par leurs vraies routes (N94, D1091, D4, D994E)** : **Puy-Saint-Vincent**, **Vallouise**, **Pelvoux-Vallouise**, **Briançon**, **Chantemerle**, **Villeneuve** et **Le Monêtier-les-Bains** !
 
 ## ▶️ Jouer en ligne
 
@@ -15,12 +15,14 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 - **Véhicules 2 places (Conducteur + Passager)** : en multijoueur, approche-toi de la **moto route (250 km/h)** ou de la **motoneige (170 km/h)** d'un ami (même en mouvement !) et appuie sur **`F`** pour t'asseoir **en passager** derrière lui, puis **`F`** à tout moment pour sauter en ski !
 - Bouton **`TP`** dans la liste des joueurs pour te téléporter directement à côté d'un ami.
 
-## 🏔️ La vraie vallée de la Vallouise (2 stations à l'échelle 1:1)
+## 🏔️ Deux vallées alpines complètes par Chunks (échelle 1:1)
 
-- **Relief réel IGN RGE ALTI (`260×300`)** (`data.geopf.fr`, exact au mètre près de 1098 m en vallée jusqu'à 2749 m à La Pendine et 2954 m à La Blanche) + **123 vraies pistes** OpenStreetMap + **315 routes réelles exactes** (D4, D4A, D994E : **PSV 1800 → 1600 → 1400 → Les Alberts → Le Puy → Vallouise → Le Sarret → Pelvoux-Vallouise → Saint-Antoine**) + **419 bâtiments réels**.
-- **10 vraies remontées jouables en Œufs (`F`)** :
+- **Streaming dynamique par 16 chunks (`assets/chunks/chunk_{cx}_{cz}.glb`)** : seuls les chunks autour du joueur (`3×3`) sont chargés en mémoire, pour explorer **20 × 23 km** à 60 FPS !
+- **Données réelles IGN RGE ALTI (`440×500`) + OpenStreetMap** : **529 vraies pistes**, **2 254 routes carrossables exactes** (D4, D994E, N94, D1091 entre **PSV → Vallouise → Pelvoux → L'Argentière → Briançon → Chantemerle → Villeneuve → Le Monêtier**) avec chaussée plate 3D + talus.
+- **23 vraies remontées mécaniques jouables (`F`)** :
   - **Puy-Saint-Vincent (7)** : *Les Prés*, *Crête des Bans*, *Pendine*, *Bergerie*, *Escapade*, *Rocher Noir*, *TSF Lauzes*.
-  - **Pelvoux-Vallouise (3)** : *Préron* (front de neige 1250 m → 1750 m), *Crête* (1750 m → 2300 m), *Ajourdines* (Puy Aillaud).
+  - **Pelvoux-Vallouise (3)** : *Préron*, *Crête* (2300 m), *Ajourdines*.
+  - **Serre Chevalier Vallée (13)** : *Prorel 1 & 2* (Briançon), *Rocher Blanc*, *TCD10 Ratier* & *Téléphérique Serre Chevalier* (Chantemerle), *Combes*, *TCD4 Aravet*, *TCD10 Pontillas*, *Casse du Bœuf*, *Vallons* (Villeneuve), *Bachas*, *Yret* (2830 m) & *Eychauda* (Le Monêtier-les-Bains).
 - **2 Hélicoptères Alpins 6 places à 320 km/h (173 nœuds)** : garés côte à côte sur les héliports de **Station 1800** (`3`). Cabine ouverte avec **2 places avant + 4 places arrière** : appuie sur **`B`** pour **te lever et bouger librement** dans l'hélico (vol stationnaire auto en solo ou en plein vol derrière un ami) et viser des cibles par les portes ouvertes, **`N`** pour changer parmi les **6 places**, et **`F`** pour sauter en ski !
 - **2 Véhicules 4×4 Alpins (185 km/h Turbo)** : garés à **Station 1800** et **Vallouise Village**, tout-terrain + routes de montagne, multi-passagers !
 - **Faune Alpine vivante (30 animaux)** : **bouquetins, marmottes, cerfs et renards** qui se déplacent sur tout le massif, fuient à l'approche et servent aussi de cibles mobiles !
@@ -42,12 +44,11 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 | `Espace` / `Ctrl` ou `E` | Sauter / **Monter en Hélico** · **Descendre en Hélico** (`Ctrl`/`E`) |
 | `Shift` | Sprint (à pied) · **Grab** (ski en l'air) · **Boost (Moto 250 / Motoneige 170 / Hélico 320)** |
 | `S` / `↓` en l'air | Backflip (`Z` relâché puis ré-appuyé en l'air = Frontflip) |
-| `1` à `7` | Téléportation (`PSV 1400` / `PSV 1600` / `PSV 1800` / `Snowpark` / `La Pendine` / `Vallouise` / `Pelvoux-Vallouise`) |
+| `📍 Lieux ▾` (ou `1` à `7`) | Menu déroulant des **11 destinations** (PSV, Vallouise, Pelvoux-Vallouise, Briançon, Chantemerle, Villeneuve, Le Monêtier) |
 | `R` | Respawn · `C` Caméra · `Tab` Physique Newton · `M` Son |
 
 ## 🧊 Pipeline Blender + IGN
 
-- **Récupération données IGN + OSM :** [`blender/fetch_psv_ign.py`](blender/fetch_psv_ign.py)
-- **Générateur Blender :** [`blender/generate_mountain.py`](blender/generate_mountain.py)
-- **Scène éditable Blender :** [`blender/mountain.blend`](blender/mountain.blend)
-- **Map exportée pour le jeu :** [`assets/mountain.glb`](assets/mountain.glb)
+- **Récupération données IGN + OSM (2 vallées) :** [`blender/fetch_world_chunks.py`](blender/fetch_world_chunks.py)
+- **Générateur Blender 16 chunks :** [`blender/build_world_chunks.py`](blender/build_world_chunks.py)
+- **Manifeste & chunks 3D :** [`assets/world-manifest.json`](assets/world-manifest.json) + `assets/chunks/chunk_*.glb`
