@@ -18,7 +18,7 @@ with open(os.path.join(DATA_DIR, "world_osm.json"), "r", encoding="utf-8") as f:
     osm = json.load(f)
 
 DW, DH = dem["width"], dem["height"]
-TW, TH = 110, 126
+TW, TH = 120, 124
 vals = dem["elevations"]
 small_elev = []
 for r in range(TH):
@@ -59,18 +59,24 @@ for r in osm.get("roads", []):
     roads.append({"k": 1 if major else 0, "p": simplify_pts(r["pts"], 35.0 if major else 55.0)})
 
 landmarks = [
+    # La Grave - Col du Galibier - Col du Lautaret
+    {"n": "Col du Galibier 2642m", "x": -5672,  "z": 26917, "k": "moto"},
+    {"n": "Col du Lautaret 2058m", "x": -5913,  "z": 23697, "k": "moto"},
+    {"n": "La Grave 1480m",        "x": -13940, "z": 24725, "k": "town"},
+    {"n": "La Meije 3982m",        "x": -13561, "z": 20341, "k": "summit"},
+    {"n": "Barre Écrins 4102m",    "x": -9511,  "z": 11131, "k": "summit"},
     # Serre Chevalier Vallee & Briancon
     {"n": "Le Monêtier 1500m", "x": 2318,  "z": 16580, "k": "moto"},
     {"n": "Yret 2830m",        "x": 906,   "z": 12544, "k": "summit"},
     {"n": "Villeneuve 1400m",  "x": 6670,  "z": 13460, "k": "moto"},
     {"n": "Chantemerle 1350m", "x": 8500,  "z": 12340, "k": "moto"},
     {"n": "Serre Che 2491m",   "x": 5551,  "z": 9882,  "k": "summit"},
-    {"n": "Briançon 1200m",    "x": 11860, "z": 8320,  "k": "town"},
+    {"n": "Briançon ✈️ 1200m", "x": 11860, "z": 8320,  "k": "town"},
     # Pelvoux-Vallouise
     {"n": "Pelvoux-Vallouise", "x": 469,   "z": 4773,  "k": "moto"},
     {"n": "Crête 2300m",       "x": -1632, "z": 3962,  "k": "summit"},
     {"n": "La Blanche 2954m",  "x": -3657, "z": 3963,  "k": "peak"},
-    {"n": "Vallouise 1168m",   "x": 627,   "z": 2702,  "k": "town"},
+    {"n": "Vallouise ✈️ 1168m","x": 698,   "z": 2700,  "k": "town"},
     # Puy-Saint-Vincent
     {"n": "PSV 1400",          "x": 1387,  "z": 508,   "k": "village"},
     {"n": "⛪ Église PSV",     "x": 1352,  "z": 548,   "k": "park"},

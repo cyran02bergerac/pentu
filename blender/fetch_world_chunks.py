@@ -22,12 +22,13 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(SCRIPT_DIR, "psv_real_data")
 os.makedirs(OUT_DIR, exist_ok=True)
 
-# Full dual-valley bounding box (~19.9 km E-W x 22.7 km N-S)
-LAT_MIN, LAT_MAX = 44.792, 44.996
-LON_MIN, LON_MAX = 6.418,  6.670
+# Full 3-valley alpine world (~30.8 km E-W x 31.8 km N-S):
+# PSV + Pelvoux + Briancon + Serre Chevalier + Col du Lautaret + Col du Galibier + La Grave - La Meije!
+LAT_MIN, LAT_MAX = 44.792, 45.078
+LON_MIN, LON_MAX = 6.280,  6.670
 
-GRID_W = 440
-GRID_H = 500
+GRID_W = 500
+GRID_H = 520
 
 # KEEP EXACT SAME WORLD ORIGIN (44.822, 6.480) so 100% of PSV, Church, Helipads, Vallouise & Pelvoux stay exact!
 LAT_CENTER = 44.822
@@ -80,7 +81,7 @@ def parse_uncompressed_float32_tiff(data):
 
 
 def fetch_ign_dem():
-    print("[1/2] Fetching 19.9x22.7 km IGN RGE ALTI GeoTIFF (PSV + Pelvoux + Briancon + Serre Chevalier) ...")
+    print("[1/2] Fetching 30.8x31.8 km IGN RGE ALTI GeoTIFF (PSV + Pelvoux + Serre Chevalier + Lautaret + Galibier + La Grave) ...")
     params = urllib.parse.urlencode({
         "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap",
         "LAYERS": "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES", "STYLES": "",

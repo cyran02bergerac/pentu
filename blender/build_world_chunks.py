@@ -36,8 +36,8 @@ Z_MIN, Z_MAX = DEM["zMin"], DEM["zMax"]
 DEM_W, DEM_H = DEM["width"], DEM["height"]
 DEM_VALS = DEM["elevations"]
 
-CHUNK_COLS = 4
-CHUNK_ROWS = 4
+CHUNK_COLS = 5
+CHUNK_ROWS = 5
 CHUNK_W = (X_MAX - X_MIN) / CHUNK_COLS
 CHUNK_H = (Z_MAX - Z_MIN) / CHUNK_ROWS
 
@@ -272,6 +272,9 @@ MAJOR_LIFTS_SPEC = [
     ("Bachas",          (0.16, 0.48, 0.88, 1.0), [0x2563eb, 0xfacc15],           16),
     ("Yret",            (0.88, 0.14, 0.14, 1.0), [0xef4444, 0xfacc15, 0xf8fafc], 14),
     ("Eychauda",        (0.14, 0.72, 0.42, 1.0), [0x22c55e, 0xf8fafc],           12),
+    # La Grave - La Meije (Iconic colorful freeride cable car + Le Chazelet!)
+    ("Glaciers de La Meije I", (0.95, 0.22, 0.18, 1.0), [0xef4444, 0x38bdf8, 0xfacc15, 0x22c55e], 16),
+    ("Signal",                 (0.12, 0.54, 0.88, 1.0), [0x0ea5e9, 0xf8fafc],                     12),
 ]
 
 osm_lifts_by_name = {lf["name"]: lf for lf in OSM["lifts"]}
@@ -374,6 +377,11 @@ CLEAR_ZONES = [
     (8480.0, 12328.0, 34.0),  # Chantemerle Ratier
     (6651.0, 13448.0, 34.0),  # Villeneuve Aravet
     (2298.0, 16565.0, 34.0),  # Le Monetier Bachas
+    (-5913.0, 23697.0, 38.0), # Col du Lautaret (2058m)
+    (-5672.0, 26917.0, 36.0), # Col du Galibier (2642m)
+    (-13950.0, 24720.0, 38.0),# La Grave - Telepherique La Meije
+    (715.0, 2760.0, 85.0),    # Vallouise Altiport Runway
+    (12120.0, 8150.0, 85.0),  # Briancon Altiport Runway
 ]
 
 
@@ -453,8 +461,8 @@ def build_chunk(cx, cz, global_obstacles):
     bz0 = Z_MIN + cz * CHUNK_H
     bz1 = bz0 + CHUNK_H
 
-    # 1) SEAMLESS TERRAIN MESH (92 x 104 quads — exact shared vertices along chunk borders!)
-    seg_x, seg_z = 92, 104
+    # 1) SEAMLESS TERRAIN MESH (82 x 84 quads per chunk — exact shared vertices along chunk borders!)
+    seg_x, seg_z = 82, 84
     bm_t = bmesh.new()
     grid = []
     for iz in range(seg_z + 1):
@@ -802,6 +810,23 @@ def build_chunk(cx, cz, global_obstacles):
         add_box_bm(bm_mp, (132.0, get_world_y(132.0, -482.0) + 0.25, -482.0), (26.0, 1.4, 12.0))
         add_mesh_obj("Snowmobile_Pad_1800", bm_mp, make_material("Mat_MPad", (0.98, 0.55, 0.12, 1.0), roughness=0.5, emission=(0.98, 0.45, 0.08, 1.0)))
 
+    # 5B) ALPINE ALTIPORT RUNWAYS (FOR 600 KM/H TURBOPROP PLANES!)
+    for rwy_name, rx, rz, ryaw in [
+        ("Altiport_Vallouise", 715.0, 2760.0, 0.05),
+        ("Altiport_Briancon",  12120.0, 8150.0, 0.18),
+    ]:
+        if in_chunk(rx, rz):
+            ry = get_world_y(rx, rz) + 1.6
+            bm_rw = bmesh.new()
+            add_box_bm(bm_rw, (rx, ry - 2.5, rz), (22.0, 5.0, 175.0), ryaw)
+            add_mesh_obj(f"{rwy_name}_Deck", bm_rw, make_material(f"Mat_{rwy_name}", (0.20, 0.22, 0.26, 1.0), roughness=0.84))
+            bm_rm = bmesh.new()
+            for dz_off in range(-72, 73, 18):
+                lx = rx + math.sin(-ryaw) * dz_off
+                lz = rz + math.cos(-ryaw) * dz_off
+                add_box_bm(bm_rm, (lx, ry + 0.05, lz), (1.0, 0.08, 9.0), ryaw)
+            add_mesh_obj(f"{rwy_name}_Lines", bm_rm, make_material(f"Mat_{rwy_name}_L", (0.96, 0.97, 0.99, 1.0), roughness=0.5, emission=(0.9, 0.92, 0.95, 1.0)))
+
     # 6) VILLAGE BUILDINGS (STRICTLY CLEARED OFF ROADS!) + MELEZE FOREST
     mat_walls = make_material("Mat_Village_Walls", (0.82, 0.77, 0.70, 1.0), roughness=0.86)
     mat_roof  = make_material("Mat_Village_Roof",  (0.45, 0.29, 0.22, 1.0), roughness=0.82)
@@ -933,35 +958,45 @@ def main():
     heli_x, heli_z = 162.0, -485.0
     heli_y = round(get_world_y(heli_x, heli_z) + 1.4, 2)
 
-    # 11 Spawn Hubs across BOTH Valleys (PSV, Vallouise, Pelvoux, Briancon & ALL Serre Chevalier!)
+    # 14 Spawn Hubs across 3 Valleys (PSV, Pelvoux, Serre Chevalier, Lautaret, Galibier & La Grave!)
     spawns = [
-        {"name": "PSV 1400 · Les Prés & ⛪ Église",  "x": 1402.0,  "z": 522.0,   "yaw": -2.35, "mode": "foot"},
-        {"name": "PSV 1600 · Front de Neige",       "x": 460.0,   "z": -305.0,  "yaw": -2.35, "mode": "foot"},
-        {"name": "PSV 1800 · Motos, 4×4 & 🚁×2",    "x": 135.0,   "z": -465.0,  "yaw": -2.35, "mode": "foot"},
-        {"name": "Snowpark PSV (2305 m)",           "x": -1310.0, "z": -1644.0, "yaw": 0.95,  "mode": "ski"},
-        {"name": "La Pendine · Sommet (2660 m)",    "x": -1880.0, "z": -2100.0, "yaw": 0.95,  "mode": "ski"},
-        {"name": "Vallouise Village (1168 m)",      "x": 635.0,   "z": 2698.0,  "yaw": 3.10,  "mode": "foot"},
-        {"name": "Pelvoux-Vallouise (1250 m)",      "x": 492.0,   "z": 4782.0,  "yaw": -1.35, "mode": "foot"},
-        {"name": "Briançon · Prorel (1200 m)",      "x": 11860.0, "z": 8320.0,  "yaw": -1.60, "mode": "foot"},
-        {"name": "Chantemerle · Ratier (1350 m)",   "x": 8500.0,  "z": 12340.0, "yaw": -2.15, "mode": "foot"},
-        {"name": "Villeneuve · Aravet (1400 m)",    "x": 6670.0,  "z": 13460.0, "yaw": -2.95, "mode": "foot"},
-        {"name": "Le Monêtier · Bachas (1500 m)",   "x": 2318.0,  "z": 16580.0, "yaw": -2.85, "mode": "foot"},
+        {"name": "PSV 1400 · Les Prés & ⛪ Église",  "x": 1402.0,   "z": 522.0,   "yaw": -2.35, "mode": "foot"},
+        {"name": "PSV 1600 · Front de Neige",       "x": 460.0,    "z": -305.0,  "yaw": -2.35, "mode": "foot"},
+        {"name": "PSV 1800 · Motos, 4×4 & 🚁×2",    "x": 135.0,    "z": -465.0,  "yaw": -2.35, "mode": "foot"},
+        {"name": "Snowpark PSV (2305 m)",           "x": -1310.0,  "z": -1644.0, "yaw": 0.95,  "mode": "ski"},
+        {"name": "La Pendine · Sommet (2660 m)",    "x": -1880.0,  "z": -2100.0, "yaw": 0.95,  "mode": "ski"},
+        {"name": "Vallouise · Altiport ✈️ (1168 m)", "x": 698.0,    "z": 2700.0,  "yaw": 0.05,  "mode": "foot"},
+        {"name": "Pelvoux-Vallouise (1250 m)",      "x": 492.0,    "z": 4782.0,  "yaw": -1.35, "mode": "foot"},
+        {"name": "Briançon · Prorel & ✈️ (1200 m)", "x": 11860.0,  "z": 8320.0,  "yaw": -1.60, "mode": "foot"},
+        {"name": "Chantemerle · Ratier (1350 m)",   "x": 8500.0,   "z": 12340.0, "yaw": -2.15, "mode": "foot"},
+        {"name": "Villeneuve · Aravet (1400 m)",    "x": 6670.0,   "z": 13460.0, "yaw": -2.95, "mode": "foot"},
+        {"name": "Le Monêtier · Bachas (1500 m)",   "x": 2318.0,   "z": 16580.0, "yaw": -2.85, "mode": "foot"},
+        {"name": "Col du Lautaret (2058 m)",        "x": -5913.0,  "z": 23697.0, "yaw": 0.12,  "mode": "foot"},
+        {"name": "Col du Galibier (2642 m)",        "x": -5672.0,  "z": 26917.0, "yaw": 3.05,  "mode": "foot"},
+        {"name": "La Grave · La Meije (1480 m)",    "x": -13940.0, "z": 24725.0, "yaw": -2.45, "mode": "foot"},
+    ]
+
+    planes_meta = [
+        {"name": "TBM 960 · Altiport Vallouise", "x": 715.0,   "y": round(get_world_y(715.0, 2760.0) + 1.65, 2),   "z": 2705.0, "yaw": 0.05, "color": 0x1d4ed8},
+        {"name": "TBM 960 · Altiport Briançon",  "x": 12120.0, "y": round(get_world_y(12120.0, 8150.0) + 1.65, 2), "z": 8095.0, "yaw": 0.18, "color": 0xdc2626},
     ]
 
     snowmobiles = [
-        {"x": 122.0,   "y": round(get_world_y(122.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0xef4444},
-        {"x": 129.0,   "y": round(get_world_y(129.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0x38bdf8},
-        {"x": 136.0,   "y": round(get_world_y(136.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0xfacc15},
-        {"x": 143.0,   "y": round(get_world_y(143.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0x22c55e},
-        {"x": 636.0,   "y": round(get_world_y(636.0, 2710.0), 1),    "z": 2710.0,  "yaw": 3.10,  "color": 0xf97316},
-        {"x": 644.0,   "y": round(get_world_y(644.0, 2710.0), 1),    "z": 2710.0,  "yaw": 3.10,  "color": 0xe879f9},
-        {"x": 506.0,   "y": round(get_world_y(506.0, 4786.0), 1),    "z": 4786.0,  "yaw": -1.35, "color": 0x38bdf8},
-        {"x": 8516.0,  "y": round(get_world_y(8516.0, 12352.0), 1),  "z": 12352.0, "yaw": -2.15, "color": 0xef4444},
-        {"x": 2332.0,  "y": round(get_world_y(2332.0, 16592.0), 1),  "z": 16592.0, "yaw": -2.85, "color": 0x22c55e},
+        {"x": 122.0,    "y": round(get_world_y(122.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0xef4444},
+        {"x": 129.0,    "y": round(get_world_y(129.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0x38bdf8},
+        {"x": 136.0,    "y": round(get_world_y(136.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0xfacc15},
+        {"x": 143.0,    "y": round(get_world_y(143.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0x22c55e},
+        {"x": 636.0,    "y": round(get_world_y(636.0, 2710.0), 1),    "z": 2710.0,  "yaw": 3.10,  "color": 0xf97316},
+        {"x": 644.0,    "y": round(get_world_y(644.0, 2710.0), 1),    "z": 2710.0,  "yaw": 3.10,  "color": 0xe879f9},
+        {"x": 506.0,    "y": round(get_world_y(506.0, 4786.0), 1),    "z": 4786.0,  "yaw": -1.35, "color": 0x38bdf8},
+        {"x": 8516.0,   "y": round(get_world_y(8516.0, 12352.0), 1),  "z": 12352.0, "yaw": -2.15, "color": 0xef4444},
+        {"x": 2332.0,   "y": round(get_world_y(2332.0, 16592.0), 1),  "z": 16592.0, "yaw": -2.85, "color": 0x22c55e},
+        {"x": -5900.0,  "y": round(get_world_y(-5900.0, 23710.0), 1), "z": 23710.0, "yaw": 0.12,  "color": 0xfacc15},
+        {"x": -13925.0, "y": round(get_world_y(-13925.0, 24735.0), 1),"z": 24735.0, "yaw": -2.45, "color": 0x38bdf8},
     ]
 
     manifest = {
-        "resort": "Écrins Open World · PSV + Pelvoux + Serre Chevalier (20×23 km · 16 Chunks)",
+        "resort": "Grand Écrins 1:1 · PSV · Pelvoux · Serre Chevalier · Galibier · La Grave (31×32 km · 25 Chunks)",
         "xMin": round(X_MIN, 1), "xMax": round(X_MAX, 1),
         "zMin": round(Z_MIN, 1), "zMax": round(Z_MAX, 1),
         "altBase": ALT_BASE, "altScale": 1.0,
@@ -972,6 +1007,7 @@ def main():
         "spawns": spawns,
         "snowmobiles": snowmobiles,
         "helicopter": {"x": heli_x, "y": heli_y, "z": heli_z, "yaw": -2.35},
+        "planes": planes_meta,
         "church": {"x": ch_x, "y": ch_fy, "z": ch_z},
         "weapons": church_weapons,
         "lifts": [lf["meta"] for lf in GLOBAL_LIFTS],

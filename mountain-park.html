@@ -835,13 +835,17 @@
       <button class="place-item" data-spawn="2"><span>3 · PSV 1800 · Motos, 4×4 &amp; 🚁×2</span><small>1750 m</small></button>
       <button class="place-item" data-spawn="3"><span>4 · Snowpark PSV</span><small>2305 m</small></button>
       <button class="place-item" data-spawn="4"><span>5 · La Pendine · Sommet</span><small>2660 m</small></button>
-      <button class="place-item" data-spawn="5"><span>6 · Vallouise Village · 4×4</span><small>1168 m</small></button>
+      <button class="place-item" data-spawn="5"><span>6 · Vallouise · 4×4 &amp; ✈️ Altiport</span><small>1168 m</small></button>
       <button class="place-item" data-spawn="6"><span>7 · Pelvoux-Vallouise</span><small>1250 m</small></button>
       <div style="font-size:9.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.6;font-weight:800;margin-top:5px;">Serre Chevalier Vallée</div>
-      <button class="place-item" data-spawn="7"><span>8 · Briançon · Prorel</span><small>1200 m</small></button>
+      <button class="place-item" data-spawn="7"><span>8 · Briançon · Prorel &amp; ✈️ Altiport</span><small>1200 m</small></button>
       <button class="place-item" data-spawn="8"><span>9 · Chantemerle · Ratier</span><small>1350 m</small></button>
       <button class="place-item" data-spawn="9"><span>10 · Villeneuve · Aravet</span><small>1400 m</small></button>
       <button class="place-item" data-spawn="10"><span>11 · Le Monêtier · Bachas</span><small>1500 m</small></button>
+      <div style="font-size:9.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.6;font-weight:800;margin-top:5px;">Lautaret · Galibier · La Grave</div>
+      <button class="place-item" data-spawn="11"><span>12 · Col du Lautaret (Motos)</span><small>2058 m</small></button>
+      <button class="place-item" data-spawn="12"><span>13 · Col du Galibier</span><small>2642 m</small></button>
+      <button class="place-item" data-spawn="13"><span>14 · La Grave · La Meije</span><small>1480 m</small></button>
     </div>
 
     <!-- Peer-to-Peer Multiplayer Panel (Max 6 players, URL + QR Code) -->
@@ -1063,9 +1067,9 @@
       const container = document.getElementById('canvas-container');
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9fd3ff);
-      scene.fog = new THREE.FogExp2(0xc4e2fb, 0.00018);
+      scene.fog = new THREE.FogExp2(0xc4e2fb, 0.00014);
 
-      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 11500);
+      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 14500);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1217,6 +1221,8 @@
             || (name === 'Mountain_Roads_Embankment')
             || (name === 'PSV_Church_Floor')
             || (name === 'Helipad_1800_Deck')
+            || (name === 'Altiport_Vallouise_Deck')
+            || (name === 'Altiport_Briancon_Deck')
             || (name.startsWith('Kicker_') && !name.includes('_Lip') && !name.includes('_Flag') && !name.includes('_Pole'));
           if (!isTerrain) return;
 
@@ -1375,7 +1381,7 @@
         if (!worldManifest) return;
         let loaded = 0;
         chunkMap.forEach(ch => { if (ch.status === 'loaded') loaded++; });
-        document.getElementById('map-source').textContent = `Écrins 1:1 · PSV + Pelvoux + Serre Chevalier (20×23 km · ${loaded}/${worldManifest.chunks.length} chunks)`;
+        document.getElementById('map-source').textContent = `Grand Écrins 1:1 · PSV · Serre Che · Galibier · La Grave (31×32 km · ${loaded}/${worldManifest.chunks.length} chunks)`;
       }
 
       function updateChunkStreaming(force = false) {
@@ -1405,9 +1411,9 @@
                 gltf.scene.traverse(obj => {
                   if (obj.isMesh) {
                     const nm = obj.name || '';
-                    if (nm === 'Chunk_Terrain' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm.startsWith('Kicker_')) {
+                    if (nm === 'Chunk_Terrain' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm === 'Altiport_Vallouise_Deck' || nm === 'Altiport_Briancon_Deck' || nm.startsWith('Kicker_')) {
                       obj.receiveShadow = true;
-                    } else if (nm === 'Chunk_Roads_Lines' || nm === 'Helipad_1800_Markings') {
+                    } else if (nm === 'Chunk_Roads_Lines' || nm === 'Helipad_1800_Markings' || nm.endsWith('_Lines')) {
                       obj.castShadow = false; obj.receiveShadow = false;
                     } else {
                       obj.castShadow = true; obj.receiveShadow = true;
@@ -1468,6 +1474,13 @@
       function getZoneName(x, z, alt) {
         if (Math.hypot(x - 1352, z - 548) < 24) return '⛪ Église · Puy-Saint-Vincent';
         if (Math.hypot(x - 162, z - (-485)) < 26) return '🚁 Héliport · Station 1800';
+        // Lautaret, Galibier & La Grave - La Meije
+        if (Math.hypot(x - (-5672), z - 26917) < 950) return 'Col du Galibier (2642 m)';
+        if (Math.hypot(x - (-5913), z - 23697) < 950) return 'Col du Lautaret (2058 m)';
+        if (Math.hypot(x - (-13940), z - 24725) < 1300) return 'La Grave · Glaciers de La Meije';
+        if (Math.hypot(x - (-13561), z - 20341) < 1600) return 'Grand Pic de la Meije (3982 m)';
+        if (Math.hypot(x - (-9511), z - 11131) < 1800) return 'Barre des Écrins (4102 m)';
+        if (x < -4000 && z > 18000) return 'Vallée de La Grave · Romanche';
         // Serre Chevalier Vallee & Briancon
         if (Math.hypot(x - 11860, z - 8320) < 1400) return 'Briançon · Prorel (1200 m)';
         if (Math.hypot(x - 8500, z - 12340) < 1100) return 'Serre Chevalier · Chantemerle';
@@ -1506,6 +1519,7 @@
       const gondolaLifts = [];
       const snowmobiles = [];
       const helicopters = [];
+      const planes = [];
       const worldWeapons = [];
       const tracers = [];
       const animals = [];
@@ -1865,8 +1879,11 @@
           { x: 546,   z: 4804,  yaw: 2.95,  color: 0x22c55e }, // Pelvoux-Vallouise (Green)
           { x: 11872, z: 8328,  yaw: -1.60, color: 0xdc2626 }, // Briancon Prorel (Red)
           { x: 8512,  z: 12346, yaw: -2.15, color: 0x2563eb }, // Chantemerle (Blue)
-          { x: 6682,  z: 13468, yaw: -2.95, color: 0xf59e0b }, // Villeneuve (Gold)
-          { x: 2328,  z: 16586, yaw: -2.85, color: 0x22c55e }, // Le Monetier (Green)
+          { x: 6682,   z: 13468, yaw: -2.95, color: 0xf59e0b }, // Villeneuve (Gold)
+          { x: 2328,   z: 16586, yaw: -2.85, color: 0x22c55e }, // Le Monetier (Green)
+          { x: -5905,  z: 23704, yaw: 0.12,  color: 0xdc2626 }, // Col du Lautaret (Red -> Galibier!)
+          { x: -5666,  z: 26910, yaw: 3.05,  color: 0x2563eb }, // Col du Galibier (Blue)
+          { x: -13932, z: 24720, yaw: -2.45, color: 0x22c55e }, // La Grave (Green)
         ];
         bikeConfigs.forEach((cfg) => {
           const built = buildRoadBikeMesh(cfg.color);
@@ -2193,6 +2210,129 @@
             rotorAngle: idx * 1.4,
             rotorRpm: 0.35,
             autoHover: false
+          });
+        });
+      }
+
+      // ============================================================
+      // 6C2. ALPINE TURBOPROP SPORT PLANE (DAHER TBM 960 STYLE · 600 KM/H!)
+      // ============================================================
+      function buildPlaneMesh(accentHex = 0x1d4ed8) {
+        const g = new THREE.Group();
+        const body = new THREE.Group();
+        g.add(body);
+
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.18 });
+        const paintMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.28, metalness: 0.30 });
+        const darkMat  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.55 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.08, metalness: 0.85, transparent: true, opacity: 0.68 });
+        const navRed   = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 2.0 });
+        const navGrn   = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 2.0 });
+
+        // Sleek aerodynamic fuselage + nose cowling + livery stripe
+        const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.52, 7.6, 12), whiteMat);
+        fuse.rotation.x = Math.PI / 2;
+        fuse.position.set(0, 1.38, -0.2);
+        fuse.castShadow = true;
+        body.add(fuse);
+
+        const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.2, 12), paintMat);
+        noseCone.rotation.x = Math.PI / 2;
+        noseCone.position.set(0, 1.38, 4.65);
+        body.add(noseCone);
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.40, 0.24, 6.8), paintMat);
+        stripe.position.set(0, 1.25, -0.1);
+        body.add(stripe);
+
+        // Wrap-around cockpit windshield
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.62, 2.35), glassMat);
+        canopy.position.set(0, 1.92, 1.15);
+        canopy.rotation.x = 0.12;
+        body.add(canopy);
+
+        // Low swept wings (12.4 m wingspan) + upturned winglets + nav lights
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.16, 1.65), whiteMat);
+        wing.position.set(0, 1.06, 0.65);
+        wing.castShadow = true;
+        body.add(wing);
+
+        const wingTrim = new THREE.Mesh(new THREE.BoxGeometry(12.45, 0.18, 0.32), paintMat);
+        wingTrim.position.set(0, 1.06, 0.05);
+        body.add(wingTrim);
+
+        [-6.2, 6.2].forEach((wx, wi) => {
+          const wlet = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.72), paintMat);
+          wlet.position.set(wx, 1.42, 0.45);
+          wlet.rotation.z = wi === 0 ? 0.24 : -0.24;
+          body.add(wlet);
+          const nav = new THREE.Mesh(new THREE.SphereGeometry(0.10, 6, 5), wi === 0 ? navRed : navGrn);
+          nav.position.set(wx, 1.12, 1.25);
+          body.add(nav);
+        });
+
+        // Swept tail fin + T-tail horizontal stabilizer
+        const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.25, 1.45), paintMat);
+        vFin.position.set(0, 2.35, -3.55);
+        vFin.rotation.x = -0.32;
+        vFin.castShadow = true;
+        body.add(vFin);
+
+        const hTail = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 0.88), whiteMat);
+        hTail.position.set(0, 2.65, -3.85);
+        body.add(hTail);
+
+        // Tricycle landing gear
+        [[0, 0.42, 3.1], [-1.75, 0.42, 0.35], [1.75, 0.42, 0.35]].forEach(([gx, gy, gz]) => {
+          const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.78, 6), darkMat);
+          strut.position.set(gx, gy + 0.32, gz);
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 10), darkMat);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.position.set(gx, 0.24, gz);
+          body.add(strut, wheel);
+        });
+
+        // 5-blade spinning Turboprop Nose Propeller!
+        const propeller = new THREE.Group();
+        propeller.position.set(0, 1.38, 5.75);
+        const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.48, 10), darkMat);
+        spinner.rotation.x = Math.PI / 2;
+        propeller.add(spinner);
+        for (let b = 0; b < 5; b++) {
+          const pivot = new THREE.Group();
+          pivot.rotation.z = (b * Math.PI * 2) / 5;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.18, 0.04), darkMat);
+          blade.position.y = 0.62;
+          pivot.add(blade);
+          propeller.add(pivot);
+        }
+        body.add(propeller);
+
+        return { group: g, body, propeller };
+      }
+
+      function setupPlanesFromMeta(list) {
+        if (!Array.isArray(list)) return;
+        list.forEach((cfg, idx) => {
+          const built = buildPlaneMesh(cfg.color || 0x1d4ed8);
+          const y = cfg.y !== undefined ? cfg.y : getSurfaceHeight(cfg.x, cfg.z);
+          built.group.position.set(cfg.x, y, cfg.z);
+          built.group.rotation.y = cfg.yaw || 0;
+          scene.add(built.group);
+          planes.push({
+            id: idx,
+            name: cfg.name || 'Avion TBM 960',
+            color: cfg.color || 0x1d4ed8,
+            mesh: built.group,
+            body: built.body,
+            propeller: built.propeller,
+            pos: new THREE.Vector3(cfg.x, y, cfg.z),
+            vel: new THREE.Vector3(),
+            yaw: cfg.yaw || 0,
+            pitch: 0,
+            roll: 0,
+            speed: 0,
+            propAngle: idx * 1.2
           });
         });
       }
@@ -2813,12 +2953,15 @@
         grindGain.gain.setTargetAtTime(state === 'grind' ? 0.075 : 0, t, 0.03);
         if (state === 'grind') grindOsc.frequency.setTargetAtTime(170 + speed * 4, t, 0.04);
 
-        const isMoto = (state === 'snowmobile' || state === 'bike' || state === '4x4' || state === 'heli');
+        const isMoto = (state === 'snowmobile' || state === 'bike' || state === '4x4' || state === 'heli' || state === 'plane');
         if (state === 'heli') {
-          // Deep alpine helicopter rotor chop!
           const chop = 0.055 + Math.abs(Math.sin(t * 26.0)) * 0.055 + Math.abs(throttle) * 0.03;
           engineGain.gain.setTargetAtTime(chop, t, 0.02);
           engineOsc.frequency.setTargetAtTime(36 + speed * 0.45 + Math.abs(throttle) * 16, t, 0.04);
+        } else if (state === 'plane') {
+          // Smooth powerful TBM turboprop roar up to 600 km/h!
+          engineGain.gain.setTargetAtTime(0.06 + clamp(speed / 160, 0, 0.07) + Math.abs(throttle) * 0.03, t, 0.04);
+          engineOsc.frequency.setTargetAtTime(68 + speed * 1.65 + Math.abs(throttle) * 35, t, 0.04);
         } else {
           engineGain.gain.setTargetAtTime(isMoto ? (0.065 + Math.abs(throttle) * 0.055) : 0, t, 0.05);
           if (state === 'bike') {
@@ -2973,9 +3116,10 @@
         gondolaGoingUp: true,
         gondolaCamYaw: 0,
 
-        // Snowmobile, 4x4, Helicopter (6 seats + free cabin movement!) & Passenger state
+        // Snowmobile, 4x4, Helicopter, Turboprop Plane & Passenger state
         moto: null,
         heli: null,
+        plane: null,
         passengerOf: null, // remote peerId whose vehicle we're riding!
         heliSeat: 0,       // -1 = standing / walking freely inside heli cabin, 0..5 = seated in seat 1..6!
         cabinX: 0,
@@ -3140,6 +3284,7 @@
           setAimScope(false);
           if (player.mode === 'snowmobile' && player.moto) { player.moto.vel.set(0, 0, 0); player.moto = null; }
           if (player.mode === 'heli' && player.heli) { player.heli = null; }
+          if (player.mode === 'plane' && player.plane) { player.plane = null; }
           player.passengerOf = null;
           player.cabin = null;
           player.mode = 'ski';
@@ -3355,6 +3500,8 @@
         } else if (player.mode === 'heli_cabin') {
           const seatTxt = player.heliSeat >= 0 ? HELI_SEATS[player.heliSeat].label : 'Debout Libre (Cabine)';
           elHeliHud.textContent = `🚁 CABINE HÉLICO · ${seatTxt} · [Z/Q/S/D] Bouger · [Clic G/D] Viser/Tirer · [B] S'asseoir/Lever · [N] Place (1–6) · [F] Sauter`;
+        } else if (player.mode === 'plane') {
+          elHeliHud.textContent = '✈️ AVION TBM 960 (600 km/h) · [Z] Plein Gaz · [S] Frein · [Espace] Cabrer/Monter · [Ctrl/E] Piquer/Descendre · [Q/D] Virage · [Shift] Turbo · [F] Sauter en ski';
         }
       }
 
@@ -3447,6 +3594,7 @@
           gondola:    { pill: 'ŒUFS',      cls: 'mode-pill gondola',    btn: 'Dans les Œufs (F)' },
           heli:       { pill: 'HÉLICO',    cls: 'mode-pill heli',       btn: 'Hélico 320 (F)' },
           heli_cabin: { pill: 'CABINE HÉLI', cls: 'mode-pill heli',     btn: 'Cabine Hélico (F)' },
+          plane:      { pill: 'AVION TBM', cls: 'mode-pill heli',       btn: 'Avion 600 (F)' },
           snowmobile: isBike
             ? { pill: 'MOTO ROUTE', cls: 'mode-pill snowmobile', btn: 'Moto Route (F)' }
             : isSuv
@@ -3459,9 +3607,9 @@
         elModePill.className = m.cls;
         elBtnMode.textContent = m.btn;
         elGondolaHud.classList.toggle('visible', player.mode === 'gondola');
-        elHeliHud.classList.toggle('visible', player.mode === 'heli' || player.mode === 'heli_cabin');
-        if (player.mode === 'heli' || player.mode === 'heli_cabin') updateHeliHudText();
-        if (player.mode === 'gondola' || player.mode === 'heli') setAimScope(false);
+        elHeliHud.classList.toggle('visible', player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane');
+        if (player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane') updateHeliHudText();
+        if (player.mode === 'gondola' || player.mode === 'heli' || player.mode === 'plane') setAimScope(false);
         updateWeaponUI();
       }
 
@@ -3476,7 +3624,7 @@
       }
 
       function toggleSkiFootMode() {
-        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'passenger') return;
+        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane' || player.mode === 'passenger') return;
         if (player.state === 'crash') return;
         if (player.mode === 'ski') {
           player.mode = 'foot';
@@ -3502,6 +3650,9 @@
 
         if (player.mode === 'gondola') {
           activeInteraction = { type: 'exit_gondola', label: 'Sortir de la cabine (sauter / descendre)' };
+        } else if (player.mode === 'plane') {
+          const altAbove = player.pos.y - getSurfaceHeight(player.pos.x, player.pos.z);
+          activeInteraction = { type: 'exit_plane', label: altAbove > 4.0 ? 'Sauter en ski depuis l\'Avion !' : 'Sortir de l\'Avion TBM 960' };
         } else if (player.mode === 'heli' || player.mode === 'heli_cabin') {
           const altAbove = player.pos.y - getSurfaceHeight(player.pos.x, player.pos.z);
           activeInteraction = { type: 'exit_heli', label: altAbove > 3.5 ? 'Sauter en ski depuis l\'Hélico !' : 'Sortir de l\'Hélicoptère' };
@@ -3523,24 +3674,33 @@
             const def = WEAPON_DEFS[bestWpn.kind];
             activeInteraction = { type: 'weapon', target: bestWpn, label: `Ramasser ${def.icon} ${def.name}` };
           } else {
-            // 1) Check if a multiplayer friend is driving a moto/bike/4x4 OR flying a helicopter nearby -> PASSENGER!
-            let bestFriendVeh = null, bestFriendDist = 10.5;
+            // 1) Check if a multiplayer friend is driving/flying nearby -> PASSENGER!
+            let bestFriendVeh = null, bestFriendDist = 11.5;
             mp.remotes.forEach(av => {
-              if (av.mode === 'snowmobile' || av.mode === 'heli') {
+              if (av.mode === 'snowmobile' || av.mode === 'heli' || av.mode === 'plane') {
                 const d = player.pos.distanceTo(av.pos);
                 if (d < bestFriendDist) { bestFriendDist = d; bestFriendVeh = av; }
               }
             });
             if (bestFriendVeh) {
-              const vLabel = bestFriendVeh.mode === 'heli' ? 'Hélico 6 places' : (bestFriendVeh.vehKind === 'b' ? 'Moto Route' : bestFriendVeh.vehKind === '4' ? '4×4' : 'Motoneige');
+              const vLabel = bestFriendVeh.mode === 'plane' ? 'Avion TBM' : bestFriendVeh.mode === 'heli' ? 'Hélico 6 places' : (bestFriendVeh.vehKind === 'b' ? 'Moto Route' : bestFriendVeh.vehKind === '4' ? '4×4' : 'Motoneige');
               activeInteraction = {
                 type: 'board_passenger',
                 driver: bestFriendVeh,
                 label: `Monter dans ${vLabel} de ${bestFriendVeh.name}`
               };
             } else {
-              // 2) Check parked local Helicopters (2× 6-seat 320 km/h!)
-              let closestHeli = null, bestHeliD = 9.0;
+              // 2) Check parked local Alpine Turboprop Planes (600 km/h!)
+              let closestPlane = null, bestPlaneD = 10.0;
+              for (let i = 0; i < planes.length; i++) {
+                const d = player.pos.distanceTo(planes[i].pos);
+                if (d < bestPlaneD) { bestPlaneD = d; closestPlane = planes[i]; }
+              }
+              if (closestPlane) {
+                activeInteraction = { type: 'plane', target: closestPlane, label: `Piloter ${closestPlane.name} (600 km/h !)` };
+              } else {
+                // 2b) Check parked local Helicopters (2× 6-seat 320 km/h!)
+                let closestHeli = null, bestHeliD = 9.0;
               for (let i = 0; i < helicopters.length; i++) {
                 const d = player.pos.distanceTo(helicopters[i].pos);
                 if (d < bestHeliD) { bestHeliD = d; closestHeli = helicopters[i]; }
@@ -3584,6 +3744,7 @@
             }
           }
         }
+      }
 
         if (activeInteraction) {
           elPromptTxt.textContent = activeInteraction.label;
@@ -3610,6 +3771,55 @@
           playOneShot('click');
           showToast(`${def.icon} ${def.name} équipé ! (Clic Gauche = Tirer · Clic Droit = Viser · ⌫ = Poser)`, 'epic');
           updateWeaponUI();
+          return;
+        }
+
+        if (activeInteraction.type === 'plane') {
+          const pl = activeInteraction.target;
+          setAimScope(false);
+          player.mode = 'plane';
+          player.plane = pl;
+          player.passengerOf = null;
+          player.pos.copy(pl.pos);
+          player.vel.copy(pl.vel);
+          player.yaw = pl.yaw;
+          player.state = 'ground';
+          resetTrickState();
+          playOneShot('click');
+          showToast('✈️ Avion TBM 960 (600 km/h) ! [Z] Gaz · [Espace] Décoller/Monter · [Shift] Turbo 600', 'epic');
+          updateModeUI();
+          return;
+        }
+
+        if (activeInteraction.type === 'exit_plane') {
+          const pl = player.plane;
+          player.plane = null;
+          const sy = getSurfaceHeight(player.pos.x, player.pos.z);
+          if (player.pos.y - sy > 4.0) {
+            pl.speed = Math.min(pl.speed, 35);
+            player.mode = 'ski';
+            player.state = 'air';
+            player.airTime = 0;
+            player.takeoffGrace = 0.22;
+            player.vel.multiplyScalar(0.35);
+            player.pos.y -= 1.2;
+            playOneShot('pop');
+            showToast('🪂 Saut en ski depuis l\'Avion TBM 960 !', 'epic');
+          } else {
+            pl.pos.set(player.pos.x, sy, player.pos.z);
+            pl.vel.set(0, 0, 0);
+            pl.speed = 0;
+            pl.pitch = 0; pl.roll = 0;
+            player.mode = 'foot';
+            player.state = 'ground';
+            player.pos.x += Math.cos(player.yaw) * 4.2;
+            player.pos.z -= Math.sin(player.yaw) * 4.2;
+            player.pos.y = getSurfaceHeight(player.pos.x, player.pos.z);
+            player.vel.set(0, 0, 0);
+            playOneShot('click');
+            showToast('Descendu de l\'Avion TBM 960', 'info');
+          }
+          updateModeUI();
           return;
         }
 
@@ -3862,6 +4072,11 @@
           player.heli.vel.set(0, 0, 0);
           player.heli = null;
         }
+        if (player.mode === 'plane' && player.plane) {
+          player.plane.vel.set(0, 0, 0);
+          player.plane.speed = 0;
+          player.plane = null;
+        }
         setAimScope(false);
         player.hp = 100;
         player.koTimer = 0;
@@ -3934,7 +4149,7 @@
         });
       });
       document.getElementById('btn-mode').addEventListener('click', (e) => {
-        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'passenger') handleInteract();
+        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane' || player.mode === 'passenger') handleInteract();
         else toggleSkiFootMode();
         e.target.blur();
       });
@@ -4229,6 +4444,72 @@
         updateAudio(player.vel.length(), 0, 'heli', Math.max(Math.abs(fwdInput), Math.abs(climbInput)));
       }
 
+      // ---- MODE B4: ALPINE TURBOPROP SPORT PLANE (DAHER TBM 960 · UP TO 600 KM/H / 324 KT!) ----
+      function stepPlane(dt, inp) {
+        const pl = player.plane;
+        if (!pl) return;
+
+        const throttle = (inp.tuck ? 1 : 0) - (inp.brake ? 1 : 0);
+        const pitchIn  = (jumpHeld ? 1 : 0) - (inp.descend ? 1 : 0);
+        const sy = getSurfaceHeight(player.pos.x, player.pos.z);
+        const onGround = (player.pos.y <= sy + 0.35 && pitchIn <= 0);
+
+        const maxSpd = inp.shift ? 166.7 : 144.5; // 600 km/h Turbo / 520 km/h Cruise!
+        const minAirSpd = 34.0;                   // ~122 km/h stall-safe flight speed
+
+        if (throttle > 0) {
+          pl.speed = Math.min(maxSpd, pl.speed + (inp.shift ? 54.0 : 34.0) * dt);
+        } else if (throttle < 0) {
+          pl.speed = Math.max(onGround ? 0 : minAirSpd, pl.speed - (onGround ? 38.0 : 42.0) * dt);
+        } else if (!onGround) {
+          // Maintain smooth cruise above stall speed while airborne!
+          pl.speed = THREE.MathUtils.lerp(pl.speed, Math.max(58.0, pl.speed * 0.996), Math.min(1, dt * 1.4));
+        } else {
+          pl.speed *= Math.exp(-1.2 * dt);
+        }
+
+        // Pitch (climb / dive) & Banked Turn!
+        if (onGround) {
+          pl.roll = THREE.MathUtils.lerp(pl.roll, 0, Math.min(1, dt * 8));
+          const canLift = (pl.speed > 28.0 && pitchIn > 0);
+          pl.pitch = canLift ? 0.24 : THREE.MathUtils.lerp(pl.pitch, 0, Math.min(1, dt * 8));
+          player.yaw += inp.steer * clamp(pl.speed / 20, 0.25, 1.0) * 1.35 * dt;
+        } else {
+          const targetPitch = pitchIn !== 0 ? (pitchIn * 0.56) : 0.0;
+          pl.pitch = THREE.MathUtils.lerp(pl.pitch, targetPitch, Math.min(1, dt * 3.8));
+          const targetRoll = -inp.steer * 0.92; // Dramatic 52° banked airplane turns!
+          pl.roll = THREE.MathUtils.lerp(pl.roll, targetRoll, Math.min(1, dt * 5.0));
+          player.yaw += inp.steer * 1.25 * dt;
+        }
+
+        // Velocity vector along plane nose
+        const cosP = Math.cos(pl.pitch), sinP = Math.sin(pl.pitch);
+        player.vel.set(
+          Math.sin(player.yaw) * cosP * pl.speed,
+          sinP * pl.speed,
+          Math.cos(player.yaw) * cosP * pl.speed
+        );
+
+        player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 60, X_MAX - 60);
+        player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 60, Z_MAX - 60);
+        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -140, 3850); // Up to 4,900m over Barre des Ecrins!
+
+        const syAfter = getSurfaceHeight(player.pos.x, player.pos.z);
+        if (player.pos.y <= syAfter) {
+          player.pos.y = syAfter;
+          if (pl.pitch < 0) pl.pitch = 0;
+          player.state = 'ground';
+        } else {
+          player.state = 'air';
+        }
+
+        pl.pos.copy(player.pos);
+        pl.vel.copy(player.vel);
+        pl.yaw = player.yaw;
+        player.gForce = THREE.MathUtils.lerp(player.gForce, 1.0 + Math.abs(pl.roll) * clamp(pl.speed / 80, 0, 2.5), dt * 5);
+        updateAudio(pl.speed, 0, 'plane', throttle);
+      }
+
       // ---- MODE B3: INSIDE 6-SEAT HELICOPTER CABIN (FREE MOVEMENT + SEAT SWITCHING + AIMING!) ----
       function stepHeliCabin(dt, inp) {
         let hPos = null, hYaw = 0, hSpd = 0;
@@ -4474,8 +4755,7 @@
       // ---- MODE C2: PASSENGER ON A FRIEND'S SNOWMOBILE, ROAD BIKE OR HELICOPTER ----
       function stepPassenger(dt) {
         const drv = mp.remotes.get(player.passengerOf);
-        if (!drv || (drv.mode !== 'snowmobile' && drv.mode !== 'heli')) {
-          // Driver dismounted or disconnected -> hop cleanly onto ground!
+        if (!drv || (drv.mode !== 'snowmobile' && drv.mode !== 'heli' && drv.mode !== 'plane')) {
           player.passengerOf = null;
           player.mode = 'foot';
           player.state = 'ground';
@@ -4490,7 +4770,7 @@
         const spdMs = (drv.speed || 0) / 3.6;
         player.vel.set(Math.sin(drv.yaw) * spdMs, 0, Math.cos(drv.yaw) * spdMs);
         player.gForce = 1.0;
-        const sndMode = drv.mode === 'heli' ? 'heli' : (drv.vehKind === 'b' ? 'bike' : drv.vehKind === '4' ? '4x4' : 'snowmobile');
+        const sndMode = drv.mode === 'plane' ? 'plane' : drv.mode === 'heli' ? 'heli' : (drv.vehKind === 'b' ? 'bike' : drv.vehKind === '4' ? '4x4' : 'snowmobile');
         updateAudio(spdMs, 0, sndMode, spdMs > 5 ? 0.6 : 0.1);
       }
 
@@ -4863,6 +5143,26 @@
           h.strobe.visible = (Math.sin(nowSec * 9.0) > 0.35);
         });
 
+        // Update Alpine Turboprop Planes (TBM 960)
+        planes.forEach(pl => {
+          if (player.plane !== pl) {
+            const sy = getSurfaceHeight(pl.pos.x, pl.pos.z);
+            if (pl.pos.y > sy + 0.1) {
+              pl.pos.y = Math.max(sy, pl.pos.y - 8.5 * dt);
+              pl.speed = Math.max(0, pl.speed - 8 * dt);
+            } else {
+              pl.speed = 0;
+            }
+            pl.pitch = THREE.MathUtils.lerp(pl.pitch, 0, Math.min(1, dt * 4));
+            pl.roll  = THREE.MathUtils.lerp(pl.roll,  0, Math.min(1, dt * 4));
+          }
+          pl.mesh.position.copy(pl.pos);
+          pl.mesh.rotation.set(0, pl.yaw, 0);
+          pl.body.rotation.set(-pl.pitch, 0, pl.roll);
+          pl.propAngle += dt * (4.0 + (player.plane === pl ? 38.0 : 2.0) + pl.speed * 0.45);
+          pl.propeller.rotation.z = pl.propAngle;
+        });
+
         // Update hidden Church Weapon Pickups (gentle hover bob & P2P claimed visibility)
         const remoteClaimed = new Set();
         mp.remotes.forEach(av => { if (av.weaponSlot >= 0) remoteClaimed.add(av.weaponSlot); });
@@ -4884,7 +5184,7 @@
         parts.handPistol.visible = (player.weapon === 'pistol');
         parts.handSniper.visible = (player.weapon === 'sniper');
 
-        if (player.mode === 'gondola') {
+        if (player.mode === 'gondola' || player.mode === 'plane') {
           skierRoot.visible = false;
         } else if (player.mode === 'heli' && player.heli) {
           // Sit pilot visibly in Front-Left Pilot Seat (1/6) inside the open cockpit!
@@ -4950,11 +5250,12 @@
           }
         } else if (player.mode === 'passenger' && mp.remotes.has(player.passengerOf)) {
           const drv = mp.remotes.get(player.passengerOf);
+          const isPlane = (drv.mode === 'plane');
           const isHeli = (drv.mode === 'heli');
-          const isBike = (!isHeli && drv.vehKind === 'b');
-          const isSuv  = (!isHeli && drv.vehKind === '4');
-          const seatRef = isHeli ? drv.heli.group : (isBike ? drv.bike.group : isSuv ? drv.suv.group : drv.moto.group);
-          skierRoot.visible = (camMode !== 2) && !player.isAiming && !isHeli && !isSuv;
+          const isBike = (!isHeli && !isPlane && drv.vehKind === 'b');
+          const isSuv  = (!isHeli && !isPlane && drv.vehKind === '4');
+          const seatRef = isPlane ? drv.plane.group : isHeli ? drv.heli.group : (isBike ? drv.bike.group : isSuv ? drv.suv.group : drv.moto.group);
+          skierRoot.visible = (camMode !== 2) && !player.isAiming && !isHeli && !isSuv && !isPlane;
           skierRoot.position.copy(seatRef.position);
           skierRoot.quaternion.copy(seatRef.quaternion);
           skierRoot.translateY(isHeli ? 1.15 : (isBike ? 0.50 : 0.48));
@@ -5063,6 +5364,21 @@
           camera.position.copy(camP);
           camera.lookAt(camP.x + fx * 120, camP.y + fy * 120, camP.z + fz * 120);
           camera.fov = THREE.MathUtils.lerp(camera.fov, def.zoomFov, Math.min(1, dt * 16));
+        } else if (player.mode === 'plane' && player.plane) {
+          const dirX = Math.sin(player.yaw), dirZ = Math.cos(player.yaw);
+          const dist = camMode === 2 ? -1.4 : (camMode === 1 ? 15.0 : 21.5 + clamp(speed * 0.05, 0, 7.5));
+          const height = camMode === 2 ? 2.15 : (camMode === 1 ? 4.8 : 6.8);
+          const desiredPos = new THREE.Vector3(player.pos.x - dirX * dist, player.pos.y + height, player.pos.z - dirZ * dist);
+          if (camMode !== 2) {
+            const camGnd = getSurfaceHeight(desiredPos.x, desiredPos.z) + 1.5;
+            if (desiredPos.y < camGnd) desiredPos.y = camGnd;
+          }
+          const desiredLook = new THREE.Vector3(player.pos.x + dirX * 45, player.pos.y + Math.sin(player.plane.pitch) * 28 + 1.5, player.pos.z + dirZ * 45);
+          camPosSmooth.lerp(desiredPos, Math.min(1, dt * (camMode === 2 ? 22 : 8.5)));
+          camLookSmooth.lerp(desiredLook, Math.min(1, dt * 12));
+          camera.position.copy(camPosSmooth);
+          camera.lookAt(camLookSmooth);
+          camera.fov = THREE.MathUtils.lerp(camera.fov, 66 + clamp((speed - 25) * 0.22, 0, 26), dt * 5);
         } else if (player.mode === 'heli_cabin') {
           // Open-cabin view inside the 6-seat helicopter so you can walk around & aim out the open doors!
           const dirX = Math.sin(player.yaw), dirZ = Math.cos(player.yaw);
@@ -5139,6 +5455,7 @@
 
         let stText = 'À PIED';
         if (player.mode === 'gondola') stText = 'TÉLÉCABINE';
+        else if (player.mode === 'plane') stText = `TBM 960 · ${Math.round(kmh * 0.54)} KT`;
         else if (player.mode === 'heli') stText = `HÉLICO · ${Math.round(kmh * 0.54)} KT`;
         else if (player.mode === 'heli_cabin') stText = player.heliSeat >= 0 ? `SIÈGE ${player.heliSeat + 1}/6` : 'CABINE LIBRE';
         else if (player.mode === 'snowmobile') {
@@ -5303,7 +5620,8 @@
       }
 
       function updateNameplate(np, name, colorCss, mode, trickText, vehKind = 'm', weapon = '') {
-        const icon = (mode === 'heli' || mode === 'heli_cabin') ? '🚁'
+        const icon = mode === 'plane' ? '✈️'
+          : (mode === 'heli' || mode === 'heli_cabin') ? '🚁'
           : mode === 'ski' ? '🎿'
           : (mode === 'snowmobile' || mode === 'passenger') ? (vehKind === 'b' ? '🏍️' : vehKind === '4' ? '🚙' : '🛵')
           : mode === 'gondola' ? '🚡'
@@ -5422,6 +5740,10 @@
         heliBuilt.group.visible = false;
         scene.add(heliBuilt.group);
 
+        const planeBuilt = buildPlaneMesh(hex);
+        planeBuilt.group.visible = false;
+        scene.add(planeBuilt.group);
+
         const nameplate = createNameplateSprite();
         root.add(nameplate.sprite);
         updateNameplate(nameplate, name, css, 'foot', '', 'm', '');
@@ -5445,12 +5767,14 @@
           bike: bikeBuilt,
           suv: suvBuilt,
           heli: heliBuilt,
+          plane: planeBuilt,
           vehKind: 'm',
           weapon: '',
           weaponSlot: -1,
           heliSeat: -1,
           wheelRot: 0,
           rotorAngle: 0,
+          propAngle: 0,
           nameplate,
           pos: new THREE.Vector3(0, 20, 1898),
           targetPos: new THREE.Vector3(0, 20, 1898),
@@ -5479,6 +5803,7 @@
         scene.remove(av.bike.group);
         scene.remove(av.suv.group);
         scene.remove(av.heli.group);
+        scene.remove(av.plane.group);
         av.nameplate.tex.dispose();
         mp.remotes.delete(id);
       }
@@ -5492,6 +5817,7 @@
         const isBike = (player.mode === 'snowmobile' && player.moto && player.moto.kind === 'bike');
         const isSuv  = (player.mode === 'snowmobile' && player.moto && player.moto.kind === '4x4');
         const isHeli = (player.mode === 'heli' && player.heli);
+        const isPlane = (player.mode === 'plane' && player.plane);
         const pDrv = (player.mode === 'passenger' && player.passengerOf) ? mp.remotes.get(player.passengerOf) : null;
         const leanVal = (isBike || isSuv) ? (player.moto.leanVis || 0) : player.carveLean;
         const vkVal = isBike ? 'b' : isSuv ? '4' : (pDrv ? (pDrv.vehKind || 'm') : 'm');
@@ -5503,8 +5829,8 @@
           y: Math.round(player.pos.y * 100) / 100,
           z: Math.round(player.pos.z * 100) / 100,
           yaw: Math.round(player.yaw * 1000) / 1000,
-          p: Math.round((isHeli ? player.heli.pitchVis : player.airPitch) * 1000) / 1000,
-          r: Math.round((isHeli ? player.heli.rollVis : player.airRoll) * 1000) / 1000,
+          p: Math.round((isPlane ? player.plane.pitch : isHeli ? player.heli.pitchVis : player.airPitch) * 1000) / 1000,
+          r: Math.round((isPlane ? player.plane.roll : isHeli ? player.heli.rollVis : player.airRoll) * 1000) / 1000,
           ln: Math.round(leanVal * 100) / 100,
           cr: Math.round(player.crouch * 100) / 100,
           m: player.mode,
@@ -5888,6 +6214,7 @@
           const isBike = isMoto && (av.vehKind === 'b');
           const isSuv  = isMoto && (av.vehKind === '4');
           const isHeli = av.mode === 'heli';
+          const isPlane = av.mode === 'plane';
           const isCab  = av.mode === 'heli_cabin';
           const isGond = av.mode === 'gondola';
 
@@ -5900,14 +6227,23 @@
           av.bike.group.visible = isBike;
           av.suv.group.visible  = isSuv;
           av.heli.group.visible = isHeli;
+          av.plane.group.visible = isPlane;
 
           // Scale nameplate slightly with camera distance so friends stay readable across the massif!
           const camDist = camera.position.distanceTo(av.pos);
           const npScale = clamp(1.0 + camDist * 0.012, 1.0, 5.5);
           av.nameplate.sprite.scale.set(4.2 * npScale, 1.2 * npScale, 1);
-          av.nameplate.sprite.position.y = (isHeli ? 4.8 : 2.6) + npScale * 0.35;
+          av.nameplate.sprite.position.y = (isHeli || isPlane ? 4.8 : 2.6) + npScale * 0.35;
 
-          if (isHeli) {
+          if (isPlane) {
+            av.plane.group.position.copy(av.pos);
+            av.plane.group.rotation.set(0, av.yaw, 0);
+            av.plane.body.rotation.set(-av.pitch, 0, av.roll);
+            av.propAngle = (av.propAngle || 0) + dt * 42.0;
+            av.plane.propeller.rotation.z = av.propAngle;
+            av.root.position.copy(av.pos);
+            av.body.visible = false;
+          } else if (isHeli) {
             av.heli.group.position.copy(av.pos);
             av.heli.group.rotation.set(0, av.yaw, 0);
             av.heli.body.rotation.set(av.pitch, 0, av.roll);
@@ -6524,6 +6860,7 @@
         if (meta.snowmobiles) setupSnowmobilesFromMeta(meta.snowmobiles);
         if (meta.church) churchMeta = meta.church;
         if (meta.helicopter) setupHelicopterFromMeta(meta.helicopter);
+        if (meta.planes) setupPlanesFromMeta(meta.planes);
         if (meta.weapons) setupChurchWeaponsFromMeta(meta.weapons);
         setupAlpineWildlife();
       }
@@ -6600,6 +6937,7 @@
           for (let i = 0; i < steps; i++) {
             if (player.mode === 'foot') stepFoot(subDt, inp);
             else if (player.mode === 'gondola') stepGondola(subDt, inp);
+            else if (player.mode === 'plane') stepPlane(subDt, inp);
             else if (player.mode === 'heli') stepHelicopter(subDt, inp);
             else if (player.mode === 'heli_cabin') stepHeliCabin(subDt, inp);
             else if (player.mode === 'snowmobile') stepSnowmobile(subDt, inp);
