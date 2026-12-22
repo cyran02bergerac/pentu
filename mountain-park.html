@@ -957,7 +957,7 @@
       <button class="sport-slot overboard" data-sport="hoverboard">
         <span class="sp-ico">🛸</span>
         <span class="sp-name">2 · OVERBOARD</span>
-        <span class="sp-sub">⚡ 2 000 KM/H · Eau &amp; Neige</span>
+        <span class="sp-sub">⚡ 3 000 KM/H · Mer, Lac &amp; Neige</span>
       </button>
       <button class="sport-slot" data-sport="foot">
         <span class="sp-ico">🚶</span>
@@ -1033,8 +1033,8 @@
     <!-- Places (Teleport) Dropdown Panel — Grouped by Valley Sub-lists! -->
     <div id="places-panel">
       <div class="panel-header">
-        <span>📍 Destinations · 4 Vallées</span>
-        <span style="opacity:0.65;font-size:10px;">18 lieux</span>
+        <span>📍 Destinations · 5 Régions</span>
+        <span style="opacity:0.65;font-size:10px;">23 lieux · Mer 0m</span>
       </div>
 
       <details class="valley-group" open>
@@ -1088,6 +1088,20 @@
           <button class="place-item" data-spawn="15"><span>16 · Les Orres 1650</span><small>1545 m</small></button>
           <button class="place-item" data-spawn="16"><span>17 · Embrun · Lac &amp; ✈️ Altiport</span><small>800 m</small></button>
           <button class="place-item" data-spawn="17"><span>18 · 🌊 Lac Serre-Ponçon · Savines</span><small>780 m</small></button>
+        </div>
+      </details>
+
+      <details class="valley-group">
+        <summary class="valley-summary">
+          <span>🏖️ Mercantour · Nice · Mer</span>
+          <span class="v-right"><span>5</span><span class="v-chev">▸</span></span>
+        </summary>
+        <div class="valley-list">
+          <button class="place-item" data-spawn="18"><span>19 · Barcelonnette · Ubaye</span><small>1135 m</small></button>
+          <button class="place-item" data-spawn="19"><span>20 · Col de la Bonette</span><small>2802 m</small></button>
+          <button class="place-item" data-spawn="20"><span>21 · Isola 2000 · Mercantour</span><small>2000 m</small></button>
+          <button class="place-item" data-spawn="21"><span>22 · 🏖️ Nice · Mer &amp; ✈️ Aéroport</span><small>0 m</small></button>
+          <button class="place-item" data-spawn="22"><span>23 · 🌊 Baie des Anges · Promenade</span><small>0 m</small></button>
         </div>
       </details>
     </div>
@@ -1185,10 +1199,11 @@
       </div>
     </div>
     <div class="phone-quickbar">
-      <button class="phone-qbtn" data-map-jump="-6000,25200,3.2">⛰️ Galibier</button>
-      <button class="phone-qbtn" data-map-jump="7200,12200,3.6">⛷️ Serre Che</button>
-      <button class="phone-qbtn" data-map-jump="300,800,5.2">🎿 PSV</button>
-      <button class="phone-qbtn" data-map-jump="-4500,-32600,2.8">🌊 Serre-Ponçon</button>
+      <button class="phone-qbtn" data-map-jump="-6000,25200,5.0">⛰️ Galibier</button>
+      <button class="phone-qbtn" data-map-jump="7200,12200,5.5">⛷️ Serre Che</button>
+      <button class="phone-qbtn" data-map-jump="300,800,7.5">🎿 PSV</button>
+      <button class="phone-qbtn" data-map-jump="-4500,-32600,4.2">🌊 Serre-Ponçon</button>
+      <button class="phone-qbtn" data-map-jump="60500,-126800,4.5">🏖️ Nice / Mer</button>
     </div>
     <div class="phone-map-stage" id="phone-map-stage">
       <canvas id="phone-map-canvas" width="320" height="420"></canvas>
@@ -1443,45 +1458,44 @@
       // ============================================================
       let worldManifest = null;
       let CHUNK_COLS = 5, CHUNK_ROWS = 10, CHUNK_W = 6630, CHUNK_H = 6870;
+      let northBounds = { xMin: -18160.6, xMax: 15002.3, zMin: -40229.8, zMax: 28449.8 };
       let fallbackDem = null;
+      let seaFallbackDem = null;
       let distantHorizonMesh = null;
-      const chunkMap = new Map(); // "cx_cz" -> { meta, status, group, tris, grid }
+      let seaHorizonMesh = null;
+      const chunkMap = new Map(); // chunkId -> { meta, status, group, tris, grid }
       let lastStreamChunkKey = '';
       let lastStreamCheckMs = 0;
       let streamStartedLoop = false;
 
-      // Permanent low-poly 33x69 km IGN horizon terrain underneath HD chunks so there are NEVER empty voids!
-      function buildDistantHorizonMesh() {
-        if (!fallbackDem) return;
-        if (distantHorizonMesh) {
-          scene.remove(distantHorizonMesh);
-          distantHorizonMesh.geometry.dispose();
-          distantHorizonMesh.material.dispose();
-        }
-        const w = fallbackDem.w, h = fallbackDem.h, vals = fallbackDem.elev;
-        const geo = new THREE.PlaneGeometry(X_MAX - X_MIN, Z_MAX - Z_MIN, w - 1, h - 1);
+      function buildHorizonPlane(demObj, x0, x1, z0, z1, isSeaZone) {
+        const w = demObj.w, h = demObj.h, vals = demObj.elev;
+        const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0, w - 1, h - 1);
         geo.rotateX(-Math.PI / 2);
         const pos = geo.attributes.position;
         const cols = new Float32Array(pos.count * 3);
-        const cxMid = (X_MIN + X_MAX) * 0.5;
-        const czMid = (Z_MIN + Z_MAX) * 0.5;
+        const cxMid = (x0 + x1) * 0.5;
+        const czMid = (z0 + z1) * 0.5;
         for (let r = 0; r < h; r++) {
           for (let c = 0; c < w; c++) {
             const idx = r * w + c;
             const alt = vals[idx];
-            const wx = X_MIN + (c / (w - 1)) * (X_MAX - X_MIN);
-            const wz = Z_MAX - (r / (h - 1)) * (Z_MAX - Z_MIN);
-            // Sit 4.2m underneath HD chunks so HD chunks always render cleanly on top with zero z-fighting!
+            const wx = x0 + (c / (w - 1)) * (x1 - x0);
+            const wz = z1 - (r / (h - 1)) * (z1 - z0);
             const wy = (alt - ALT_BASE) - 4.2;
             pos.setXYZ(idx, wx - cxMid, wy, wz - czMid);
             let cr = 0.92, cg = 0.95, cb = 0.99;
-            if (wz < -27400 && alt >= 772 && alt <= 783.5) {
+            if (isSeaZone && alt <= 0.65) {
+              cr = 0.02; cg = 0.44; cb = 0.78;
+            } else if (isSeaZone && alt < 10.0) {
+              cr = 0.86; cg = 0.79; cb = 0.60;
+            } else if (!isSeaZone && wz < -27400 && alt >= 772 && alt <= 783.5) {
               cr = 0.04; cg = 0.54; cb = 0.80;
             } else if (alt < 1380) {
-              const vt = clamp((1380 - alt) / 380, 0, 0.82);
-              cr = cr * (1 - vt) + 0.42 * vt;
-              cg = cg * (1 - vt) + 0.62 * vt;
-              cb = cb * (1 - vt) + 0.36 * vt;
+              const vt = clamp((1380 - alt) / 480, 0, 0.88);
+              cr = cr * (1 - vt) + (isSeaZone ? 0.34 : 0.42) * vt;
+              cg = cg * (1 - vt) + (isSeaZone ? 0.58 : 0.62) * vt;
+              cb = cb * (1 - vt) + (isSeaZone ? 0.28 : 0.36) * vt;
             }
             cols[idx * 3] = cr; cols[idx * 3 + 1] = cg; cols[idx * 3 + 2] = cb;
           }
@@ -1492,25 +1506,45 @@
           vertexColors: true, roughness: 0.86, metalness: 0.04,
           polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4
         });
-        distantHorizonMesh = new THREE.Mesh(geo, mat);
-        distantHorizonMesh.position.set(cxMid, 0, czMid);
-        distantHorizonMesh.receiveShadow = false;
-        scene.add(distantHorizonMesh);
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(cxMid, 0, czMid);
+        m.receiveShadow = false;
+        scene.add(m);
+        return m;
+      }
+
+      // Permanent low-poly IGN horizon terrains underneath HD chunks (Grand Ecrins + Mercantour/Nice/Mediterranean Sea!)
+      function buildDistantHorizonMesh() {
+        if (distantHorizonMesh) { scene.remove(distantHorizonMesh); distantHorizonMesh.geometry.dispose(); distantHorizonMesh.material.dispose(); distantHorizonMesh = null; }
+        if (seaHorizonMesh) { scene.remove(seaHorizonMesh); seaHorizonMesh.geometry.dispose(); seaHorizonMesh.material.dispose(); seaHorizonMesh = null; }
+        if (fallbackDem) {
+          distantHorizonMesh = buildHorizonPlane(fallbackDem, northBounds.xMin, northBounds.xMax, northBounds.zMin, northBounds.zMax, false);
+        }
+        if (seaFallbackDem) {
+          seaHorizonMesh = buildHorizonPlane(seaFallbackDem, seaFallbackDem.xMin, seaFallbackDem.xMax, seaFallbackDem.zMin, seaFallbackDem.zMax, true);
+        }
+      }
+
+      function sampleDemGrid(demObj, x0, x1, z0, z1, x, z) {
+        const w = demObj.w, h = demObj.h, vals = demObj.elev;
+        const u = clamp((x - x0) / (x1 - x0), 0, 1);
+        const v = clamp((z1 - z) / (z1 - z0), 0, 1);
+        const fx = u * (w - 1), fy = v * (h - 1);
+        const x0i = Math.min(w - 2, Math.floor(fx));
+        const y0i = Math.min(h - 2, Math.floor(fy));
+        const tx = fx - x0i, ty = fy - y0i;
+        const h00 = vals[y0i * w + x0i],       h10 = vals[y0i * w + x0i + 1];
+        const h01 = vals[(y0i + 1) * w + x0i], h11 = vals[(y0i + 1) * w + x0i + 1];
+        const alt = (h00 * (1 - tx) + h10 * tx) * (1 - ty) + (h01 * (1 - tx) + h11 * tx) * ty;
+        return alt - ALT_BASE;
       }
 
       function sampleFallbackDemHeight(x, z) {
+        if (seaFallbackDem && z < northBounds.zMin && x >= seaFallbackDem.xMin - 2000) {
+          return sampleDemGrid(seaFallbackDem, seaFallbackDem.xMin, seaFallbackDem.xMax, seaFallbackDem.zMin, seaFallbackDem.zMax, x, z);
+        }
         if (!fallbackDem) return fallbackHeight(x, z);
-        const w = fallbackDem.w, h = fallbackDem.h, vals = fallbackDem.elev;
-        const u = clamp((x - X_MIN) / (X_MAX - X_MIN), 0, 1);
-        const v = clamp((Z_MAX - z) / (Z_MAX - Z_MIN), 0, 1);
-        const fx = u * (w - 1), fy = v * (h - 1);
-        const x0 = Math.min(w - 2, Math.floor(fx));
-        const y0 = Math.min(h - 2, Math.floor(fy));
-        const tx = fx - x0, ty = fy - y0;
-        const h00 = vals[y0 * w + x0],     h10 = vals[y0 * w + x0 + 1];
-        const h01 = vals[(y0 + 1) * w + x0], h11 = vals[(y0 + 1) * w + x0 + 1];
-        const alt = (h00 * (1 - tx) + h10 * tx) * (1 - ty) + (h01 * (1 - tx) + h11 * tx) * ty;
-        return alt - ALT_BASE;
+        return sampleDemGrid(fallbackDem, northBounds.xMin, northBounds.xMax, northBounds.zMin, northBounds.zMax, x, z);
       }
 
       function buildChunkColliderData(root) {
@@ -1532,7 +1566,9 @@
             || (name === 'Altiport_Vallouise_Deck')
             || (name === 'Altiport_Briancon_Deck')
             || (name === 'Altiport_SerrePoncon_Deck')
+            || (name === 'Altiport_Nice_Deck')
             || (name === 'Chunk_Lake_Water')
+            || (name === 'Chunk_Sea_Water')
             || (name.startsWith('Kicker_') && !name.includes('_Lip') && !name.includes('_Flag') && !name.includes('_Pole'));
           if (!isTerrain) return;
 
@@ -1568,7 +1604,7 @@
           const maxCZ = Math.floor(Math.max(az, bz, cz) / GRID_CELL);
           for (let gx = minCX; gx <= maxCX; gx++) {
             for (let gz = minCZ; gz <= maxCZ; gz++) {
-              const key = (gx + 500) * 2000 + (gz + 500);
+              const key = (gx + 20000) * 40000 + (gz + 20000);
               let bucket = grid.get(key);
               if (!bucket) { bucket = []; grid.set(key, bucket); }
               bucket.push(t);
@@ -1582,7 +1618,7 @@
         if (!ch || ch.status !== 'loaded' || !ch.grid) return bestY;
         const gx = Math.floor(x / GRID_CELL);
         const gz = Math.floor(z / GRID_CELL);
-        const bucket = ch.grid.get((gx + 500) * 2000 + (gz + 500));
+        const bucket = ch.grid.get((gx + 20000) * 40000 + (gz + 20000));
         if (!bucket) return bestY;
         const tris = ch.tris;
         for (let i = 0; i < bucket.length; i++) {
@@ -1616,16 +1652,14 @@
 
       function sampleBlenderHeight(x, z) {
         if (worldManifest) {
-          const cx = clamp(Math.floor((x - X_MIN) / CHUNK_W), 0, CHUNK_COLS - 1);
-          const cz = clamp(Math.floor((z - Z_MIN) / CHUNK_H), 0, CHUNK_ROWS - 1);
-          let bestY = sampleHeightFromChunk(chunkMap.get(`${cx}_${cz}`), x, z, -1e9);
-          // Near a chunk border (< 50m), also sample neighbor so roads crossing seams stay 100% seamless!
-          const localX = x - (X_MIN + cx * CHUNK_W);
-          const localZ = z - (Z_MIN + cz * CHUNK_H);
-          if (localX < 50 && cx > 0) bestY = sampleHeightFromChunk(chunkMap.get(`${cx - 1}_${cz}`), x, z, bestY);
-          else if (localX > CHUNK_W - 50 && cx < CHUNK_COLS - 1) bestY = sampleHeightFromChunk(chunkMap.get(`${cx + 1}_${cz}`), x, z, bestY);
-          if (localZ < 50 && cz > 0) bestY = sampleHeightFromChunk(chunkMap.get(`${cx}_${cz - 1}`), x, z, bestY);
-          else if (localZ > CHUNK_H - 50 && cz < CHUNK_ROWS - 1) bestY = sampleHeightFromChunk(chunkMap.get(`${cx}_${cz + 1}`), x, z, bestY);
+          let bestY = -1e9;
+          chunkMap.forEach(ch => {
+            if (ch.status !== 'loaded') return;
+            const m = ch.meta;
+            if (x >= m.xMin - 90 && x <= m.xMax + 90 && z >= m.zMin - 90 && z <= m.zMax + 90) {
+              bestY = sampleHeightFromChunk(ch, x, z, bestY);
+            }
+          });
           return bestY > -1e8 ? bestY : sampleFallbackDemHeight(x, z);
         }
         const gx = Math.floor(x / GRID_CELL);
@@ -1691,49 +1725,47 @@
         if (!worldManifest) return;
         let loaded = 0;
         chunkMap.forEach(ch => { if (ch.status === 'loaded') loaded++; });
-        document.getElementById('map-source').textContent = `Grand Écrins → Lac de Serre-Ponçon 1:1 (33×69 km · ${loaded}/${worldManifest.chunks.length} chunks)`;
+        document.getElementById('map-source').textContent = `Écrins → Lac Serre-Ponçon → Nice / Mer 1:1 (${loaded}/${worldManifest.chunks.length} chunks)`;
+      }
+
+      function distToChunkBox(px, pz, m) {
+        const dx = px < m.xMin ? (m.xMin - px) : (px > m.xMax ? (px - m.xMax) : 0);
+        const dz = pz < m.zMin ? (m.zMin - pz) : (pz > m.zMax ? (pz - m.zMax) : 0);
+        return Math.hypot(dx, dz);
       }
 
       function updateChunkStreaming(force = false) {
         if (!worldManifest) return;
-        const pcx = clamp(Math.floor((player.pos.x - X_MIN) / CHUNK_W), 0, CHUNK_COLS - 1);
-        const pcz = clamp(Math.floor((player.pos.z - Z_MIN) / CHUNK_H), 0, CHUNK_ROWS - 1);
-        const curKey = `${pcx}_${pcz}`;
+        const px = player.pos.x, pz = player.pos.z;
         const nowMs = performance.now();
-        // Re-check periodically (every 650ms) so fast direction changes or transient network retries ALWAYS complete!
-        if (!force && curKey === lastStreamChunkKey && (nowMs - lastStreamCheckMs) < 650) return;
+        const curKey = `${Math.floor(px / 3000)}_${Math.floor(pz / 3000)}`;
+        if (!force && curKey === lastStreamChunkKey && (nowMs - lastStreamCheckMs) < 600) return;
         lastStreamChunkKey = curKey;
         lastStreamCheckMs = nowMs;
 
-        // Build target list: full 5x5 neighborhood around player (radius 2 = ~16 km HD in every direction!), sorted nearest-first!
-        const targetSet = new Set();
-        const targets = [];
-        const addTarget = (cx, cz) => {
-          if (cx < 0 || cx >= CHUNK_COLS || cz < 0 || cz >= CHUNK_ROWS) return;
-          const k = `${cx}_${cz}`;
-          if (targetSet.has(k)) return;
-          targetSet.add(k);
-          targets.push([cx, cz, Math.hypot(cx - pcx, cz - pcz)]);
-        };
-        for (let dz = -2; dz <= 2; dz++) {
-          for (let dx = -2; dx <= 2; dx++) addTarget(pcx + dx, pcz + dz);
-        }
+        // Universal distance-based streaming across BOTH Grand Ecrins (50 chunks) AND Mercantour/Nice Sea Corridor (24 chunks)!
         const hSpd = Math.hypot(player.vel.x, player.vel.z);
-        if (hSpd > 45) {
-          const lx = Math.round((player.vel.x / hSpd) * 3);
-          const lz = Math.round((player.vel.z / hSpd) * 3);
-          addTarget(pcx + lx, pcz + lz);
-          addTarget(pcx + Math.sign(lx) * 3, pcz);
-          addTarget(pcx, pcz + Math.sign(lz) * 3);
-        }
-        targets.sort((a, b) => a[2] - b[2]);
+        const lookX = hSpd > 45 ? (px + (player.vel.x / hSpd) * clamp(hSpd * 24, 6000, 22000)) : px;
+        const lookZ = hSpd > 45 ? (pz + (player.vel.z / hSpd) * clamp(hSpd * 24, 6000, 22000)) : pz;
+        const LOAD_DIST_M = 14500;
+        const UNLOAD_DIST_M = 28500;
 
-        for (let ti = 0; ti < targets.length; ti++) {
-          const cx = targets[ti][0], cz = targets[ti][1];
-          const key = `${cx}_${cz}`;
+        const candidates = [];
+        for (let i = 0; i < worldManifest.chunks.length; i++) {
+          const cMeta = worldManifest.chunks[i];
+          const dNow = distToChunkBox(px, pz, cMeta);
+          const dLook = distToChunkBox(lookX, lookZ, cMeta);
+          const dEff = Math.min(dNow, dLook);
+          if (dEff <= LOAD_DIST_M) {
+            candidates.push({ meta: cMeta, d: dNow, dEff });
+          }
+        }
+        candidates.sort((a, b) => a.d - b.d);
+
+        for (let i = 0; i < candidates.length; i++) {
+          const cMeta = candidates[i].meta;
+          const key = cMeta.id;
           if (chunkMap.has(key)) continue;
-          const cMeta = worldManifest.chunks.find(c => c.cx === cx && c.cz === cz);
-          if (!cMeta) continue;
           const entry = { meta: cMeta, status: 'loading', group: null, tris: null, grid: null };
           chunkMap.set(key, entry);
 
@@ -1744,7 +1776,7 @@
               gltf.scene.traverse(obj => {
                 if (obj.isMesh) {
                   const nm = obj.name || '';
-                  if (nm === 'Chunk_Terrain' || nm === 'Chunk_Lake_Water' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm === 'Altiport_Vallouise_Deck' || nm === 'Altiport_Briancon_Deck' || nm === 'Altiport_SerrePoncon_Deck' || nm.startsWith('Kicker_')) {
+                  if (nm === 'Chunk_Terrain' || nm === 'Chunk_Lake_Water' || nm === 'Chunk_Sea_Water' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm === 'Altiport_Vallouise_Deck' || nm === 'Altiport_Briancon_Deck' || nm === 'Altiport_SerrePoncon_Deck' || nm === 'Altiport_Nice_Deck' || nm.startsWith('Kicker_')) {
                     obj.receiveShadow = true;
                   } else if (nm === 'Chunk_Roads_Lines' || nm === 'Helipad_1800_Markings' || nm.endsWith('_Lines')) {
                     obj.castShadow = false; obj.receiveShadow = false;
@@ -1763,7 +1795,7 @@
               resnapEntitiesInBounds(cMeta.xMin, cMeta.xMax, cMeta.zMin, cMeta.zMax);
               updateChunkStatusText();
 
-              if (!streamStartedLoop && key === curKey) {
+              if (!streamStartedLoop && distToChunkBox(player.pos.x, player.pos.z, cMeta) < 50) {
                 streamStartedLoop = true;
                 startLoop();
               }
@@ -1776,12 +1808,15 @@
           );
         }
 
-        // Unload distant chunks (>= 4 chunks away) to keep RAM smooth while maintaining full panoramic view!
+        // Unload chunks far from both current position and lookahead!
         for (const [key, ch] of Array.from(chunkMap.entries())) {
-          const dist = Math.max(Math.abs(ch.meta.cx - pcx), Math.abs(ch.meta.cz - pcz));
-          if (dist >= 4 && ch.status === 'loaded') {
-            disposeChunkGroup(ch.group);
-            chunkMap.delete(key);
+          if (ch.status === 'loaded') {
+            const dNow = distToChunkBox(px, pz, ch.meta);
+            const dLook = distToChunkBox(lookX, lookZ, ch.meta);
+            if (Math.min(dNow, dLook) > UNLOAD_DIST_M) {
+              disposeChunkGroup(ch.group);
+              chunkMap.delete(key);
+            }
           }
         }
         updateChunkStatusText();
@@ -1805,6 +1840,16 @@
       function getZoneName(x, z, alt) {
         if (Math.hypot(x - 1352, z - 548) < 24) return '⛪ Église · Puy-Saint-Vincent';
         if (Math.hypot(x - 162, z - (-485)) < 26) return '🚁 Héliport · Station 1800';
+        // Mercantour -> Nice & Mediterranean Sea (0 m!)
+        if (z < -40229 && alt <= 3) return '🌊 Mer Méditerranée · Baie des Anges (0 m)';
+        if (Math.hypot(x - 57956, z - (-129247)) < 2200) return '✈️ Aéroport Nice Côte d\'Azur';
+        if (Math.hypot(x - 61950, z - (-125420)) < 4500) return '🏖️ Nice · Promenade des Anglais';
+        if (Math.hypot(x - 53455, z - (-70680)) < 3200) return 'Isola 2000 · Mercantour';
+        if (Math.hypot(x - 35690, z - (-66346)) < 3200) return 'Auron · Mercantour';
+        if (Math.hypot(x - 25820, z - (-55121)) < 3500) return 'Col de la Bonette (2802 m)';
+        if (Math.hypot(x - 13581, z - (-48454)) < 3500) return 'Barcelonnette · Vallée de l\'Ubaye';
+        if (z < -118000) return '🏖️ Côte d\'Azur · Riviera';
+        if (z < -40229) return 'Parc National du Mercantour';
         // Lac de Serre-Poncon, Embrun, Risoul, Les Orres & Durance
         if (z < -27400 && alt <= 786) return '🌊 Lac de Serre-Ponçon (780 m)';
         if (Math.hypot(x - (-6001), z - (-32673)) < 2200) return '🌊 Savines-le-Lac · Serre-Ponçon';
@@ -2227,8 +2272,11 @@
           { x: -5666,  z: 26910,  yaw: 3.05,  color: 0x2563eb }, // Col du Galibier (Blue)
           { x: -13932, z: 24720,  yaw: -2.45, color: 0x22c55e }, // La Grave (Green)
           { x: 12070,  z: -22120, yaw: -1.45, color: 0xf59e0b }, // Risoul 1850 (Gold)
-          { x: 505,    z: -29855, yaw: 0.35,  color: 0x2563eb }, // Embrun Lac (Blue)
-          { x: -5880,  z: -32775, yaw: -2.15, color: 0xdc2626 }, // Savines-le-Lac / Pont Serre-Poncon (Red!)
+          { x: 505,    z: -29855,  yaw: 0.35,  color: 0x2563eb }, // Embrun Lac (Blue)
+          { x: -5880,  z: -32775,  yaw: -2.15, color: 0xdc2626 }, // Savines-le-Lac / Pont Serre-Poncon (Red!)
+          { x: 13595,  z: -48460,  yaw: 2.40,  color: 0xf59e0b }, // Barcelonnette (Gold)
+          { x: 25835,  z: -55125,  yaw: 2.65,  color: 0xdc2626 }, // Col de la Bonette 2802m (Red!)
+          { x: 61940,  z: -125405, yaw: 2.35,  color: 0x06b6d4 }, // Nice Promenade des Anglais (Cyan!)
         ];
         bikeConfigs.forEach((cfg) => {
           const built = buildRoadBikeMesh(cfg.color);
@@ -3907,7 +3955,7 @@
         } else if (player.mode === 'plane') {
           elHeliHud.textContent = '✈️ AVION TBM 960 (600 km/h) · [Z] Plein Gaz · [S] Frein · [Espace] Cabrer/Monter · [Ctrl/E] Piquer/Descendre · [Q/D] Virage · [Shift] Turbo · [F] Sauter en ski';
         } else if (player.mode === 'hoverboard') {
-          elHeliHud.textContent = '🛸 OVERBOARD (2 000 KM/H !) · [Z] Accélérer · [Shift] HYPER-TURBO 2000 km/h · [S] Aérofrein · [Q/D] Carve · [Espace] Super Saut · [X] Roue des Sports';
+          elHeliHud.textContent = '🛸 OVERBOARD (3 000 KM/H · MACH 2.4 !) · [Z] Accélérer · [Shift] HYPER-TURBO 3000 km/h · [S] Aérofrein · [Q/D] Carve · [Espace] Super Saut · [X] Roue des Sports';
         }
       }
 
@@ -4073,7 +4121,7 @@
           const sy = getSurfaceHeight(player.pos.x, player.pos.z);
           if (player.pos.y < sy + 0.85) player.pos.y = sy + 0.85;
           burstParticles(player.pos, 26, 7.0, true);
-          showToast('🛸 OVERBOARD ACTIVÉ ! Maintiens [Z] + [Shift] pour 2 000 km/h !', 'epic');
+          showToast('🛸 OVERBOARD ACTIVÉ ! Maintiens [Z] + [Shift] pour 3 000 km/h !', 'epic');
         }
         playOneShot('click');
         updateModeUI();
@@ -4868,7 +4916,7 @@
 
         player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 40, X_MAX - 40);
         player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 40, Z_MAX - 40);
-        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -140, 3200);
+        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -1055, 3850);
 
         const sy = getSurfaceHeight(player.pos.x, player.pos.z);
         if (player.pos.y <= sy) {
@@ -4895,35 +4943,35 @@
         updateAudio(player.vel.length(), 0, 'heli', Math.max(Math.abs(fwdInput), Math.abs(climbInput)));
       }
 
-      // ---- MODE B5: HYPERSONIC ANTIGRAVITY HOVERBOARD / OVERBOARD (UP TO 2 000 KM/H = 555.6 M/S!) ----
+      // ---- MODE B5: HYPERSONIC ANTIGRAVITY HOVERBOARD / OVERBOARD (UP TO 3 000 KM/H = 833.33 M/S · MACH 2.43!) ----
       function stepHoverboard(dt, inp) {
         const hoverH = 0.88 + Math.sin(performance.now() * 0.007) * 0.09;
-        const maxSpd = inp.shift ? 555.56 : 250.0; // 2000 km/h HYPER-TURBO / 900 km/h Cruise!
+        const maxSpd = inp.shift ? 833.33 : 333.33; // 3000 km/h HYPER-TURBO / 1200 km/h Cruise!
         const throttle = (inp.tuck ? 1 : 0) - (inp.brake ? 1 : 0);
 
         const hSpd = Math.hypot(player.vel.x, player.vel.z);
-        const turnRate = clamp(2.85 - (hSpd / 555.56) * 1.45, 1.35, 2.85);
+        const turnRate = clamp(2.85 - (hSpd / 833.33) * 1.60, 1.15, 2.85);
         player.yaw += inp.steer * turnRate * dt;
-        player.carveLean = THREE.MathUtils.lerp(player.carveLean, -inp.steer * clamp(0.45 + hSpd * 0.0025, 0.45, 0.85), Math.min(1, dt * 8));
+        player.carveLean = THREE.MathUtils.lerp(player.carveLean, -inp.steer * clamp(0.45 + hSpd * 0.0018, 0.45, 0.88), Math.min(1, dt * 8));
 
         const dirX = Math.sin(player.yaw), dirZ = Math.cos(player.yaw);
         let fwdSpd = player.vel.x * dirX + player.vel.z * dirZ;
 
         if (throttle > 0) {
-          const accel = inp.shift ? (115.0 + fwdSpd * 0.45) : (72.0 + fwdSpd * 0.18);
+          const accel = inp.shift ? (165.0 + fwdSpd * 0.55) : (85.0 + fwdSpd * 0.22);
           fwdSpd = Math.min(maxSpd, fwdSpd + accel * dt);
         } else if (throttle < 0) {
           if (fwdSpd > 6) {
-            fwdSpd = Math.max(0, fwdSpd - (145.0 + fwdSpd * 0.85) * dt);
+            fwdSpd = Math.max(0, fwdSpd - (185.0 + fwdSpd * 0.95) * dt);
           } else {
             fwdSpd = Math.max(-28.0, fwdSpd - 32.0 * dt);
           }
         } else {
           // Low-friction magnetic glide!
-          fwdSpd *= Math.exp(-0.22 * dt);
+          fwdSpd *= Math.exp(-0.20 * dt);
         }
 
-        // Crisp magnetic rail-like directional alignment (no uncontrollable skidding at 2000 km/h!)
+        // Crisp magnetic rail-like directional alignment (no uncontrollable skidding at 3000 km/h!)
         const align = Math.min(1, dt * 9.5);
         player.vel.x = THREE.MathUtils.lerp(player.vel.x, dirX * fwdSpd, align);
         player.vel.z = THREE.MathUtils.lerp(player.vel.z, dirZ * fwdSpd, align);
@@ -4936,23 +4984,24 @@
           player.state = 'air';
           player.airTime = 0;
           player.takeoffGrace = 0.22;
-          player.vel.y = Math.max(player.vel.y, 16.5 + clamp(fwdSpd * 0.045, 0, 18.0));
+          player.vel.y = Math.max(player.vel.y, 18.0 + clamp(fwdSpd * 0.04, 0, 24.0));
           playOneShot('pop');
           burstParticles(player.pos, 22, 8.0, true);
         }
 
-        // Advance X/Z safely within 33x69 km Grand Ecrins -> Serre-Poncon bounds
+        // Advance X/Z safely within full Galibier -> Nice Sea bounds
         player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 60, X_MAX - 60);
         player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 60, Z_MAX - 60);
 
-        // Surface height includes Lake Serre-Poncon water surface (780 m -> Y = -270 m)!
+        // Surface height includes Lake Serre-Poncon (780 m -> Y = -270 m) AND Mediterranean Sea (0 m -> Y = -1050 m)!
         let sy = getSurfaceHeight(player.pos.x, player.pos.z);
-        if (player.pos.z < -27400 && sy < -270.0) sy = -269.85;
+        if (player.pos.z < -27400 && player.pos.z >= -40229 && sy < -270.0) sy = -269.85;
+        if (player.pos.z < -40229 && sy < -1050.0) sy = -1049.85;
         const targetY = sy + hoverH;
 
         if (player.state === 'air') {
           player.airTime += dt;
-          player.vel.y -= 14.5 * dt; // Slightly low-G heroic alpine hoverboard airtime!
+          player.vel.y -= 14.5 * dt;
           player.pos.y += player.vel.y * dt;
           player.airPitch += inp.pitch * 3.2 * dt;
           if (player.takeoffGrace <= 0 && player.pos.y <= targetY) {
@@ -4964,10 +5013,8 @@
             burstParticles(player.pos, 18, 6.5, true);
           }
         } else {
-          // Smooth magnetic terrain-hugging cushion (follows slopes & crests smoothly even at 2000 km/h!)
           const dy = targetY - player.pos.y;
-          if (dy < -5.5 && fwdSpd > 40) {
-            // Launching off a massive alpine cliff/crest!
+          if (dy < -6.5 && fwdSpd > 40) {
             player.state = 'air';
             player.airTime = 0;
             player.takeoffGrace = 0.14;
@@ -4979,25 +5026,26 @@
           }
         }
 
-        // Plasma & water spray trail!
+        // Plasma, lake & Mediterranean sea spray trail!
         if (fwdSpd > 8 && Math.random() < clamp(fwdSpd / 85, 0.25, 1.0)) {
-          const isTurbo = inp.shift && fwdSpd > 120;
-          const overLake = (player.pos.z < -27400 && (ALT_BASE + sy) <= 786);
+          const isTurbo = inp.shift && fwdSpd > 140;
+          const realA = ALT_BASE + sy;
+          const overWater = (player.pos.z < -27400 && player.pos.z >= -40229 && realA <= 786) || (player.pos.z < -40229 && realA <= 3);
           spawnParticle(
             player.pos.x - dirX * 1.1 + (Math.random() - 0.5) * 0.4,
             player.pos.y - 0.25,
             player.pos.z - dirZ * 1.1 + (Math.random() - 0.5) * 0.4,
             -dirX * (8 + Math.random() * 6),
-            overLake ? (2.5 + Math.random() * 4.5) : (0.5 + Math.random() * 1.8),
+            overWater ? (3.0 + Math.random() * 5.0) : (0.5 + Math.random() * 1.8),
             -dirZ * (8 + Math.random() * 6),
             0.22 + Math.random() * 0.22,
-            isTurbo ? 0.78 : (overLake ? 0.18 : 0.08),
-            isTurbo ? 0.25 : (overLake ? 0.85 : 0.90),
+            isTurbo ? 0.78 : (overWater ? 0.15 : 0.08),
+            isTurbo ? 0.25 : (overWater ? 0.85 : 0.90),
             1.0
           );
         }
 
-        player.gForce = THREE.MathUtils.lerp(player.gForce, 1.0 + Math.abs(inp.steer) * clamp(fwdSpd / 160, 0, 3.8), dt * 6);
+        player.gForce = THREE.MathUtils.lerp(player.gForce, 1.0 + Math.abs(inp.steer) * clamp(fwdSpd / 200, 0, 4.2), dt * 6);
         updateAudio(Math.abs(fwdSpd), 0, 'hoverboard', throttle);
       }
 
@@ -5049,7 +5097,7 @@
 
         player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 60, X_MAX - 60);
         player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 60, Z_MAX - 60);
-        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -140, 3850); // Up to 4,900m over Barre des Ecrins!
+        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -1055, 3850); // Sea level (0m) up to 4,900m over Barre des Ecrins!
 
         const syAfter = getSurfaceHeight(player.pos.x, player.pos.z);
         if (player.pos.y <= syAfter) {
@@ -7065,16 +7113,13 @@
         }
       }
 
-      // Pre-render IGN Shaded Topographic Relief + 150m Contour Lines (Standard NORTH-UP orientation!)
-      //   TOP = North (Galibier / La Grave, Z_MAX), BOTTOM = South (Lac de Serre-Poncon, Z_MIN)
-      //   LEFT = West (X_MIN), RIGHT = East (Briancon / Risoul, X_MAX)
-      function buildReliefOffscreen(data) {
-        const w = data.gw, h = data.gh;
+      function renderReliefCanvasForBlock(blk, isSeaBlock) {
+        const w = blk.gw, h = blk.gh;
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
         const ctx = c.getContext('2d');
         const img = ctx.createImageData(w, h);
-        const elev = data.elev;
+        const elev = blk.elev;
 
         for (let py = 0; py < h; py++) {
           const sr = py;
@@ -7086,27 +7131,28 @@
             const altU = elev[Math.max(0, sr - 1) * w + sc];
             const altD = elev[Math.min(h - 1, sr + 1) * w + sc];
 
-            // Crisp NW hillshade
             const dx = (altR - altL) * 0.045;
             const dy = (altD - altU) * 0.045;
             const shade = clamp(0.86 - dx * 0.45 - dy * 0.35, 0.56, 1.08);
+            const worldZ = blk.zMax - (py / Math.max(1, h - 1)) * (blk.zMax - blk.zMin);
 
-            // Altitude tint + vivid turquoise for Lac de Serre-Poncon!
-            const worldZ = data.zMax - (py / Math.max(1, h - 1)) * (data.zMax - data.zMin);
             let r, g, b;
-            if (worldZ < -27400 && alt >= 772 && alt <= 783.5) {
-              r = 14; g = 165; b = 233;
+            if (isSeaBlock && alt <= 0.65) {
+              r = 10; g = 132; b = 220; // Vivid Mediterranean Sea Blue!
+            } else if (isSeaBlock && alt < 10) {
+              r = 236; g = 216; b = 158; // Warm Riviera beaches!
+            } else if (!isSeaBlock && worldZ < -27400 && alt >= 772 && alt <= 783.5) {
+              r = 14; g = 165; b = 233; // Lake Serre-Poncon turquoise!
             } else {
               const altT = clamp((alt - 1350) / 1350, 0, 1);
-              r = (205 + altT * 46) * shade;
-              g = (224 + altT * 28) * shade;
-              b = (238 + altT * 16) * shade;
-              const band = Math.floor(alt / 150);
-              if (band !== Math.floor(altR / 150) || band !== Math.floor(altD / 150)) {
-                r *= 0.84; g *= 0.87; b *= 0.92;
+              r = (isSeaBlock ? (168 + altT * 82) : (205 + altT * 46)) * shade;
+              g = (isSeaBlock ? (206 + altT * 46) : (224 + altT * 28)) * shade;
+              b = (isSeaBlock ? (164 + altT * 90) : (238 + altT * 16)) * shade;
+              const band = Math.floor(alt / 200);
+              if (band !== Math.floor(altR / 200) || band !== Math.floor(altD / 200)) {
+                r *= 0.85; g *= 0.88; b *= 0.92;
               }
             }
-
             const idx = (py * w + px) * 4;
             img.data[idx]     = clamp(r, 0, 255);
             img.data[idx + 1] = clamp(g, 0, 255);
@@ -7115,7 +7161,16 @@
           }
         }
         ctx.putImageData(img, 0, 0);
-        phoneMap.reliefCanvas = c;
+        return c;
+      }
+
+      function buildReliefOffscreen(data) {
+        const northBlk = data.north || data;
+        phoneMap.reliefCanvas = renderReliefCanvasForBlock(northBlk, false);
+        phoneMap.northBounds = northBlk;
+        if (data.sea) {
+          phoneMap.seaReliefCanvas = renderReliefCanvasForBlock(data.sea, true);
+        }
       }
 
       // World (x, z) <-> Phone Canvas Pixel (px, py) — NORTH-UP & EAST-RIGHT!
@@ -7207,12 +7262,19 @@
         const visXMin = Math.min(visTL.x, visBR.x), visXMax = Math.max(visTL.x, visBR.x);
         const visZMin = Math.min(visTL.z, visBR.z), visZMax = Math.max(visTL.z, visBR.z);
 
-        // 1) Draw IGN Shaded Topographic Relief background (NORTH-UP!)
-        if (phoneMap.reliefCanvas && phoneMap.data) {
-          const tl = worldToPhone(phoneMap.data.xMin, phoneMap.data.zMax);
-          const br = worldToPhone(phoneMap.data.xMax, phoneMap.data.zMin);
-          ctx.imageSmoothingEnabled = true;
+        // 1) Draw IGN Shaded Topographic Relief backgrounds (Grand Ecrins + Mercantour/Nice/Mediterranean Sea!)
+        ctx.imageSmoothingEnabled = true;
+        if (phoneMap.reliefCanvas && phoneMap.northBounds) {
+          const nb = phoneMap.northBounds;
+          const tl = worldToPhone(nb.xMin, nb.zMax);
+          const br = worldToPhone(nb.xMax, nb.zMin);
           ctx.drawImage(phoneMap.reliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+        }
+        if (phoneMap.seaReliefCanvas && phoneMap.data && phoneMap.data.sea) {
+          const sb = phoneMap.data.sea;
+          const tl = worldToPhone(sb.xMin, sb.zMax);
+          const br = worldToPhone(sb.xMax, sb.zMin);
+          ctx.drawImage(phoneMap.seaReliefCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
         }
 
         // 1.5) Draw REAL Winding Mountain & Village Roads (fast viewport culling!)
@@ -7590,6 +7652,8 @@
         if (meta.chunkRows) CHUNK_ROWS = meta.chunkRows;
         if (meta.chunkW) CHUNK_W = meta.chunkW;
         if (meta.chunkH) CHUNK_H = meta.chunkH;
+        if (meta.northBounds) northBounds = meta.northBounds;
+        if (meta.seaFallbackDem) seaFallbackDem = meta.seaFallbackDem;
         if (meta.fallbackDem) {
           fallbackDem = meta.fallbackDem;
           buildDistantHorizonMesh();
@@ -7684,7 +7748,7 @@
           updateAvailableInteraction();
 
           const inp = getInputs();
-          const steps = (player.mode === 'hoverboard') ? 6 : (player.mode === 'ski') ? 4 : 2;
+          const steps = (player.mode === 'hoverboard') ? 8 : (player.mode === 'ski') ? 4 : 2;
           const subDt = dt / steps;
           for (let i = 0; i < steps; i++) {
             if (player.mode === 'foot') stepFoot(subDt, inp);
