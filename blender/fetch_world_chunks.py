@@ -22,13 +22,13 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(SCRIPT_DIR, "psv_real_data")
 os.makedirs(OUT_DIR, exist_ok=True)
 
-# Full 3-valley alpine world (~30.8 km E-W x 31.8 km N-S):
-# PSV + Pelvoux + Briancon + Serre Chevalier + Col du Lautaret + Col du Galibier + La Grave - La Meije!
-LAT_MIN, LAT_MAX = 44.792, 45.078
-LON_MIN, LON_MAX = 6.280,  6.670
+# Full Grand Ecrins -> Lac de Serre-Poncon world (~33.2 km E-W x 68.7 km N-S):
+# La Grave, Galibier, Lautaret, Serre Chevalier, Briancon, Pelvoux, PSV, Guillestre, Risoul, Les Orres, Embrun & Lac de Serre-Poncon!
+LAT_MIN, LAT_MAX = 44.460, 45.078
+LON_MIN, LON_MAX = 6.250,  6.670
 
-GRID_W = 500
-GRID_H = 520
+GRID_W = 480
+GRID_H = 880
 
 # KEEP EXACT SAME WORLD ORIGIN (44.822, 6.480) so 100% of PSV, Church, Helipads, Vallouise & Pelvoux stay exact!
 LAT_CENTER = 44.822
@@ -74,14 +74,14 @@ def parse_uncompressed_float32_tiff(data):
 
     raw = b''.join(data[o:o + c] for o, c in zip(strip_offsets, strip_counts))
     vals = list(struct.unpack(endian + ('f' * (width * height)), raw[:width * height * 4]))
-    valid = [v for v in vals if 500.0 < v < 4500.0]
+    valid = [v for v in vals if 400.0 < v < 4500.0]
     fallback = sum(valid) / len(valid) if valid else 1600.0
-    vals = [round(v, 2) if (500.0 < v < 4500.0) else round(fallback, 2) for v in vals]
+    vals = [round(v, 2) if (400.0 < v < 4500.0) else round(fallback, 2) for v in vals]
     return width, height, vals
 
 
 def fetch_ign_dem():
-    print("[1/2] Fetching 30.8x31.8 km IGN RGE ALTI GeoTIFF (PSV + Pelvoux + Serre Chevalier + Lautaret + Galibier + La Grave) ...")
+    print("[1/2] Fetching 33.2x68.7 km IGN RGE ALTI GeoTIFF (Grand Ecrins -> Lac de Serre-Poncon) ...")
     params = urllib.parse.urlencode({
         "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap",
         "LAYERS": "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES", "STYLES": "",
@@ -121,7 +121,7 @@ def overpass_query(ql):
     for url in endpoints:
         try:
             req = urllib.request.Request(url, data=body, headers={"User-Agent": "PentuSkiGame/2.0"})
-            with urllib.request.urlopen(req, timeout=90) as resp:
+            with urllib.request.urlopen(req, timeout=130) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except Exception as e:
             print(f"      Overpass mirror failed ({url}): {e}")
@@ -136,7 +136,7 @@ def fetch_osm_world():
 
     # Query 1: All real pistes, ski lifts, drivable roads, and places/peaks
     ql_core = f"""
-    [out:json][timeout:85];
+    [out:json][timeout:120];
     (
       way["piste:type"~"^(downhill|snow_park|sled)$"]({bbox});
       way["aerialway"~"^(chair_lift|gondola|platter|drag_lift|t-bar|cable_car|mixed_lift)$"]({bbox});
@@ -202,7 +202,7 @@ def fetch_osm_world():
     # Query 2: Compact building centers (out center avoids millions of building polygon nodes!)
     print("      Fetching real village building centers via Overpass ...")
     ql_bld = f"""
-    [out:json][timeout:85];
+    [out:json][timeout:120];
     way["building"]({bbox});
     out center qt;
     """
@@ -230,8 +230,8 @@ if __name__ == "__main__":
     dem_path = os.path.join(OUT_DIR, "world_dem.json")
     if os.path.exists(dem_path):
         d_chk = json.load(open(dem_path, encoding="utf-8"))
-        if d_chk.get("width") == GRID_W and d_chk.get("latMax") == LAT_MAX and d_chk.get("lonMax") == LON_MAX:
-            print("[1/2] Using cached 19.9x22.7 km IGN DEM")
+        if d_chk.get("width") == GRID_W and d_chk.get("height") == GRID_H and d_chk.get("latMin") == LAT_MIN and d_chk.get("latMax") == LAT_MAX and d_chk.get("lonMin") == LON_MIN and d_chk.get("lonMax") == LON_MAX:
+            print("[1/2] Using cached 33.2x68.7 km IGN DEM")
         else:
             fetch_ign_dem()
     else:

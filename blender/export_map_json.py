@@ -18,7 +18,7 @@ with open(os.path.join(DATA_DIR, "world_osm.json"), "r", encoding="utf-8") as f:
     osm = json.load(f)
 
 DW, DH = dem["width"], dem["height"]
-TW, TH = 120, 124
+TW, TH = 100, 195
 vals = dem["elevations"]
 small_elev = []
 for r in range(TH):
@@ -28,7 +28,7 @@ for r in range(TH):
         small_elev.append(int(round(vals[sr * DW + sc])))
 
 
-def simplify_pts(pts, min_dist=35.0):
+def simplify_pts(pts, min_dist=55.0):
     if len(pts) <= 2:
         return [[round(p[0]), round(p[1])] for p in pts]
     out = [[round(pts[0][0]), round(pts[0][1])]]
@@ -40,12 +40,12 @@ def simplify_pts(pts, min_dist=35.0):
 
 
 pistes = [
-    {"n": p.get("name", "Piste"), "t": p.get("type", "downhill"), "d": p.get("difficulty", "easy"), "p": simplify_pts(p["pts"], 32.0)}
+    {"n": p.get("name", "Piste"), "t": p.get("type", "downhill"), "d": p.get("difficulty", "easy"), "p": simplify_pts(p["pts"], 50.0)}
     for p in osm["pistes"]
 ]
 
 lifts = [
-    {"n": lf.get("name", "Remontée"), "p": simplify_pts(lf["pts"], 60.0)}
+    {"n": lf.get("name", "Remontée"), "p": simplify_pts(lf["pts"], 85.0)}
     for lf in osm["lifts"]
 ]
 
@@ -53,10 +53,10 @@ lifts = [
 roads = []
 for r in osm.get("roads", []):
     k = r.get("kind", "unclassified")
-    if k not in ("trunk", "primary", "secondary", "tertiary", "unclassified"):
+    if k not in ("trunk", "primary", "secondary", "tertiary"):
         continue
-    major = k in ("trunk", "primary", "secondary", "tertiary")
-    roads.append({"k": 1 if major else 0, "p": simplify_pts(r["pts"], 35.0 if major else 55.0)})
+    major = k in ("trunk", "primary", "secondary")
+    roads.append({"k": 1 if major else 0, "p": simplify_pts(r["pts"], 65.0 if major else 95.0)})
 
 landmarks = [
     # La Grave - Col du Galibier - Col du Lautaret
@@ -83,6 +83,14 @@ landmarks = [
     {"n": "1800 🚁×2 🛵",      "x": 138,   "z": -478,  "k": "moto"},
     {"n": "Snowpark PSV",      "x": -1311, "z": -1644, "k": "park"},
     {"n": "La Pendine 2749m",  "x": -1911, "z": -2125, "k": "summit"},
+    # Guillestre - Risoul - Les Orres - Embrun - Lac de Serre-Poncon!
+    {"n": "Guillestre 1009m",  "x": 13423, "z": -18003, "k": "town"},
+    {"n": "Risoul 1850",       "x": 12081, "z": -22115, "k": "moto"},
+    {"n": "Réallon 1430m",     "x": -9080, "z": -25116, "k": "village"},
+    {"n": "Embrun ✈️ 862m",    "x": 520,   "z": -29820, "k": "town"},
+    {"n": "🌊 Serre-Ponçon 780m", "x": -6001, "z": -32673, "k": "park"},
+    {"n": "Les Orres 1650",    "x": 5922,  "z": -36229, "k": "moto"},
+    {"n": "Barrage 780m",      "x": -16660,"z": -39007, "k": "town"},
 ]
 
 payload = {

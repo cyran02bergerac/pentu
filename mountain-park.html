@@ -99,6 +99,86 @@
     .mode-pill.gondola { background: #facc15; color: #422006; }
     .mode-pill.snowmobile { background: #f97316; color: #fff; }
     .mode-pill.heli { background: #ef4444; color: #fff; }
+    .mode-pill.hoverboard { background: linear-gradient(135deg, #06b6d4, #a855f7); color: #fff; box-shadow: 0 0 12px rgba(6, 182, 212, 0.7); }
+
+    /* Radial Sport Wheel Overlay (Steep-style Ski / Hoverboard 2000 km/h / Foot!) */
+    #sport-wheel-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(6, 15, 32, 0.56), rgba(4, 9, 20, 0.80));
+      backdrop-filter: blur(6px);
+      z-index: 65;
+    }
+    #sport-wheel-overlay.open { display: flex; }
+    .sport-wheel {
+      position: relative;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.92) 32%, rgba(8, 20, 40, 0.78) 68%, rgba(6, 182, 212, 0.22) 100%);
+      border: 2px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 50px rgba(6, 182, 212, 0.35), inset 0 0 36px rgba(15, 23, 42, 0.9);
+      animation: wheelPop 0.16s ease-out;
+    }
+    @keyframes wheelPop {
+      from { transform: scale(0.84); opacity: 0; }
+      to   { transform: scale(1.0); opacity: 1; }
+    }
+    .sport-wheel-hub {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(10, 18, 34, 0.96);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+    }
+    .sport-wheel-hub strong { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: #38bdf8; }
+    .sport-wheel-hub span { font-size: 10px; opacity: 0.7; margin-top: 3px; }
+    .sport-slot {
+      position: absolute;
+      width: 132px;
+      padding: 12px 10px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      text-align: center;
+      transition: transform 0.14s, background 0.14s, border-color 0.14s, box-shadow 0.14s;
+    }
+    .sport-slot:hover, .sport-slot.active {
+      transform: translate(-50%, -50%) scale(1.09);
+      border-color: #38bdf8;
+      background: rgba(14, 116, 144, 0.42);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.55);
+    }
+    .sport-slot.overboard:hover, .sport-slot.overboard.active {
+      border-color: #c084fc;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.45), rgba(168, 85, 247, 0.45));
+      box-shadow: 0 0 28px rgba(168, 85, 247, 0.65);
+    }
+    .sport-slot .sp-ico { font-size: 26px; line-height: 1; }
+    .sport-slot .sp-name { font-size: 13px; font-weight: 900; letter-spacing: 0.5px; }
+    .sport-slot .sp-sub { font-size: 10px; opacity: 0.82; }
+    .sport-slot[data-sport="ski"]        { left: 22%; top: 28%; transform: translate(-50%, -50%); }
+    .sport-slot[data-sport="hoverboard"] { left: 78%; top: 28%; transform: translate(-50%, -50%); }
+    .sport-slot[data-sport="foot"]       { left: 50%; top: 82%; transform: translate(-50%, -50%); }
 
     /* Combat, Crosshair, Sniper Scope & Damage Flash */
     #damage-flash {
@@ -759,6 +839,31 @@
     <div class="scope-dot"></div>
   </div>
   <div id="heli-hud">🚁 HÉLICO 320 KM/H · [Espace] Monter · [Ctrl / E] Descendre · [Z/S/Q/D] Voler · [Shift] Boost · [F] Sauter en ski</div>
+
+  <!-- Steep-Style Radial Sport Wheel (Ski / Overboard 2000 km/h / À pied) -->
+  <div id="sport-wheel-overlay">
+    <div class="sport-wheel">
+      <div class="sport-wheel-hub">
+        <strong>Roue des Sports</strong>
+        <span>Clic ou 1 / 2 / 3<br/>[X] Fermer</span>
+      </div>
+      <button class="sport-slot" data-sport="ski">
+        <span class="sp-ico">🎿</span>
+        <span class="sp-name">1 · SKI ALPIN</span>
+        <span class="sp-sub">Carve · Tricks · Rails</span>
+      </button>
+      <button class="sport-slot overboard" data-sport="hoverboard">
+        <span class="sp-ico">🛸</span>
+        <span class="sp-name">2 · OVERBOARD</span>
+        <span class="sp-sub">⚡ 2 000 KM/H · Eau &amp; Neige</span>
+      </button>
+      <button class="sport-slot" data-sport="foot">
+        <span class="sp-ico">🚶</span>
+        <span class="sp-name">3 · À PIED</span>
+        <span class="sp-sub">Exploration · Armes</span>
+      </button>
+    </div>
+  </div>
   <div id="weapon-hud">
     <div>
       <div style="font-size:10px;opacity:0.65;letter-spacing:1px;text-transform:uppercase;">Santé (Tir allié ON)</div>
@@ -817,7 +922,7 @@
       <button class="hud-btn" id="btn-places" title="Choisir un lieu (1–7)">📍 Lieux ▾</button>
       <button class="hud-btn" id="btn-phone" title="Touche P">📱 Plan (P)</button>
       <button class="hud-btn" id="btn-multi">👥 Multi (1/6)</button>
-      <button class="hud-btn" id="btn-mode">Mode : À pied (X)</button>
+      <button class="hud-btn" id="btn-mode" title="Ouvrir la Roue des Sports (X)">🎡 Sports : À pied (X)</button>
       <button class="hud-btn" id="btn-cam">Cam : Chase (C)</button>
       <button class="hud-btn" id="btn-audio">Son : ON (M)</button>
       <button class="hud-btn" id="btn-tune">⚙ Physique (Tab)</button>
@@ -846,6 +951,11 @@
       <button class="place-item" data-spawn="11"><span>12 · Col du Lautaret (Motos)</span><small>2058 m</small></button>
       <button class="place-item" data-spawn="12"><span>13 · Col du Galibier</span><small>2642 m</small></button>
       <button class="place-item" data-spawn="13"><span>14 · La Grave · La Meije</span><small>1480 m</small></button>
+      <div style="font-size:9.5px;letter-spacing:1px;text-transform:uppercase;opacity:0.6;font-weight:800;margin-top:5px;">Risoul · Les Orres · Lac Serre-Ponçon</div>
+      <button class="place-item" data-spawn="14"><span>15 · Risoul 1850 · Forêt Blanche</span><small>1858 m</small></button>
+      <button class="place-item" data-spawn="15"><span>16 · Les Orres 1650</span><small>1545 m</small></button>
+      <button class="place-item" data-spawn="16"><span>17 · Embrun · Lac &amp; ✈️ Altiport</span><small>800 m</small></button>
+      <button class="place-item" data-spawn="17"><span>18 · 🌊 Lac Serre-Ponçon · Savines</span><small>780 m</small></button>
     </div>
 
     <!-- Peer-to-Peer Multiplayer Panel (Max 6 players, URL + QR Code) -->
@@ -1223,6 +1333,8 @@
             || (name === 'Helipad_1800_Deck')
             || (name === 'Altiport_Vallouise_Deck')
             || (name === 'Altiport_Briancon_Deck')
+            || (name === 'Altiport_SerrePoncon_Deck')
+            || (name === 'Chunk_Lake_Water')
             || (name.startsWith('Kicker_') && !name.includes('_Lip') && !name.includes('_Flag') && !name.includes('_Pole'));
           if (!isTerrain) return;
 
@@ -1381,7 +1493,7 @@
         if (!worldManifest) return;
         let loaded = 0;
         chunkMap.forEach(ch => { if (ch.status === 'loaded') loaded++; });
-        document.getElementById('map-source').textContent = `Grand Écrins 1:1 · PSV · Serre Che · Galibier · La Grave (31×32 km · ${loaded}/${worldManifest.chunks.length} chunks)`;
+        document.getElementById('map-source').textContent = `Grand Écrins → Lac de Serre-Ponçon 1:1 (33×69 km · ${loaded}/${worldManifest.chunks.length} chunks)`;
       }
 
       function updateChunkStreaming(force = false) {
@@ -1392,57 +1504,68 @@
         if (!force && curKey === lastStreamChunkKey) return;
         lastStreamChunkKey = curKey;
 
-        // Load 3x3 chunk neighborhood around player (15x17 km visible!)
+        // Build target set: 3x3 around player + 2-chunk lookahead when flying/hoverboarding fast (>180 km/h)!
+        const targets = [];
         for (let dz = -1; dz <= 1; dz++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            const cx = pcx + dx, cz = pcz + dz;
-            if (cx < 0 || cx >= CHUNK_COLS || cz < 0 || cz >= CHUNK_ROWS) continue;
-            const key = `${cx}_${cz}`;
-            if (chunkMap.has(key)) continue;
-            const cMeta = worldManifest.chunks.find(c => c.cx === cx && c.cz === cz);
-            if (!cMeta) continue;
-            const entry = { meta: cMeta, status: 'loading', group: null, tris: null, grid: null };
-            chunkMap.set(key, entry);
+          for (let dx = -1; dx <= 1; dx++) targets.push([pcx + dx, pcz + dz]);
+        }
+        const hSpd = Math.hypot(player.vel.x, player.vel.z);
+        if (hSpd > 50) {
+          const lx = Math.round((player.vel.x / hSpd) * 2);
+          const lz = Math.round((player.vel.z / hSpd) * 2);
+          targets.push([pcx + lx, pcz + lz]);
+          targets.push([pcx + Math.sign(lx) * 2, pcz]);
+          targets.push([pcx, pcz + Math.sign(lz) * 2]);
+        }
 
-            loader.load(
-              cMeta.file,
-              (gltf) => {
-                if (!chunkMap.has(key)) { disposeChunkGroup(gltf.scene); return; }
-                gltf.scene.traverse(obj => {
-                  if (obj.isMesh) {
-                    const nm = obj.name || '';
-                    if (nm === 'Chunk_Terrain' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm === 'Altiport_Vallouise_Deck' || nm === 'Altiport_Briancon_Deck' || nm.startsWith('Kicker_')) {
-                      obj.receiveShadow = true;
-                    } else if (nm === 'Chunk_Roads_Lines' || nm === 'Helipad_1800_Markings' || nm.endsWith('_Lines')) {
-                      obj.castShadow = false; obj.receiveShadow = false;
-                    } else {
-                      obj.castShadow = true; obj.receiveShadow = true;
-                    }
+        for (let ti = 0; ti < targets.length; ti++) {
+          const cx = targets[ti][0], cz = targets[ti][1];
+          if (cx < 0 || cx >= CHUNK_COLS || cz < 0 || cz >= CHUNK_ROWS) continue;
+          const key = `${cx}_${cz}`;
+          if (chunkMap.has(key)) continue;
+          const cMeta = worldManifest.chunks.find(c => c.cx === cx && c.cz === cz);
+          if (!cMeta) continue;
+          const entry = { meta: cMeta, status: 'loading', group: null, tris: null, grid: null };
+          chunkMap.set(key, entry);
+
+          loader.load(
+            cMeta.file,
+            (gltf) => {
+              if (!chunkMap.has(key)) { disposeChunkGroup(gltf.scene); return; }
+              gltf.scene.traverse(obj => {
+                if (obj.isMesh) {
+                  const nm = obj.name || '';
+                  if (nm === 'Chunk_Terrain' || nm === 'Chunk_Lake_Water' || nm === 'Chunk_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm === 'Altiport_Vallouise_Deck' || nm === 'Altiport_Briancon_Deck' || nm === 'Altiport_SerrePoncon_Deck' || nm.startsWith('Kicker_')) {
+                    obj.receiveShadow = true;
+                  } else if (nm === 'Chunk_Roads_Lines' || nm === 'Helipad_1800_Markings' || nm.endsWith('_Lines')) {
+                    obj.castShadow = false; obj.receiveShadow = false;
+                  } else {
+                    obj.castShadow = true; obj.receiveShadow = true;
                   }
-                });
-                const colData = buildChunkColliderData(gltf.scene);
-                entry.group = gltf.scene;
-                entry.tris = colData.tris;
-                entry.grid = colData.grid;
-                entry.status = 'loaded';
-                scene.add(gltf.scene);
-                useBlenderCollider = true;
-                resnapEntitiesInBounds(cMeta.xMin, cMeta.xMax, cMeta.zMin, cMeta.zMax);
-                updateChunkStatusText();
-
-                // Start the game loop immediately once the player's starting chunk arrives!
-                if (!streamStartedLoop && key === curKey) {
-                  streamStartedLoop = true;
-                  startLoop();
                 }
-              },
-              undefined,
-              (err) => {
-                console.warn('Chunk load failed:', cMeta.file, err);
-                chunkMap.delete(key);
+              });
+              const colData = buildChunkColliderData(gltf.scene);
+              entry.group = gltf.scene;
+              entry.tris = colData.tris;
+              entry.grid = colData.grid;
+              entry.status = 'loaded';
+              scene.add(gltf.scene);
+              useBlenderCollider = true;
+              resnapEntitiesInBounds(cMeta.xMin, cMeta.xMax, cMeta.zMin, cMeta.zMax);
+              updateChunkStatusText();
+
+              // Start the game loop immediately once the player's starting chunk arrives!
+              if (!streamStartedLoop && key === curKey) {
+                streamStartedLoop = true;
+                startLoop();
               }
-            );
-          }
+            },
+            undefined,
+            (err) => {
+              console.warn('Chunk load failed:', cMeta.file, err);
+              chunkMap.delete(key);
+            }
+          );
         }
 
         // Unload distant chunks (>= 3 chunks away) to keep browser RAM light!
@@ -1474,6 +1597,17 @@
       function getZoneName(x, z, alt) {
         if (Math.hypot(x - 1352, z - 548) < 24) return '⛪ Église · Puy-Saint-Vincent';
         if (Math.hypot(x - 162, z - (-485)) < 26) return '🚁 Héliport · Station 1800';
+        // Lac de Serre-Poncon, Embrun, Risoul, Les Orres & Durance
+        if (z < -27400 && alt <= 786) return '🌊 Lac de Serre-Ponçon (780 m)';
+        if (Math.hypot(x - (-6001), z - (-32673)) < 2200) return '🌊 Savines-le-Lac · Serre-Ponçon';
+        if (Math.hypot(x - (-16660), z - (-39007)) < 2400) return '🌊 Barrage de Serre-Ponçon';
+        if (Math.hypot(x - 520, z - (-29820)) < 2100) return 'Embrun · Plan d\'Eau & Altiport';
+        if (Math.hypot(x - 5922, z - (-36229)) < 2400) return 'Les Orres · Domaine Skiable';
+        if (Math.hypot(x - 12081, z - (-22115)) < 2400) return 'Risoul 1850 · La Forêt Blanche';
+        if (Math.hypot(x - (-9080), z - (-25116)) < 2000) return 'Réallon · Vue Serre-Ponçon';
+        if (Math.hypot(x - 13423, z - (-18003)) < 2200) return 'Guillestre · Vallée de la Durance';
+        if (z < -27000) return 'Lac de Serre-Ponçon · Embrunais';
+        if (z < -10000) return 'Vallée de la Durance';
         // Lautaret, Galibier & La Grave - La Meije
         if (Math.hypot(x - (-5672), z - 26917) < 950) return 'Col du Galibier (2642 m)';
         if (Math.hypot(x - (-5913), z - 23697) < 950) return 'Col du Lautaret (2058 m)';
@@ -1881,9 +2015,12 @@
           { x: 8512,  z: 12346, yaw: -2.15, color: 0x2563eb }, // Chantemerle (Blue)
           { x: 6682,   z: 13468, yaw: -2.95, color: 0xf59e0b }, // Villeneuve (Gold)
           { x: 2328,   z: 16586, yaw: -2.85, color: 0x22c55e }, // Le Monetier (Green)
-          { x: -5905,  z: 23704, yaw: 0.12,  color: 0xdc2626 }, // Col du Lautaret (Red -> Galibier!)
-          { x: -5666,  z: 26910, yaw: 3.05,  color: 0x2563eb }, // Col du Galibier (Blue)
-          { x: -13932, z: 24720, yaw: -2.45, color: 0x22c55e }, // La Grave (Green)
+          { x: -5905,  z: 23704,  yaw: 0.12,  color: 0xdc2626 }, // Col du Lautaret (Red -> Galibier!)
+          { x: -5666,  z: 26910,  yaw: 3.05,  color: 0x2563eb }, // Col du Galibier (Blue)
+          { x: -13932, z: 24720,  yaw: -2.45, color: 0x22c55e }, // La Grave (Green)
+          { x: 12070,  z: -22120, yaw: -1.45, color: 0xf59e0b }, // Risoul 1850 (Gold)
+          { x: 505,    z: -29855, yaw: 0.35,  color: 0x2563eb }, // Embrun Lac (Blue)
+          { x: -5880,  z: -32775, yaw: -2.15, color: 0xdc2626 }, // Savines-le-Lac / Pont Serre-Poncon (Red!)
         ];
         bikeConfigs.forEach((cfg) => {
           const built = buildRoadBikeMesh(cfg.color);
@@ -2713,7 +2850,54 @@
         handSniper.visible = false;
         armR.add(handSniper);
 
-        return { skiGroup, backSkis, upperGroup, legL, legR, armL, armR, poleL, poleR, jacketMat, handPistol, handSniper };
+        // Futuristic Antigravity Hoverboard (Overboard · 2000 km/h!) attached to skierRig
+        function buildHoverboardMesh() {
+          const hg = new THREE.Group();
+          const deckMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.22, metalness: 0.85 });
+          const glowMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x06b6d4, emissiveIntensity: 2.4, roughness: 0.15 });
+          const plasmaMat = new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 3.0, transparent: true, opacity: 0.88 });
+
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 1.56), deckMat);
+          deck.position.set(0, 0.06, 0);
+          deck.castShadow = true;
+          hg.add(deck);
+
+          const nose = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 6), deckMat);
+          nose.rotation.x = Math.PI / 2;
+          nose.scale.set(1.0, 1.0, 0.26);
+          nose.position.set(0, 0.07, 0.96);
+          hg.add(nose);
+
+          // Glowing cyan neon edge rails
+          [-0.24, 0.24].forEach(ex => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.055, 1.48), glowMat);
+            rail.position.set(ex, 0.06, 0.02);
+            hg.add(rail);
+          });
+
+          // Dual repulsor hover rings underneath
+          [-0.45, 0.45].forEach(rz => {
+            const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.05, 12), glowMat);
+            ring.position.set(0, 0.01, rz);
+            hg.add(ring);
+          });
+
+          // Twin rear plasma thrusters (stretch dynamically up to 2000 km/h!)
+          const thrusters = new THREE.Group();
+          [-0.13, 0.13].forEach(tx => {
+            const jet = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.95, 8), plasmaMat);
+            jet.rotation.x = -Math.PI / 2;
+            jet.position.set(tx, 0.06, -1.25);
+            thrusters.add(jet);
+          });
+          hg.add(thrusters);
+          hg.visible = false;
+          return { group: hg, thrusters, glowMat, plasmaMat };
+        }
+        const hoverboard = buildHoverboardMesh();
+        skierRig.add(hoverboard.group);
+
+        return { skiGroup, backSkis, hoverboard, upperGroup, legL, legR, armL, armR, poleL, poleR, jacketMat, handPistol, handSniper };
       }
       const parts = buildSkier();
 
@@ -2953,8 +3137,12 @@
         grindGain.gain.setTargetAtTime(state === 'grind' ? 0.075 : 0, t, 0.03);
         if (state === 'grind') grindOsc.frequency.setTargetAtTime(170 + speed * 4, t, 0.04);
 
-        const isMoto = (state === 'snowmobile' || state === 'bike' || state === '4x4' || state === 'heli' || state === 'plane');
-        if (state === 'heli') {
+        const isMoto = (state === 'snowmobile' || state === 'bike' || state === '4x4' || state === 'heli' || state === 'plane' || state === 'hoverboard');
+        if (state === 'hoverboard') {
+          // Futuristic magnetic repulsor + hypersonic plasma turbine hum up to 2000 km/h!
+          engineGain.gain.setTargetAtTime(0.055 + clamp(speed / 550, 0, 0.095) + Math.abs(throttle) * 0.03, t, 0.03);
+          engineOsc.frequency.setTargetAtTime(95 + speed * 1.45 + Math.abs(throttle) * 65, t, 0.03);
+        } else if (state === 'heli') {
           const chop = 0.055 + Math.abs(Math.sin(t * 26.0)) * 0.055 + Math.abs(throttle) * 0.03;
           engineGain.gain.setTargetAtTime(chop, t, 0.02);
           engineOsc.frequency.setTargetAtTime(36 + speed * 0.45 + Math.abs(throttle) * 16, t, 0.04);
@@ -2994,14 +3182,22 @@
           jumpBufferTimer = 0.16;
         }
         if (code === 'KeyF' && !keys[code]) handleInteract();
-        if (code === 'KeyX' && !keys[code]) toggleSkiFootMode();
+        if (code === 'KeyX' && !keys[code]) toggleSportWheel();
         if ((code === 'Backspace' || code === 'Delete') && !keys[code]) dropEquippedWeapon();
         if (code === 'KeyT' && !keys[code]) startReloadWeapon();
         if (code === 'KeyV' && !keys[code]) toggleAimScope();
         if (code === 'KeyB' && !keys[code]) toggleHeliStandSit();
         if (code === 'KeyN' && !keys[code]) cycleHeliSeat();
-        if (code === 'Escape' && player.isAiming) setAimScope(false);
+        if (code === 'Escape') {
+          if (sportWheelOpen) closeSportWheel();
+          else if (player.isAiming) setAimScope(false);
+        }
         if (code === 'KeyR' && !keys[code]) respawnAt(currentSpawnIndex);
+        if (sportWheelOpen && !keys[code]) {
+          if (code === 'Digit1') { selectSport('ski'); keys[code] = true; return; }
+          if (code === 'Digit2') { selectSport('hoverboard'); keys[code] = true; return; }
+          if (code === 'Digit3') { selectSport('foot'); keys[code] = true; return; }
+        }
         if (code === 'Digit1' && !keys[code]) respawnAt(0);
         if (code === 'Digit2' && !keys[code]) respawnAt(1);
         if (code === 'Digit3' && !keys[code]) respawnAt(2);
@@ -3046,7 +3242,7 @@
       });
       window.addEventListener('mousedown', (e) => {
         // Ignore clicks inside UI buttons or open dropdown panels!
-        if (e.target && e.target.closest && e.target.closest('button, input, #multi-panel, #tuning-panel, #places-panel, #phone-shell')) return;
+        if (e.target && e.target.closest && e.target.closest('button, input, #multi-panel, #tuning-panel, #places-panel, #phone-shell, #sport-wheel-overlay')) return;
         ensureAudio();
         if (e.button === 2) {
           if (player.weapon) {
@@ -3502,6 +3698,8 @@
           elHeliHud.textContent = `🚁 CABINE HÉLICO · ${seatTxt} · [Z/Q/S/D] Bouger · [Clic G/D] Viser/Tirer · [B] S'asseoir/Lever · [N] Place (1–6) · [F] Sauter`;
         } else if (player.mode === 'plane') {
           elHeliHud.textContent = '✈️ AVION TBM 960 (600 km/h) · [Z] Plein Gaz · [S] Frein · [Espace] Cabrer/Monter · [Ctrl/E] Piquer/Descendre · [Q/D] Virage · [Shift] Turbo · [F] Sauter en ski';
+        } else if (player.mode === 'hoverboard') {
+          elHeliHud.textContent = '🛸 OVERBOARD (2 000 KM/H !) · [Z] Accélérer · [Shift] HYPER-TURBO 2000 km/h · [S] Aérofrein · [Q/D] Carve · [Espace] Super Saut · [X] Roue des Sports';
         }
       }
 
@@ -3589,8 +3787,9 @@
         const isBike = (player.mode === 'snowmobile' && player.moto && player.moto.kind === 'bike');
         const isSuv  = (player.mode === 'snowmobile' && player.moto && player.moto.kind === '4x4');
         const map = {
-          foot:       { pill: 'À PIED',    cls: 'mode-pill foot',       btn: 'Mode : À pied (X)' },
-          ski:        { pill: 'SKI',       cls: 'mode-pill',            btn: 'Mode : Ski (X)' },
+          foot:       { pill: 'À PIED',    cls: 'mode-pill foot',       btn: '🎡 Sports : À pied (X)' },
+          ski:        { pill: 'SKI',       cls: 'mode-pill',            btn: '🎡 Sports : Ski (X)' },
+          hoverboard: { pill: 'OVERBOARD', cls: 'mode-pill hoverboard', btn: '🎡 Sports : Overboard (X)' },
           gondola:    { pill: 'ŒUFS',      cls: 'mode-pill gondola',    btn: 'Dans les Œufs (F)' },
           heli:       { pill: 'HÉLICO',    cls: 'mode-pill heli',       btn: 'Hélico 320 (F)' },
           heli_cabin: { pill: 'CABINE HÉLI', cls: 'mode-pill heli',     btn: 'Cabine Hélico (F)' },
@@ -3607,9 +3806,10 @@
         elModePill.className = m.cls;
         elBtnMode.textContent = m.btn;
         elGondolaHud.classList.toggle('visible', player.mode === 'gondola');
-        elHeliHud.classList.toggle('visible', player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane');
-        if (player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane') updateHeliHudText();
+        elHeliHud.classList.toggle('visible', player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane' || player.mode === 'hoverboard');
+        if (player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane' || player.mode === 'hoverboard') updateHeliHudText();
         if (player.mode === 'gondola' || player.mode === 'heli' || player.mode === 'plane') setAimScope(false);
+        document.querySelectorAll('.sport-slot').forEach(b => b.classList.toggle('active', b.dataset.sport === player.mode));
         updateWeaponUI();
       }
 
@@ -3623,23 +3823,66 @@
         elTrickPts.classList.remove('active');
       }
 
-      function toggleSkiFootMode() {
+      // ---- STEEP-STYLE RADIAL SPORT WHEEL (SKI / OVERBOARD 2000 KM/H / À PIED) ----
+      const elSportWheel = document.getElementById('sport-wheel-overlay');
+      let sportWheelOpen = false;
+
+      function openSportWheel() {
+        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane' || player.mode === 'passenger') {
+          showToast('Descends d\'abord du véhicule avec [F] pour ouvrir la Roue des Sports', 'info');
+          return;
+        }
+        if (player.state === 'crash') return;
+        sportWheelOpen = true;
+        elSportWheel.classList.add('open');
+        document.querySelectorAll('.sport-slot').forEach(b => b.classList.toggle('active', b.dataset.sport === player.mode));
+        playOneShot('click');
+      }
+      function closeSportWheel() {
+        sportWheelOpen = false;
+        elSportWheel.classList.remove('open');
+      }
+      function toggleSportWheel() {
+        if (sportWheelOpen) closeSportWheel();
+        else openSportWheel();
+      }
+      function selectSport(sport) {
+        closeSportWheel();
         if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'heli_cabin' || player.mode === 'plane' || player.mode === 'passenger') return;
         if (player.state === 'crash') return;
-        if (player.mode === 'ski') {
-          player.mode = 'foot';
+        player.mode = sport;
+        player.airPitch = 0; player.airRoll = 0;
+        if (sport === 'foot') {
           player.state = 'ground';
-          player.vel.multiplyScalar(0.25);
-          player.airPitch = 0; player.airRoll = 0;
+          player.vel.multiplyScalar(0.15);
           resetTrickState();
-          showToast('Skis déchaussés — Mode À Pied', 'info');
-        } else {
-          player.mode = 'ski';
+          showToast('🚶 Mode À Pied', 'info');
+        } else if (sport === 'ski') {
+          if (player.vel.length() > 65) player.vel.setLength(45);
+          showToast('🎿 Ski Alpin — Bonne glisse !', 'good');
+        } else if (sport === 'hoverboard') {
           player.state = 'ground';
-          showToast('Skis chaussés — Bonne glisse !', 'good');
+          const sy = getSurfaceHeight(player.pos.x, player.pos.z);
+          if (player.pos.y < sy + 0.85) player.pos.y = sy + 0.85;
+          burstParticles(player.pos, 26, 7.0, true);
+          showToast('🛸 OVERBOARD ACTIVÉ ! Maintiens [Z] + [Shift] pour 2 000 km/h !', 'epic');
         }
         playOneShot('click');
         updateModeUI();
+      }
+      document.querySelectorAll('.sport-slot').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectSport(btn.dataset.sport);
+          btn.blur();
+        });
+      });
+      elSportWheel.addEventListener('click', (e) => {
+        if (e.target === elSportWheel) closeSportWheel();
+      });
+
+      function toggleSkiFootMode() {
+        toggleSportWheel();
       }
 
       // ============================================================
@@ -4444,6 +4687,112 @@
         updateAudio(player.vel.length(), 0, 'heli', Math.max(Math.abs(fwdInput), Math.abs(climbInput)));
       }
 
+      // ---- MODE B5: HYPERSONIC ANTIGRAVITY HOVERBOARD / OVERBOARD (UP TO 2 000 KM/H = 555.6 M/S!) ----
+      function stepHoverboard(dt, inp) {
+        const hoverH = 0.88 + Math.sin(performance.now() * 0.007) * 0.09;
+        const maxSpd = inp.shift ? 555.56 : 250.0; // 2000 km/h HYPER-TURBO / 900 km/h Cruise!
+        const throttle = (inp.tuck ? 1 : 0) - (inp.brake ? 1 : 0);
+
+        const hSpd = Math.hypot(player.vel.x, player.vel.z);
+        const turnRate = clamp(2.85 - (hSpd / 555.56) * 1.45, 1.35, 2.85);
+        player.yaw += inp.steer * turnRate * dt;
+        player.carveLean = THREE.MathUtils.lerp(player.carveLean, -inp.steer * clamp(0.45 + hSpd * 0.0025, 0.45, 0.85), Math.min(1, dt * 8));
+
+        const dirX = Math.sin(player.yaw), dirZ = Math.cos(player.yaw);
+        let fwdSpd = player.vel.x * dirX + player.vel.z * dirZ;
+
+        if (throttle > 0) {
+          const accel = inp.shift ? (115.0 + fwdSpd * 0.45) : (72.0 + fwdSpd * 0.18);
+          fwdSpd = Math.min(maxSpd, fwdSpd + accel * dt);
+        } else if (throttle < 0) {
+          if (fwdSpd > 6) {
+            fwdSpd = Math.max(0, fwdSpd - (145.0 + fwdSpd * 0.85) * dt);
+          } else {
+            fwdSpd = Math.max(-28.0, fwdSpd - 32.0 * dt);
+          }
+        } else {
+          // Low-friction magnetic glide!
+          fwdSpd *= Math.exp(-0.22 * dt);
+        }
+
+        // Crisp magnetic rail-like directional alignment (no uncontrollable skidding at 2000 km/h!)
+        const align = Math.min(1, dt * 9.5);
+        player.vel.x = THREE.MathUtils.lerp(player.vel.x, dirX * fwdSpd, align);
+        player.vel.z = THREE.MathUtils.lerp(player.vel.z, dirZ * fwdSpd, align);
+
+        if (player.takeoffGrace > 0) player.takeoffGrace = Math.max(0, player.takeoffGrace - dt);
+
+        // Antigravity Super-Jump!
+        if (player.state === 'ground' && jumpBufferTimer > 0) {
+          jumpBufferTimer = 0;
+          player.state = 'air';
+          player.airTime = 0;
+          player.takeoffGrace = 0.22;
+          player.vel.y = Math.max(player.vel.y, 16.5 + clamp(fwdSpd * 0.045, 0, 18.0));
+          playOneShot('pop');
+          burstParticles(player.pos, 22, 8.0, true);
+        }
+
+        // Advance X/Z safely within 33x69 km Grand Ecrins -> Serre-Poncon bounds
+        player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 60, X_MAX - 60);
+        player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 60, Z_MAX - 60);
+
+        // Surface height includes Lake Serre-Poncon water surface (780 m -> Y = -270 m)!
+        let sy = getSurfaceHeight(player.pos.x, player.pos.z);
+        if (player.pos.z < -27400 && sy < -270.0) sy = -269.85;
+        const targetY = sy + hoverH;
+
+        if (player.state === 'air') {
+          player.airTime += dt;
+          player.vel.y -= 14.5 * dt; // Slightly low-G heroic alpine hoverboard airtime!
+          player.pos.y += player.vel.y * dt;
+          player.airPitch += inp.pitch * 3.2 * dt;
+          if (player.takeoffGrace <= 0 && player.pos.y <= targetY) {
+            player.pos.y = targetY;
+            player.vel.y = 0;
+            player.state = 'ground';
+            player.airPitch = 0;
+            player.airRoll = 0;
+            burstParticles(player.pos, 18, 6.5, true);
+          }
+        } else {
+          // Smooth magnetic terrain-hugging cushion (follows slopes & crests smoothly even at 2000 km/h!)
+          const dy = targetY - player.pos.y;
+          if (dy < -5.5 && fwdSpd > 40) {
+            // Launching off a massive alpine cliff/crest!
+            player.state = 'air';
+            player.airTime = 0;
+            player.takeoffGrace = 0.14;
+            player.vel.y = Math.max(player.vel.y, 6.0);
+          } else {
+            player.pos.y = THREE.MathUtils.lerp(player.pos.y, targetY, Math.min(1, dt * 18.0));
+            if (player.pos.y < sy + 0.35) player.pos.y = sy + 0.35;
+            player.vel.y = 0;
+          }
+        }
+
+        // Plasma & water spray trail!
+        if (fwdSpd > 8 && Math.random() < clamp(fwdSpd / 85, 0.25, 1.0)) {
+          const isTurbo = inp.shift && fwdSpd > 120;
+          const overLake = (player.pos.z < -27400 && (ALT_BASE + sy) <= 786);
+          spawnParticle(
+            player.pos.x - dirX * 1.1 + (Math.random() - 0.5) * 0.4,
+            player.pos.y - 0.25,
+            player.pos.z - dirZ * 1.1 + (Math.random() - 0.5) * 0.4,
+            -dirX * (8 + Math.random() * 6),
+            overLake ? (2.5 + Math.random() * 4.5) : (0.5 + Math.random() * 1.8),
+            -dirZ * (8 + Math.random() * 6),
+            0.22 + Math.random() * 0.22,
+            isTurbo ? 0.78 : (overLake ? 0.18 : 0.08),
+            isTurbo ? 0.25 : (overLake ? 0.85 : 0.90),
+            1.0
+          );
+        }
+
+        player.gForce = THREE.MathUtils.lerp(player.gForce, 1.0 + Math.abs(inp.steer) * clamp(fwdSpd / 160, 0, 3.8), dt * 6);
+        updateAudio(Math.abs(fwdSpd), 0, 'hoverboard', throttle);
+      }
+
       // ---- MODE B4: ALPINE TURBOPROP SPORT PLANE (DAHER TBM 960 · UP TO 600 KM/H / 324 KT!) ----
       function stepPlane(dt, inp) {
         const pl = player.plane;
@@ -5175,12 +5524,14 @@
           }
         });
 
-        // Show/hide skis on feet vs strapped to backpack & equipped hand weapon!
+        // Show/hide skis on feet vs strapped to backpack, futuristic Overboard & equipped hand weapon!
         const isSki = (player.mode === 'ski');
+        const isHover = (player.mode === 'hoverboard');
         parts.skiGroup.visible = isSki;
+        parts.hoverboard.group.visible = isHover;
         parts.poleL.visible = isSki;
         parts.poleR.visible = isSki && !player.weapon;
-        parts.backSkis.visible = !isSki;
+        parts.backSkis.visible = !isSki && !isHover;
         parts.handPistol.visible = (player.weapon === 'pistol');
         parts.handSniper.visible = (player.weapon === 'sniper');
 
@@ -5271,7 +5622,33 @@
           skierRoot.visible = (camMode !== 2) && !(player.isAiming && player.weapon === 'sniper');
           skierRoot.position.copy(player.pos);
 
-          if (player.mode === 'foot') {
+          if (player.mode === 'hoverboard') {
+            // Futuristic surfing stance on the 2000 km/h Overboard!
+            const hSpd = Math.hypot(player.vel.x, player.vel.z);
+            const turboRatio = clamp((hSpd - 80) / 475, 0, 1);
+            if (player.state === 'ground') {
+              getSurfaceNormal(player.pos.x, player.pos.z, _normal);
+              _slopeQuat.setFromUnitVectors(_upVec, _normal);
+              _yawQuat.setFromAxisAngle(_upVec, player.yaw);
+              _targetQuat.multiplyQuaternions(_slopeQuat, _yawQuat);
+              skierRoot.quaternion.slerp(_targetQuat, Math.min(1, dt * 16));
+              skierBody.rotation.set(-clamp(hSpd * 0.0005, 0, 0.22), 0, player.carveLean);
+            } else {
+              _trickEuler.set(player.airPitch, player.yaw, player.carveLean * 0.7, 'YXZ');
+              _targetQuat.setFromEuler(_trickEuler);
+              skierRoot.quaternion.slerp(_targetQuat, Math.min(1, dt * 16));
+              skierBody.rotation.set(0, 0, 0);
+            }
+            parts.upperGroup.position.y = 0.66;
+            parts.upperGroup.rotation.set(0.18 + turboRatio * 0.28, 0.65, 0);
+            parts.legL.rotation.x = -0.18; parts.legR.rotation.x = 0.18;
+            parts.legL.scale.y = 0.92; parts.legR.scale.y = 0.92;
+            parts.armL.rotation.set(-0.35, 0, -0.75);
+            parts.armR.rotation.set(player.weapon ? -1.45 : -0.35, 0, 0.75);
+            // Dynamic plasma thruster plume elongation & neon shift toward magenta at 2000 km/h!
+            parts.hoverboard.thrusters.scale.set(1 + turboRatio * 0.5, 1 + turboRatio * 0.5, 0.35 + clamp(hSpd / 110, 0, 4.2));
+            parts.hoverboard.plasmaMat.emissiveIntensity = 2.0 + turboRatio * 4.0;
+          } else if (player.mode === 'foot') {
             _yawQuat.setFromAxisAngle(_upVec, player.yaw);
             skierRoot.quaternion.slerp(_yawQuat, Math.min(1, dt * 18));
             skierBody.rotation.set(0, 0, 0);
@@ -5418,17 +5795,17 @@
             if (Math.hypot(player.vel.x, player.vel.z) > 2.5) camYaw = Math.atan2(player.vel.x, player.vel.z);
           }
           const dirX = Math.sin(camYaw), dirZ = Math.cos(camYaw);
-          const baseDist = player.mode === 'foot' ? 6.5 : (player.mode === 'snowmobile' || player.mode === 'passenger') ? 9.8 : 9.0;
-          const dist = camMode === 0 ? (baseDist + clamp(speed * 0.08, 0, 4.4)) : (baseDist * 0.68 + clamp(speed * 0.05, 0, 2.5));
+          const baseDist = player.mode === 'foot' ? 6.5 : player.mode === 'hoverboard' ? 10.5 : (player.mode === 'snowmobile' || player.mode === 'passenger') ? 9.8 : 9.0;
+          const dist = camMode === 0 ? (baseDist + clamp(speed * 0.035, 0, 8.5)) : (baseDist * 0.68 + clamp(speed * 0.025, 0, 4.5));
           const height = player.mode === 'foot' ? 3.2 : (camMode === 0 ? (4.4 + (player.state === 'air' ? 0.9 : 0)) : 2.9);
 
           const desiredPos = new THREE.Vector3(player.pos.x - dirX * dist, player.pos.y + height, player.pos.z - dirZ * dist);
           const camGnd = getSurfaceHeight(desiredPos.x, desiredPos.z) + 1.3;
           if (desiredPos.y < camGnd) desiredPos.y = camGnd;
 
-          const desiredLook = new THREE.Vector3(player.pos.x + dirX * 10.5, player.pos.y + 1.5, player.pos.z + dirZ * 10.5);
-          camPosSmooth.lerp(desiredPos, Math.min(1, dt * 8.5));
-          camLookSmooth.lerp(desiredLook, Math.min(1, dt * 11));
+          const desiredLook = new THREE.Vector3(player.pos.x + dirX * (player.mode === 'hoverboard' ? 28.0 : 10.5), player.pos.y + 1.5, player.pos.z + dirZ * (player.mode === 'hoverboard' ? 28.0 : 10.5));
+          camPosSmooth.lerp(desiredPos, Math.min(1, dt * (player.mode === 'hoverboard' ? 16 : 8.5)));
+          camLookSmooth.lerp(desiredLook, Math.min(1, dt * (player.mode === 'hoverboard' ? 18 : 11)));
           camera.position.copy(camPosSmooth);
           if (camShake > 0.001) {
             camera.position.x += (Math.random() - 0.5) * camShake;
@@ -5436,12 +5813,14 @@
             camShake = Math.max(0, camShake - dt * 2.4);
           }
           camera.lookAt(camLookSmooth);
-          const targetFov = (camMode === 0 ? 63 : 68) + clamp((speed - 12) * 0.48, 0, 26);
+          const targetFov = player.mode === 'hoverboard'
+            ? (66 + clamp((speed - 15) * 0.085, 0, 38))
+            : ((camMode === 0 ? 63 : 68) + clamp((speed - 12) * 0.48, 0, 26));
           camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 5);
         }
         camera.updateProjectionMatrix();
 
-        elVignette.style.opacity = (player.mode === 'ski' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'passenger')
+        elVignette.style.opacity = (player.mode === 'ski' || player.mode === 'hoverboard' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'plane' || player.mode === 'passenger')
           ? clamp((speed - 22) / 48, 0, 0.85).toFixed(2)
           : '0';
 
@@ -5455,6 +5834,7 @@
 
         let stText = 'À PIED';
         if (player.mode === 'gondola') stText = 'TÉLÉCABINE';
+        else if (player.mode === 'hoverboard') stText = kmh >= 1235 ? `MACH ${(kmh / 1235).toFixed(2)} ⚡` : (getInputs().shift ? 'HYPER-TURBO' : 'OVERBOARD');
         else if (player.mode === 'plane') stText = `TBM 960 · ${Math.round(kmh * 0.54)} KT`;
         else if (player.mode === 'heli') stText = `HÉLICO · ${Math.round(kmh * 0.54)} KT`;
         else if (player.mode === 'heli_cabin') stText = player.heliSeat >= 0 ? `SIÈGE ${player.heliSeat + 1}/6` : 'CABINE LIBRE';
@@ -5621,6 +6001,7 @@
 
       function updateNameplate(np, name, colorCss, mode, trickText, vehKind = 'm', weapon = '') {
         const icon = mode === 'plane' ? '✈️'
+          : mode === 'hoverboard' ? '🛸'
           : (mode === 'heli' || mode === 'heli_cabin') ? '🚁'
           : mode === 'ski' ? '🎿'
           : (mode === 'snowmobile' || mode === 'passenger') ? (vehKind === 'b' ? '🏍️' : vehKind === '4' ? '🚙' : '🛵')
@@ -5744,6 +6125,16 @@
         planeBuilt.group.visible = false;
         scene.add(planeBuilt.group);
 
+        // Remote player futuristic Overboard mesh!
+        const remHover = new THREE.Group();
+        const rhDeck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 1.56), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.85 }));
+        rhDeck.position.y = 0.06;
+        const rhGlow = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.05, 1.48), new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x06b6d4, emissiveIntensity: 2.2 }));
+        rhGlow.position.y = 0.05;
+        remHover.add(rhDeck, rhGlow);
+        remHover.visible = false;
+        body.add(remHover);
+
         const nameplate = createNameplateSprite();
         root.add(nameplate.sprite);
         updateNameplate(nameplate, name, css, 'foot', '', 'm', '');
@@ -5768,6 +6159,7 @@
           suv: suvBuilt,
           heli: heliBuilt,
           plane: planeBuilt,
+          hoverboard: remHover,
           vehKind: 'm',
           weapon: '',
           weaponSlot: -1,
@@ -6210,6 +6602,7 @@
           av.lean  = THREE.MathUtils.lerp(av.lean, av.targetLean, lerpRot);
 
           const isSki  = av.mode === 'ski';
+          const isHover = av.mode === 'hoverboard';
           const isMoto = av.mode === 'snowmobile';
           const isBike = isMoto && (av.vehKind === 'b');
           const isSuv  = isMoto && (av.vehKind === '4');
@@ -6220,7 +6613,8 @@
 
           av.root.visible = !isGond;
           av.skiGroup.visible = isSki;
-          av.backSkis.visible = !isSki;
+          av.hoverboard.visible = isHover;
+          av.backSkis.visible = !isSki && !isHover;
           av.handPistol.visible = (av.weapon === 'pistol');
           av.handSniper.visible = (av.weapon === 'sniper');
           av.moto.group.visible = isMoto && !isBike && !isSuv;
@@ -6474,16 +6868,21 @@
             const dy = (altD - altU) * 0.045;
             const shade = clamp(0.86 + dx * 0.45 - dy * 0.35, 0.56, 1.08);
 
-            // Altitude tint: valley teal-green below 1450m -> crisp snow white up to 2749m
-            const altT = clamp((alt - 1350) / 1350, 0, 1);
-            let r = (205 + altT * 46) * shade;
-            let g = (224 + altT * 28) * shade;
-            let b = (238 + altT * 16) * shade;
-
-            // Subtle topographic contour lines every 150m
-            const band = Math.floor(alt / 150);
-            if (band !== Math.floor(altR / 150) || band !== Math.floor(altD / 150)) {
-              r *= 0.84; g *= 0.87; b *= 0.92;
+            // Altitude tint + vivid turquoise for Lac de Serre-Poncon!
+            const worldZ = data.zMin + (py / Math.max(1, h - 1)) * (data.zMax - data.zMin);
+            let r, g, b;
+            if (worldZ < -27400 && alt >= 772 && alt <= 783.5) {
+              r = 18; g = 165; b = 228;
+            } else {
+              const altT = clamp((alt - 1350) / 1350, 0, 1);
+              r = (205 + altT * 46) * shade;
+              g = (224 + altT * 28) * shade;
+              b = (238 + altT * 16) * shade;
+              // Subtle topographic contour lines every 150m
+              const band = Math.floor(alt / 150);
+              if (band !== Math.floor(altR / 150) || band !== Math.floor(altD / 150)) {
+                r *= 0.84; g *= 0.87; b *= 0.92;
+              }
             }
 
             const idx = (py * w + px) * 4;
@@ -6932,10 +7331,11 @@
           updateAvailableInteraction();
 
           const inp = getInputs();
-          const steps = (player.mode === 'ski') ? 4 : 2;
+          const steps = (player.mode === 'hoverboard') ? 6 : (player.mode === 'ski') ? 4 : 2;
           const subDt = dt / steps;
           for (let i = 0; i < steps; i++) {
             if (player.mode === 'foot') stepFoot(subDt, inp);
+            else if (player.mode === 'hoverboard') stepHoverboard(subDt, inp);
             else if (player.mode === 'gondola') stepGondola(subDt, inp);
             else if (player.mode === 'plane') stepPlane(subDt, inp);
             else if (player.mode === 'heli') stepHelicopter(subDt, inp);

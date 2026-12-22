@@ -37,9 +37,22 @@ DEM_W, DEM_H = DEM["width"], DEM["height"]
 DEM_VALS = DEM["elevations"]
 
 CHUNK_COLS = 5
-CHUNK_ROWS = 5
+CHUNK_ROWS = 10
 CHUNK_W = (X_MAX - X_MIN) / CHUNK_COLS
 CHUNK_H = (Z_MAX - Z_MIN) / CHUNK_ROWS
+
+LAKE_Z_MAX = -27400.0
+LAKE_ALT_MIN = 772.0
+LAKE_ALT_MAX = 783.5
+LAKE_WATER_Y = 780.0 - ALT_BASE  # -270.0 m world Y (exact 780m IGN level!)
+
+
+def is_lake_serre_poncon(x, z, alt=None):
+    if z > LAKE_Z_MAX:
+        return False
+    if alt is None:
+        alt = sample_ign_alt(x, z)
+    return LAKE_ALT_MIN <= alt <= LAKE_ALT_MAX
 
 
 def to_blender(x, y_up, z_north):
@@ -175,7 +188,14 @@ def build_clean_road_polylines():
                 continue
 
             # Keep EXACT 1:1 OSM XY road geometry; smooth only vertical deck elevation!
-            ys = [get_world_y(px, pz) + 0.36 + y_prio for px, pz in dense]
+            # Elevate bridges crossing Lac de Serre-Poncon (e.g. Pont de Savines N94!) cleanly above water!
+            ys = []
+            for px, pz in dense:
+                alt_p = sample_ign_alt(px, pz)
+                wy = get_world_y(px, pz) + 0.36 + y_prio
+                if is_lake_serre_poncon(px, pz, alt_p):
+                    wy = max(wy, LAKE_WATER_Y + 4.2)
+                ys.append(wy)
             for _ in range(4):
                 if len(ys) >= 3:
                     nys = [ys[0]]
@@ -275,6 +295,12 @@ MAJOR_LIFTS_SPEC = [
     # La Grave - La Meije (Iconic colorful freeride cable car + Le Chazelet!)
     ("Glaciers de La Meije I", (0.95, 0.22, 0.18, 1.0), [0xef4444, 0x38bdf8, 0xfacc15, 0x22c55e], 16),
     ("Signal",                 (0.12, 0.54, 0.88, 1.0), [0x0ea5e9, 0xf8fafc],                     12),
+    # Risoul / La Foret Blanche, Les Orres & Reallon (overlooking Lac de Serre-Poncon!)
+    ("Mélézet R4",             (0.92, 0.42, 0.10, 1.0), [0xf97316, 0xfacc15, 0xf8fafc],           14),
+    ("Platte de la Nonne R5",  (0.10, 0.56, 0.88, 1.0), [0x38bdf8, 0x2563eb],                     14),
+    ("Prélongis",              (0.88, 0.18, 0.22, 1.0), [0xef4444, 0xf8fafc],                     14),
+    ("Pousterle",              (0.14, 0.70, 0.40, 1.0), [0x22c55e, 0xfacc15],                     12),
+    ("Chabrières",             (0.55, 0.24, 0.86, 1.0), [0xa855f7, 0x38bdf8],                     12),
 ]
 
 osm_lifts_by_name = {lf["name"]: lf for lf in OSM["lifts"]}
@@ -382,6 +408,10 @@ CLEAR_ZONES = [
     (-13950.0, 24720.0, 38.0),# La Grave - Telepherique La Meije
     (715.0, 2760.0, 85.0),    # Vallouise Altiport Runway
     (12120.0, 8150.0, 85.0),  # Briancon Altiport Runway
+    (520.0, -29820.0, 95.0),  # Embrun - Lac de Serre-Poncon Altiport Runway
+    (-5890.0, -32780.0, 42.0),# Savines-le-Lac Waterfront Spawn
+    (12081.0, -22115.0, 38.0),# Risoul 1850
+    (5922.0, -36229.0, 38.0), # Les Orres 1650
 ]
 
 
@@ -461,18 +491,24 @@ def build_chunk(cx, cz, global_obstacles):
     bz0 = Z_MIN + cz * CHUNK_H
     bz1 = bz0 + CHUNK_H
 
-    # 1) SEAMLESS TERRAIN MESH (82 x 84 quads per chunk — exact shared vertices along chunk borders!)
-    seg_x, seg_z = 82, 84
+    # 1) SEAMLESS TERRAIN MESH (62 x 64 quads per chunk — exact shared vertices along chunk borders!)
+    seg_x, seg_z = 62, 64
     bm_t = bmesh.new()
+    bm_water = bmesh.new()
     grid = []
+    lake_mask = []
     for iz in range(seg_z + 1):
         row = []
+        lrow = []
         z = bz0 + (iz / seg_z) * CHUNK_H
         for ix in range(seg_x + 1):
             x = bx0 + (ix / seg_x) * CHUNK_W
-            y = get_world_y(x, z)
+            alt_v = sample_ign_alt(x, z)
+            in_lake = is_lake_serre_poncon(x, z, alt_v)
+            lrow.append(in_lake)
+            y = (LAKE_WATER_Y - 0.35) if in_lake else (alt_v - ALT_BASE)
             rdist, rhw, rdeck_y = nearest_road_info(x, z)
-            if rdist < rhw + 20.0:
+            if (not in_lake) and rdist < rhw + 20.0:
                 w = 1.0 - smoothstep(rhw + 2.0, rhw + 20.0, rdist)
                 y = y * (1.0 - w) + (rdeck_y - 0.42) * w
             cdist = math.hypot(x - 1352.0, z - 548.0)
@@ -481,10 +517,22 @@ def build_chunk(cx, cz, global_obstacles):
                 y = y * (1.0 - cw) + (get_world_y(1352.0, 548.0) + 0.10) * cw
             row.append(bm_t.verts.new(to_blender(x, y, z)))
         grid.append(row)
+        lake_mask.append(lrow)
 
     for iz in range(seg_z):
         for ix in range(seg_x):
             bm_t.faces.new((grid[iz][ix], grid[iz + 1][ix], grid[iz + 1][ix + 1], grid[iz][ix + 1]))
+            if lake_mask[iz][ix] or lake_mask[iz + 1][ix] or lake_mask[iz + 1][ix + 1] or lake_mask[iz][ix + 1]:
+                x0 = bx0 + (ix / seg_x) * CHUNK_W
+                x1 = bx0 + ((ix + 1) / seg_x) * CHUNK_W
+                z0 = bz0 + (iz / seg_z) * CHUNK_H
+                z1 = bz0 + ((iz + 1) / seg_z) * CHUNK_H
+                wy = LAKE_WATER_Y + 0.15
+                v0 = bm_water.verts.new(to_blender(x0, wy, z0))
+                v1 = bm_water.verts.new(to_blender(x0, wy, z1))
+                v2 = bm_water.verts.new(to_blender(x1, wy, z1))
+                v3 = bm_water.verts.new(to_blender(x1, wy, z0))
+                bm_water.faces.new((v0, v1, v2, v3))
 
     bmesh.ops.recalc_face_normals(bm_t, faces=bm_t.faces)
     mesh_t = bpy.data.meshes.new("Chunk_Terrain")
@@ -503,13 +551,18 @@ def build_chunk(cx, cz, global_obstacles):
 
     def calc_color(x, z):
         alt = sample_ign_alt(x, z)
+        if is_lake_serre_poncon(x, z, alt):
+            return (0.04, 0.44, 0.68, 1.0)
+        if z < LAKE_Z_MAX and alt < 794.0:
+            # Golden lakeside beaches & pebbles around Lac de Serre-Poncon!
+            return (0.78, 0.73, 0.58, 1.0)
         nrm = get_world_normal(x, z)
         r, g, b = 0.95, 0.97, 1.00
         if alt < 1380.0:
-            vt = clamp((1380.0 - alt) / 260.0, 0.0, 0.68)
-            r = r * (1 - vt) + 0.70 * vt
-            g = g * (1 - vt) + 0.78 * vt
-            b = b * (1 - vt) + 0.72 * vt
+            vt = clamp((1380.0 - alt) / 360.0, 0.0, 0.85)
+            r = r * (1 - vt) + 0.42 * vt
+            g = g * (1 - vt) + 0.62 * vt
+            b = b * (1 - vt) + 0.36 * vt
         pdist, pdiff, ptype = nearest_piste_info(x, z)
         rdist, _, _ = nearest_road_info(x, z)
         if rdist < 14.0:
@@ -542,6 +595,13 @@ def build_chunk(cx, cz, global_obstacles):
     obj_t = bpy.data.objects.new("Chunk_Terrain", mesh_t)
     obj_t.data.materials.append(mat_terrain)
     bpy.context.scene.collection.objects.link(obj_t)
+
+    if len(bm_water.faces) > 0:
+        bmesh.ops.recalc_face_normals(bm_water, faces=bm_water.faces)
+        mat_water = make_material("Mat_SerrePoncon_Water", (0.04, 0.54, 0.80, 1.0), roughness=0.07, metallic=0.28)
+        add_mesh_obj("Chunk_Lake_Water", bm_water, mat_water, smooth=True)
+    else:
+        bm_water.free()
 
     # 2) EXACT 1:1 FLAT-DECK ROADS + EMBANKMENTS + LANE LINES IN THIS CHUNK
     mat_asphalt = make_material("Mat_Alpine_Road", (0.20, 0.22, 0.26, 1.0), roughness=0.86)
@@ -812,8 +872,9 @@ def build_chunk(cx, cz, global_obstacles):
 
     # 5B) ALPINE ALTIPORT RUNWAYS (FOR 600 KM/H TURBOPROP PLANES!)
     for rwy_name, rx, rz, ryaw in [
-        ("Altiport_Vallouise", 715.0, 2760.0, 0.05),
-        ("Altiport_Briancon",  12120.0, 8150.0, 0.18),
+        ("Altiport_Vallouise",    715.0,   2760.0,  0.05),
+        ("Altiport_Briancon",     12120.0, 8150.0,  0.18),
+        ("Altiport_SerrePoncon",  520.0,  -29820.0, 0.35),
     ]:
         if in_chunk(rx, rz):
             ry = get_world_y(rx, rz) + 1.6
@@ -833,12 +894,14 @@ def build_chunk(cx, cz, global_obstacles):
     bm_walls, bm_roofs = bmesh.new(), bmesh.new()
 
     chunk_b = [b for b in OSM.get("buildings", []) if in_chunk(b[0], b[1])]
-    step_b = max(1, len(chunk_b) // 240)
+    step_b = max(1, len(chunk_b) // 180)
     placed = []
     for idx in range(0, len(chunk_b), step_b):
-        if len(placed) >= 165:
+        if len(placed) >= 120:
             break
         bx, bz, bw, bd = chunk_b[idx]
+        if is_lake_serre_poncon(bx, bz):
+            continue
         if any(math.hypot(bx - cxz, bz - czz) < cr for cxz, czz, cr in CLEAR_ZONES):
             continue
         b_rad = math.hypot(bw, bd) * 0.5
@@ -867,13 +930,13 @@ def build_chunk(cx, cz, global_obstacles):
         return seed / 4294967296.0
 
     tree_cnt = 0
-    for _ in range(950):
-        if tree_cnt >= 165:
+    for _ in range(720):
+        if tree_cnt >= 115:
             break
         x = bx0 + 60.0 + rand() * (CHUNK_W - 120.0)
         z = bz0 + 60.0 + rand() * (CHUNK_H - 120.0)
         alt = sample_ign_alt(x, z)
-        if alt > 2120.0 or alt < 1060.0:
+        if alt > 2120.0 or alt < 800.0 or is_lake_serre_poncon(x, z, alt):
             continue
         pdist, _, _ = nearest_piste_info(x, z)
         if pdist < 28.0:
@@ -937,8 +1000,8 @@ def main():
             chunks_meta.append(cm)
             total_kb += cm["kb"]
 
-    # Compact fallback elevation grid (110 x 126) so streaming teleports never fall through the ground!
-    fw, fh = 110, 126
+    # Compact fallback elevation grid (110 x 210) so 2000 km/h Hoverboard & teleports never fall through the ground!
+    fw, fh = 110, 210
     fb_elev = []
     for r in range(fh):
         sr = min(DEM_H - 1, int(r * (DEM_H - 1) / (fh - 1)))
@@ -971,32 +1034,39 @@ def main():
         {"name": "Chantemerle · Ratier (1350 m)",   "x": 8500.0,   "z": 12340.0, "yaw": -2.15, "mode": "foot"},
         {"name": "Villeneuve · Aravet (1400 m)",    "x": 6670.0,   "z": 13460.0, "yaw": -2.95, "mode": "foot"},
         {"name": "Le Monêtier · Bachas (1500 m)",   "x": 2318.0,   "z": 16580.0, "yaw": -2.85, "mode": "foot"},
-        {"name": "Col du Lautaret (2058 m)",        "x": -5913.0,  "z": 23697.0, "yaw": 0.12,  "mode": "foot"},
-        {"name": "Col du Galibier (2642 m)",        "x": -5672.0,  "z": 26917.0, "yaw": 3.05,  "mode": "foot"},
-        {"name": "La Grave · La Meije (1480 m)",    "x": -13940.0, "z": 24725.0, "yaw": -2.45, "mode": "foot"},
+        {"name": "Col du Lautaret (2058 m)",        "x": -5913.0,  "z": 23697.0,  "yaw": 0.12,  "mode": "foot"},
+        {"name": "Col du Galibier (2642 m)",        "x": -5672.0,  "z": 26917.0,  "yaw": 3.05,  "mode": "foot"},
+        {"name": "La Grave · La Meije (1480 m)",    "x": -13940.0, "z": 24725.0,  "yaw": -2.45, "mode": "foot"},
+        {"name": "Risoul 1850 · Forêt Blanche",     "x": 12081.0,  "z": -22115.0, "yaw": -1.45, "mode": "foot"},
+        {"name": "Les Orres 1650 · Front",          "x": 5922.0,   "z": -36229.0, "yaw": -0.85, "mode": "foot"},
+        {"name": "Embrun · Lac & Altiport ✈️",      "x": 495.0,    "z": -29860.0, "yaw": 0.35,  "mode": "foot"},
+        {"name": "🌊 Lac de Serre-Ponçon · Savines","x": -5890.0,  "z": -32780.0, "yaw": -2.15, "mode": "foot"},
     ]
 
     planes_meta = [
-        {"name": "TBM 960 · Altiport Vallouise", "x": 715.0,   "y": round(get_world_y(715.0, 2760.0) + 1.65, 2),   "z": 2705.0, "yaw": 0.05, "color": 0x1d4ed8},
-        {"name": "TBM 960 · Altiport Briançon",  "x": 12120.0, "y": round(get_world_y(12120.0, 8150.0) + 1.65, 2), "z": 8095.0, "yaw": 0.18, "color": 0xdc2626},
+        {"name": "TBM 960 · Altiport Vallouise",    "x": 715.0,   "y": round(get_world_y(715.0, 2760.0) + 1.65, 2),      "z": 2705.0,   "yaw": 0.05, "color": 0x1d4ed8},
+        {"name": "TBM 960 · Altiport Briançon",     "x": 12120.0, "y": round(get_world_y(12120.0, 8150.0) + 1.65, 2),    "z": 8095.0,   "yaw": 0.18, "color": 0xdc2626},
+        {"name": "TBM 960 · Altiport Serre-Ponçon", "x": 520.0,   "y": round(get_world_y(520.0, -29820.0) + 1.65, 2),    "z": -29875.0, "yaw": 0.35, "color": 0x06b6d4},
     ]
 
     snowmobiles = [
-        {"x": 122.0,    "y": round(get_world_y(122.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0xef4444},
-        {"x": 129.0,    "y": round(get_world_y(129.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0x38bdf8},
-        {"x": 136.0,    "y": round(get_world_y(136.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0xfacc15},
-        {"x": 143.0,    "y": round(get_world_y(143.0, -482.0), 1),    "z": -482.0,  "yaw": -2.35, "color": 0x22c55e},
-        {"x": 636.0,    "y": round(get_world_y(636.0, 2710.0), 1),    "z": 2710.0,  "yaw": 3.10,  "color": 0xf97316},
-        {"x": 644.0,    "y": round(get_world_y(644.0, 2710.0), 1),    "z": 2710.0,  "yaw": 3.10,  "color": 0xe879f9},
-        {"x": 506.0,    "y": round(get_world_y(506.0, 4786.0), 1),    "z": 4786.0,  "yaw": -1.35, "color": 0x38bdf8},
-        {"x": 8516.0,   "y": round(get_world_y(8516.0, 12352.0), 1),  "z": 12352.0, "yaw": -2.15, "color": 0xef4444},
-        {"x": 2332.0,   "y": round(get_world_y(2332.0, 16592.0), 1),  "z": 16592.0, "yaw": -2.85, "color": 0x22c55e},
-        {"x": -5900.0,  "y": round(get_world_y(-5900.0, 23710.0), 1), "z": 23710.0, "yaw": 0.12,  "color": 0xfacc15},
-        {"x": -13925.0, "y": round(get_world_y(-13925.0, 24735.0), 1),"z": 24735.0, "yaw": -2.45, "color": 0x38bdf8},
+        {"x": 122.0,    "y": round(get_world_y(122.0, -482.0), 1),    "z": -482.0,   "yaw": -2.35, "color": 0xef4444},
+        {"x": 129.0,    "y": round(get_world_y(129.0, -482.0), 1),    "z": -482.0,   "yaw": -2.35, "color": 0x38bdf8},
+        {"x": 136.0,    "y": round(get_world_y(136.0, -482.0), 1),    "z": -482.0,   "yaw": -2.35, "color": 0xfacc15},
+        {"x": 143.0,    "y": round(get_world_y(143.0, -482.0), 1),    "z": -482.0,   "yaw": -2.35, "color": 0x22c55e},
+        {"x": 636.0,    "y": round(get_world_y(636.0, 2710.0), 1),    "z": 2710.0,   "yaw": 3.10,  "color": 0xf97316},
+        {"x": 644.0,    "y": round(get_world_y(644.0, 2710.0), 1),    "z": 2710.0,   "yaw": 3.10,  "color": 0xe879f9},
+        {"x": 506.0,    "y": round(get_world_y(506.0, 4786.0), 1),    "z": 4786.0,   "yaw": -1.35, "color": 0x38bdf8},
+        {"x": 8516.0,   "y": round(get_world_y(8516.0, 12352.0), 1),  "z": 12352.0,  "yaw": -2.15, "color": 0xef4444},
+        {"x": 2332.0,   "y": round(get_world_y(2332.0, 16592.0), 1),  "z": 16592.0,  "yaw": -2.85, "color": 0x22c55e},
+        {"x": -5900.0,  "y": round(get_world_y(-5900.0, 23710.0), 1), "z": 23710.0,  "yaw": 0.12,  "color": 0xfacc15},
+        {"x": -13925.0, "y": round(get_world_y(-13925.0, 24735.0), 1),"z": 24735.0,  "yaw": -2.45, "color": 0x38bdf8},
+        {"x": 12095.0,  "y": round(get_world_y(12095.0, -22110.0), 1),"z": -22110.0, "yaw": -1.45, "color": 0xf97316},
+        {"x": 5938.0,   "y": round(get_world_y(5938.0, -36220.0), 1), "z": -36220.0, "yaw": -0.85, "color": 0xef4444},
     ]
 
     manifest = {
-        "resort": "Grand Écrins 1:1 · PSV · Pelvoux · Serre Chevalier · Galibier · La Grave (31×32 km · 25 Chunks)",
+        "resort": "Grand Écrins → Lac de Serre-Ponçon 1:1 (33×69 km · 50 Chunks)",
         "xMin": round(X_MIN, 1), "xMax": round(X_MAX, 1),
         "zMin": round(Z_MIN, 1), "zMax": round(Z_MAX, 1),
         "altBase": ALT_BASE, "altScale": 1.0,
