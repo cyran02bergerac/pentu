@@ -17,7 +17,7 @@ with open(os.path.join(DATA_DIR, "osm_ski.json"), "r", encoding="utf-8") as f:
     osm = json.load(f)
 
 DW, DH = dem["width"], dem["height"]
-TW, TH = 80, 80
+TW, TH = 96, 112
 vals = dem["elevations"]
 small_elev = []
 for r in range(TH):
@@ -58,18 +58,23 @@ for r in osm.get("roads", []):
     roads.append({"k": 1 if major else 0, "p": simplify_pts(r["pts"], 22.0 if major else 30.0)})
 
 landmarks = [
-    {"n": "Vallouise 1168m",  "x": 627,   "z": 2702,  "k": "town"},
-    {"n": "Le Puy",           "x": 423,   "z": 994,   "k": "village"},
-    {"n": "PSV Village",      "x": 997,   "z": 662,   "k": "village"},
-    {"n": "PSV 1400",         "x": 1387,  "z": 508,   "k": "village"},
-    {"n": "⛪ Église PSV",    "x": 1352,  "z": 548,   "k": "park"},
-    {"n": "PSV 1600",         "x": 446,   "z": -320,  "k": "village"},
-    {"n": "1800 🚁🛵",        "x": 138,   "z": -478,  "k": "moto"},
-    {"n": "Bergerie",         "x": -515,  "z": -1470, "k": "sector"},
-    {"n": "Snowpark",         "x": -1311, "z": -1644, "k": "park"},
-    {"n": "Crête des Bans",   "x": -249,  "z": -2050, "k": "peak"},
-    {"n": "Rocher Noir",      "x": -776,  "z": -2126, "k": "peak"},
-    {"n": "La Pendine 2749m", "x": -1911, "z": -2125, "k": "summit"},
+    {"n": "Pelvoux-Vallouise", "x": 469,   "z": 4773,  "k": "moto"},
+    {"n": "Sommet Crête 2300m","x": -1632, "z": 3962,  "k": "summit"},
+    {"n": "La Blanche 2954m",  "x": -3657, "z": 3963,  "k": "peak"},
+    {"n": "Saint-Antoine",     "x": 572,   "z": 5210,  "k": "town"},
+    {"n": "Puy Aillaud",       "x": 93,    "z": 3648,  "k": "village"},
+    {"n": "Vallouise 1168m",   "x": 627,   "z": 2702,  "k": "town"},
+    {"n": "Le Puy",            "x": 423,   "z": 994,   "k": "village"},
+    {"n": "PSV Village",       "x": 997,   "z": 662,   "k": "village"},
+    {"n": "PSV 1400",          "x": 1387,  "z": 508,   "k": "village"},
+    {"n": "⛪ Église PSV",     "x": 1352,  "z": 548,   "k": "park"},
+    {"n": "PSV 1600",          "x": 446,   "z": -320,  "k": "village"},
+    {"n": "1800 🚁🛵",         "x": 138,   "z": -478,  "k": "moto"},
+    {"n": "Bergerie",          "x": -515,  "z": -1470, "k": "sector"},
+    {"n": "Snowpark",          "x": -1311, "z": -1644, "k": "park"},
+    {"n": "Crête des Bans",    "x": -249,  "z": -2050, "k": "peak"},
+    {"n": "Rocher Noir",       "x": -776,  "z": -2126, "k": "peak"},
+    {"n": "La Pendine 2749m",  "x": -1911, "z": -2125, "k": "summit"},
 ]
 
 payload = {

@@ -1,6 +1,6 @@
-# 🎿 Pentu — Puy-Saint-Vincent 1:1 (IGN RGE ALTI + OSM)
+# 🎿 Pentu — Puy-Saint-Vincent + Pelvoux-Vallouise 1:1 (IGN RGE ALTI + OSM)
 
-Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), reconstruit à l'**échelle réelle 1:1** (**6,0 km × 6,7 km**, vraies altitudes **1100 m Vallouise → 2749 m La Pendine**) depuis les données officielles **IGN RGE ALTI** et **OpenStreetMap**, modélisé dans **Blender**, avec **routes de montagne carrossables jusqu'au village de Vallouise**, **multijoueur P2P (max 6 joueurs)**, **hélicoptère à 320 km/h (173 nœuds)**, **2 pistolets & 2 snipers planqués dans l'église de Puy-Saint-Vincent (tir allié autorisé !)**, **7 vraies remontées mécaniques**, **motos route sportives 2 places à 250 km/h**, **motoneiges 2 places à 170 km/h**, **mode passager**, **mode à pied** et **Téléphone GPS** !
+Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *Steep*), reconstruit à l'**échelle réelle 1:1** (**7,9 km × 9,3 km**, vraies altitudes **1098 m Vallouise → 3188 m Massif des Écrins**) depuis les données officielles **IGN RGE ALTI** et **OpenStreetMap**, modélisé dans **Blender**, regroupant **2 vraies stations de ski reliées par leurs routes réelles** (**Puy-Saint-Vincent** + **Vallouise** + **Pelvoux-Vallouise**), avec **multijoueur P2P (max 6 joueurs)**, **2 hélicoptères 6 places à 320 km/h (cabine libre)**, **2 véhicules 4×4**, **8 motos route à 250 km/h**, **motoneiges à 170 km/h**, **10 vraies remontées mécaniques**, **2 pistolets & 2 snipers planqués dans l'église de PSV (tir allié ON)**, **36 animaux alpins** et **Téléphone GPS** !
 
 ## ▶️ Jouer en ligne
 
@@ -15,10 +15,12 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 - **Véhicules 2 places (Conducteur + Passager)** : en multijoueur, approche-toi de la **moto route (250 km/h)** ou de la **motoneige (170 km/h)** d'un ami (même en mouvement !) et appuie sur **`F`** pour t'asseoir **en passager** derrière lui, puis **`F`** à tout moment pour sauter en ski !
 - Bouton **`TP`** dans la liste des joueurs pour te téléporter directement à côté d'un ami.
 
-## 🏔️ Le vrai massif de Puy-Saint-Vincent (échelle 1:1)
+## 🏔️ La vraie vallée de la Vallouise (2 stations à l'échelle 1:1)
 
-- **Relief réel IGN RGE ALTI** (`data.geopf.fr`, exact au mètre près de 1100 m en vallée de Vallouise jusqu'à 2749 m à La Pendine) + **95 vraies pistes** OpenStreetMap + **routes de montagne réelles** (lacets 1800 → 1600 → 1400 → Les Alberts → Le Puy → **Vallouise Village**) + **520+ bâtiments réels** et le clocher de Vallouise.
-- **7 vraies remontées jouables en Œufs (`F`)** : *Les Prés*, *Crête des Bans*, *Pendine*, *Bergerie*, *Escapade*, *Rocher Noir* et *TSF Lauzes* (`Espace` = Turbo en cabine).
+- **Relief réel IGN RGE ALTI (`260×300`)** (`data.geopf.fr`, exact au mètre près de 1098 m en vallée jusqu'à 2749 m à La Pendine et 2954 m à La Blanche) + **123 vraies pistes** OpenStreetMap + **315 routes réelles exactes** (D4, D4A, D994E : **PSV 1800 → 1600 → 1400 → Les Alberts → Le Puy → Vallouise → Le Sarret → Pelvoux-Vallouise → Saint-Antoine**) + **419 bâtiments réels**.
+- **10 vraies remontées jouables en Œufs (`F`)** :
+  - **Puy-Saint-Vincent (7)** : *Les Prés*, *Crête des Bans*, *Pendine*, *Bergerie*, *Escapade*, *Rocher Noir*, *TSF Lauzes*.
+  - **Pelvoux-Vallouise (3)** : *Préron* (front de neige 1250 m → 1750 m), *Crête* (1750 m → 2300 m), *Ajourdines* (Puy Aillaud).
 - **2 Hélicoptères Alpins 6 places à 320 km/h (173 nœuds)** : garés à **Station 1800** (`3`) et **Vallouise Village** (`6`). Cabine ouverte avec **2 places avant + 4 places arrière** : appuie sur **`B`** pour **te lever et bouger librement** dans l'hélico (vol stationnaire auto en solo ou en plein vol derrière un ami) et viser des cibles par les portes ouvertes, **`N`** pour changer parmi les **6 places**, et **`F`** pour sauter en ski !
 - **2 Véhicules 4×4 Alpins (185 km/h Turbo)** : garés à **Station 1800** et **Vallouise Village**, tout-terrain + routes de montagne, multi-passagers !
 - **Faune Alpine vivante (30 animaux)** : **bouquetins, marmottes, cerfs et renards** qui se déplacent sur tout le massif, fuient à l'approche et servent aussi de cibles mobiles !
@@ -40,7 +42,7 @@ Prototype de jeu de ski & montagne ouverte 3D dans le navigateur (inspiré de *S
 | `Espace` / `Ctrl` ou `E` | Sauter / **Monter en Hélico** · **Descendre en Hélico** (`Ctrl`/`E`) |
 | `Shift` | Sprint (à pied) · **Grab** (ski en l'air) · **Boost (Moto 250 / Motoneige 170 / Hélico 320)** |
 | `S` / `↓` en l'air | Backflip (`Z` relâché puis ré-appuyé en l'air = Frontflip) |
-| `1` `2` `3` `4` `5` `6` | Téléportation (`PSV 1400` / `PSV 1600` / `PSV 1800 Motos` / `Snowpark` / `La Pendine` / `Vallouise`) |
+| `1` à `7` | Téléportation (`PSV 1400` / `PSV 1600` / `PSV 1800` / `Snowpark` / `La Pendine` / `Vallouise` / `Pelvoux-Vallouise`) |
 | `R` | Respawn · `C` Caméra · `Tab` Physique Newton · `M` Son |
 
 ## 🧊 Pipeline Blender + IGN

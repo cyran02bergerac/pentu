@@ -168,18 +168,8 @@ def build_clean_road_polylines():
             if len(dense) < 2:
                 continue
 
-            # 3) Gentle XY smoothing on interior vertices (keeps endpoints pinned so junctions match!)
-            for _ in range(1):
-                if len(dense) >= 3:
-                    nxt = [dense[0]]
-                    for i in range(1, len(dense) - 1):
-                        sx = dense[i - 1][0] * 0.2 + dense[i][0] * 0.6 + dense[i + 1][0] * 0.2
-                        sz = dense[i - 1][1] * 0.2 + dense[i][1] * 0.6 + dense[i + 1][1] * 0.2
-                        nxt.append((sx, sz))
-                    nxt.append(dense[-1])
-                    dense = nxt
-
-            # 4) Smooth deck elevation along road centerline (endpoints pinned to ground + 0.35m)
+            # 3) Keep EXACT 1:1 real OpenStreetMap XY road geometry (zero curve distortion!)
+            # Smooth only vertical deck elevation along road centerline (endpoints pinned to ground + 0.35m)
             ys = [get_world_y(px, pz) + 0.35 + y_prio for px, pz in dense]
             for _ in range(4):
                 if len(ys) >= 3:
@@ -343,10 +333,10 @@ def create_empty(name, col, pos_g, extra_props=None):
 
 
 # ============================================================
-# 1. FULL 6.0 x 6.7 KM REAL IGN TERRAIN MESH (CARVED UNDER ROADS!)
+# 1. FULL 7.9 x 9.3 KM REAL IGN TERRAIN MESH (PSV + VALLOUISE + PELVOUX!)
 # ============================================================
 def build_real_ign_terrain(col, mat_terrain):
-    seg_x, seg_z = 220, 220
+    seg_x, seg_z = 250, 290
     bm = bmesh.new()
     grid = []
     for iz in range(seg_z + 1):
@@ -563,6 +553,7 @@ def build_real_mountain_roads(col_roads):
 # ============================================================
 def build_real_osm_lifts(col_lifts):
     MAJOR_LIFTS = [
+        # Puy-Saint-Vincent (7 real lifts)
         ("Les Prés",       (0.96, 0.36, 0.12, 1.0), [0xef4444, 0xf97316, 0xfacc15], 16),
         ("Crête des Bans", (0.06, 0.56, 0.90, 1.0), [0x38bdf8, 0x0ea5e9, 0x22c55e], 16),
         ("Pendine",        (0.86, 0.15, 0.15, 1.0), [0xef4444, 0xfacc15, 0xf97316], 14),
@@ -570,6 +561,10 @@ def build_real_osm_lifts(col_lifts):
         ("Escapade",       (0.95, 0.62, 0.08, 1.0), [0xf97316, 0xfacc15],           10),
         ("Rocher Noir",    (0.58, 0.25, 0.88, 1.0), [0xa855f7, 0x38bdf8],           10),
         ("TSF Lauzes",     (0.10, 0.68, 0.78, 1.0), [0x06b6d4, 0xfacc15],           10),
+        # Pelvoux-Vallouise (3 real lifts: Front de neige -> 2300m + Puy Aillaud!)
+        ("Préron",         (0.08, 0.48, 0.88, 1.0), [0x2563eb, 0x38bdf8, 0xf8fafc], 14),
+        ("Crête",          (0.92, 0.24, 0.24, 1.0), [0xdc2626, 0xfacc15, 0xf8fafc], 12),
+        ("Ajourdines",     (0.14, 0.72, 0.44, 1.0), [0x16a34a, 0x38bdf8],           10),
     ]
 
     mat_steel = make_material("Mat_Lift_Steel", (0.24, 0.29, 0.37, 1.0), roughness=0.4, metallic=0.7)
@@ -695,6 +690,8 @@ def build_snowpark_and_markers(col_terrain, col_props):
         ("Kicker_05_CreteBans",  -315.0, -1825.0, 22.0, 30.0, 8.5, mat_red),
         ("Kicker_06_Bergerie",    -18.0, -1005.0, 18.0, 24.0, 5.8, mat_orange),
         ("Kicker_07_Retour1400", 1060.0,   195.0, 20.0, 26.0, 6.4, mat_cyan),
+        ("Kicker_08_PelvouxCrete", -1250.0, 4210.0, 22.0, 28.0, 7.6, mat_red),
+        ("Kicker_09_PelvouxPreron", -260.0, 4590.0, 18.0, 24.0, 5.8, mat_cyan),
     ]
 
     for kname, kx, kz, kw, klen, kh, accent_mat in kicker_spots:
@@ -815,18 +812,21 @@ def build_villages_and_forest(col_props):
         (132.0, -482.0, 28.0),  # Station 1800 Motos Pad
         (162.0, -485.0, 26.0),  # Station 1800 Helipad
         (638.0, 2710.0, 30.0),  # Vallouise Village Plaza + Motos Pad
+        (664.0, 2708.0, 24.0),  # Vallouise Helipad
         (1387.0, 508.0, 28.0),  # PSV 1400 Les Pres Lift
         (1352.0, 548.0, 28.0),  # Eglise de Puy-Saint-Vincent (Enterable!)
         (1432.0, 559.0, 24.0),  # PSV 1400 Road Bike Pad
         (446.0, -320.0, 24.0),  # Station 1600
+        (492.0, 4782.0, 32.0),  # Pelvoux-Vallouise Front de Neige (Preron)
+        (544.0, 4802.0, 24.0),  # Pelvoux-Vallouise Road Bike/Moto Pad
     ]
 
-    # Sample up to 480 real OSM buildings cleanly distributed across Vallouise, Le Puy, Les Alberts, 1400, 1600, 1800!
+    # Sample up to 640 real OSM buildings cleanly distributed across PSV, Vallouise & Pelvoux-Vallouise!
     raw_b = OSM.get("buildings", [])
-    step = max(1, len(raw_b) // 560)
+    step = max(1, len(raw_b) // 760)
     placed = []
     for idx in range(0, len(raw_b), step):
-        if len(placed) >= 480:
+        if len(placed) >= 640:
             break
         bx, bz, bw, bd = raw_b[idx]
         if not (X_MIN + 60 < bx < X_MAX - 60 and Z_MIN + 60 < bz < Z_MAX - 60):
@@ -1024,8 +1024,8 @@ def build_villages_and_forest(col_props):
         return seed / 4294967296.0
 
     tree_count = 0
-    for _ in range(2800):
-        if tree_count >= 650:
+    for _ in range(3800):
+        if tree_count >= 820:
             break
         x = X_MIN + 140.0 + rand() * (X_MAX - X_MIN - 280.0)
         z = Z_MIN + 140.0 + rand() * (Z_MAX - Z_MIN - 280.0)
@@ -1088,7 +1088,7 @@ def main():
     rails_meta = build_snowpark_and_markers(col_terrain, col_props)
     obstacles  = build_villages_and_forest(col_props)
 
-    # 6 Spawn Points covering Vallouise Village all the way to La Pendine 2749m!
+    # 7 Spawn Points covering BOTH Puy-Saint-Vincent, Vallouise AND Pelvoux-Vallouise!
     spawns = [
         {"name": "PSV 1400 · Les Prés",  "x": 1402.0,  "z": 522.0,   "yaw": -2.35, "mode": "foot"},
         {"name": "PSV 1600 · Front",     "x": 460.0,   "z": -305.0,  "yaw": -2.35, "mode": "foot"},
@@ -1096,9 +1096,10 @@ def main():
         {"name": "Snowpark (2305m)",     "x": -1310.0, "z": -1644.0, "yaw": 0.95,  "mode": "ski"},
         {"name": "La Pendine (2660m)",   "x": -1880.0, "z": -2100.0, "yaw": 0.95,  "mode": "ski"},
         {"name": "Vallouise (1168m)",    "x": 635.0,   "z": 2698.0,  "yaw": 3.10,  "mode": "foot"},
+        {"name": "Pelvoux-Vallouise",    "x": 492.0,   "z": 4782.0,  "yaw": -1.35, "mode": "foot"},
     ]
 
-    # 4 two-seater 170 km/h Snowmobiles at Station 1800 + 2 at Vallouise Village!
+    # 4 Snowmobiles at Station 1800 + 2 at Vallouise + 2 at Pelvoux-Vallouise Front de Neige!
     snowmobiles = [
         {"x": 122.0, "y": round(get_world_y(122.0, -482.0), 1), "z": -482.0, "yaw": -2.35, "color": 0xef4444},
         {"x": 129.0, "y": round(get_world_y(129.0, -482.0), 1), "z": -482.0, "yaw": -2.35, "color": 0x38bdf8},
@@ -1106,6 +1107,8 @@ def main():
         {"x": 143.0, "y": round(get_world_y(143.0, -482.0), 1), "z": -482.0, "yaw": -2.35, "color": 0x22c55e},
         {"x": 636.0, "y": round(get_world_y(636.0, 2710.0), 1), "z": 2710.0, "yaw": 3.10,  "color": 0xf97316},
         {"x": 644.0, "y": round(get_world_y(644.0, 2710.0), 1), "z": 2710.0, "yaw": 3.10,  "color": 0xe879f9},
+        {"x": 506.0, "y": round(get_world_y(506.0, 4786.0), 1), "z": 4786.0, "yaw": -1.35, "color": 0x38bdf8},
+        {"x": 512.0, "y": round(get_world_y(512.0, 4790.0), 1), "z": 4790.0, "yaw": -1.35, "color": 0xef4444},
     ]
 
     for sp in spawns:
@@ -1125,7 +1128,7 @@ def main():
     heli_y = round(get_world_y(heli_x, heli_z) + 1.4, 2)
 
     meta_payload = {
-        "resort": "Puy-Saint-Vincent + Vallouise 1:1 (6.7 km · IGN + OSM)",
+        "resort": "Puy-Saint-Vincent + Vallouise + Pelvoux-Vallouise 1:1 (9.3 km · IGN + OSM)",
         "xMin": round(X_MIN, 1), "xMax": round(X_MAX, 1),
         "zMin": round(Z_MIN, 1), "zMax": round(Z_MAX, 1),
         "altBase": ALT_BASE,

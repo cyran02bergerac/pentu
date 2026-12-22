@@ -786,6 +786,7 @@
       <button class="hud-btn" data-spawn="3" title="Touche 4">4 · Snowpark</button>
       <button class="hud-btn" data-spawn="4" title="Touche 5">5 · La Pendine</button>
       <button class="hud-btn" data-spawn="5" title="Touche 6">6 · Vallouise</button>
+      <button class="hud-btn" data-spawn="6" title="Touche 7">7 · Pelvoux-Vallouise</button>
     </div>
     <div class="btn-row">
       <button class="hud-btn" id="btn-phone" title="Touche P">📱 Plan (P)</button>
@@ -1015,9 +1016,9 @@
       const container = document.getElementById('canvas-container');
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9fd3ff);
-      scene.fog = new THREE.FogExp2(0xc4e2fb, 0.00024);
+      scene.fog = new THREE.FogExp2(0xc4e2fb, 0.00018);
 
-      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 8800);
+      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 11500);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1240,6 +1241,11 @@
       function getZoneName(x, z, alt) {
         if (Math.hypot(x - 1352, z - 548) < 24) return '⛪ Église · Puy-Saint-Vincent';
         if (Math.hypot(x - 162, z - (-485)) < 18) return '🚁 Héliport · Station 1800';
+        if (Math.hypot(x - 469, z - 4773) < 420) return 'Pelvoux-Vallouise · Front de Neige';
+        if (Math.hypot(x - 572, z - 5210) < 360) return 'Pelvoux · Saint-Antoine';
+        if (Math.hypot(x - (-1632), z - 3962) < 480) return 'Pelvoux · Sommet Crête (2300 m)';
+        if (Math.hypot(x - (-3657), z - 3963) < 620) return 'Sommet de La Blanche (2954 m)';
+        if (Math.hypot(x - 93, z - 3648) < 340) return 'Puy Aillaud · Hameau';
         if (Math.hypot(x - 627, z - 2702) < 420) return 'Vallouise · Village (1168 m)';
         if (Math.hypot(x - 423, z - 994) < 260) return 'Le Puy · Hameau';
         if (Math.hypot(x - 1080, z - 670) < 290) return 'PSV Village · Les Alberts';
@@ -1285,7 +1291,8 @@
         { name: 'PSV 1800 · Motos',     x: 135,   z: -465,  yaw: -2.35, mode: 'foot' },
         { name: 'Snowpark (2305m)',     x: -1310, z: -1644, yaw: 0.95,  mode: 'ski'  },
         { name: 'La Pendine (2660m)',   x: -1880, z: -2100, yaw: 0.95,  mode: 'ski'  },
-        { name: 'Vallouise (1168m)',    x: 635,   z: 2698,  yaw: 3.10,  mode: 'foot' }
+        { name: 'Vallouise (1168m)',    x: 635,   z: 2698,  yaw: 3.10,  mode: 'foot' },
+        { name: 'Pelvoux-Vallouise',    x: 492,   z: 4782,  yaw: -1.35, mode: 'foot' }
       ];
       let currentSpawnIndex = 0;
 
@@ -1605,8 +1612,8 @@
           });
         });
 
-        // Add 6 Street Sport Road Motorbikes (250 km/h!) along the clean mountain road:
-        // 2 at Station 1800, 2 at PSV 1400, 2 at Vallouise Village!
+        // Add 8 Street Sport Road Motorbikes (250 km/h!) along the real mountain roads:
+        // 2 at Station 1800, 2 at PSV 1400, 2 at Vallouise Village, 2 at Pelvoux-Vallouise!
         const bikeConfigs = [
           { x: 114,  z: -482, yaw: 0.75,  color: 0xdc2626 }, // Station 1800 (Ducati Red)
           { x: 108,  z: -482, yaw: 0.75,  color: 0x22c55e }, // Station 1800 (Kawasaki Green)
@@ -1614,6 +1621,8 @@
           { x: 1436, z: 560,  yaw: 0.40,  color: 0xf59e0b }, // PSV 1400 (Gold/Black)
           { x: 626,  z: 2704, yaw: 3.10,  color: 0xdc2626 }, // Vallouise Village (Red)
           { x: 621,  z: 2704, yaw: 3.10,  color: 0x2563eb }, // Vallouise Village (Blue)
+          { x: 540,  z: 4800, yaw: 2.95,  color: 0xdc2626 }, // Pelvoux-Vallouise (Red)
+          { x: 546,  z: 4804, yaw: 2.95,  color: 0x22c55e }, // Pelvoux-Vallouise (Green)
         ];
         bikeConfigs.forEach((cfg) => {
           const built = buildRoadBikeMesh(cfg.color);
@@ -2042,7 +2051,11 @@
           { k: 'cerf',      x: 340,   z: -120  }, { k: 'cerf',      x: 1490,  z: 630   },
           { k: 'renard',    x: 1375,  z: 585   }, { k: 'renard',    x: 190,   z: -510  },
           { k: 'renard',    x: 485,   z: -350  }, { k: 'renard',    x: 605,   z: 2645  },
-          { k: 'renard',    x: 1095,  z: 690   }, { k: 'renard',    x: 435,   z: 1030  }
+          { k: 'renard',    x: 1095,  z: 690   }, { k: 'renard',    x: 435,   z: 1030  },
+          // Pelvoux-Vallouise & La Blanche wildlife
+          { k: 'bouquetin', x: -1520, z: 4050  }, { k: 'bouquetin', x: -940,  z: 4410  },
+          { k: 'marmotte',  x: -420,  z: 4520  }, { k: 'cerf',      x: 590,   z: 4420  },
+          { k: 'cerf',      x: 210,   z: 3780  }, { k: 'renard',    x: 530,   z: 4920  }
         ];
         spots.forEach((sp, idx) => {
           const built = buildAnimalMesh(sp.k);
@@ -2601,6 +2614,7 @@
         if (code === 'Digit4' && !keys[code]) respawnAt(3);
         if (code === 'Digit5' && !keys[code]) respawnAt(4);
         if (code === 'Digit6' && !keys[code]) respawnAt(5);
+        if (code === 'Digit7' && !keys[code]) respawnAt(6);
         if (code === 'KeyP' && !keys[code]) togglePhoneMap();
         if (code === 'KeyC' && !keys[code]) cycleCamera();
         if (code === 'KeyM' && !keys[code]) toggleAudio();
@@ -6351,7 +6365,7 @@
 
           buildTerrainColliderFromGLB(gltf.scene);
           if (metaObj) initMapMetadata(metaObj);
-          document.getElementById('map-source').textContent = 'Puy-Saint-Vincent + Vallouise (6,7 km · IGN + OSM)';
+          document.getElementById('map-source').textContent = 'Puy-Saint-Vincent + Vallouise + Pelvoux-Vallouise (9,3 km · IGN + OSM)';
           startLoop();
         },
         (xhr) => {

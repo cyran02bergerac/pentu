@@ -16,15 +16,16 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(SCRIPT_DIR, "psv_real_data")
 os.makedirs(OUT_DIR, exist_ok=True)
 
-# Expanded 6.0 km x 6.7 km bounding box covering the ENTIRE massif + winding mountain roads + Vallouise village!
-LAT_MIN, LAT_MAX = 44.792, 44.852
-LON_MIN, LON_MAX = 6.442,  6.518
+# Expanded 7.9 km x 9.3 km bounding box covering BOTH Puy-Saint-Vincent + Vallouise + Pelvoux-Vallouise!
+LAT_MIN, LAT_MAX = 44.792, 44.876
+LON_MIN, LON_MAX = 6.418,  6.518
 
-GRID_W = 224
-GRID_H = 224
+GRID_W = 260
+GRID_H = 300
 
-LAT_CENTER = 0.5 * (LAT_MIN + LAT_MAX)
-LON_CENTER = 0.5 * (LON_MIN + LON_MAX)
+# Keep exact same world origin (44.822, 6.480) so all existing PSV & Vallouise coordinates stay 100% identical!
+LAT_CENTER = 44.822
+LON_CENTER = 6.480
 M_PER_DEG_LAT = 111132.0
 M_PER_DEG_LON = 111320.0 * math.cos(math.radians(LAT_CENTER))
 
@@ -69,7 +70,7 @@ def parse_uncompressed_float32_tiff(data):
 
 
 def fetch_ign_dem():
-    print("[1/2] Fetching expanded 6.0x6.7 km IGN RGE ALTI GeoTIFF from data.geopf.fr ...")
+    print("[1/2] Fetching expanded 7.9x9.3 km IGN RGE ALTI GeoTIFF (PSV + Vallouise + Pelvoux-Vallouise) ...")
     params = urllib.parse.urlencode({
         "SERVICE": "WMS", "VERSION": "1.3.0", "REQUEST": "GetMap",
         "LAYERS": "ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES", "STYLES": "",
@@ -99,26 +100,27 @@ def fetch_ign_dem():
 
 
 def fetch_osm_data():
-    print("[2/2] Fetching real pistes, lifts, ROADS, and village buildings (2x2 OSM tiles) ...")
-    # Split into 2x2 sub-boxes to stay well under OSM's 50,000-node per-request limit!
-    lat_mid = 0.5 * (LAT_MIN + LAT_MAX)
-    lon_mid = 0.5 * (LON_MIN + LON_MAX)
-    tiles = [
-        (LON_MIN, LAT_MIN, lon_mid, lat_mid),
-        (lon_mid, LAT_MIN, LON_MAX, lat_mid),
-        (LON_MIN, lat_mid, lon_mid, LAT_MAX),
-        (lon_mid, lat_mid, LON_MAX, LAT_MAX),
-    ]
+    print("[2/2] Fetching real pistes, lifts, ROADS, and village buildings (3x3 OSM tiles) ...")
+    # Split into 3x3 sub-boxes to stay well under OSM's 50,000-node per-request limit!
+    nx, ny = 3, 3
+    tiles = []
+    for iy in range(ny):
+        y0 = LAT_MIN + (LAT_MAX - LAT_MIN) * (iy / ny)
+        y1 = LAT_MIN + (LAT_MAX - LAT_MIN) * ((iy + 1) / ny)
+        for ix in range(nx):
+            x0 = LON_MIN + (LON_MAX - LON_MIN) * (ix / nx)
+            x1 = LON_MIN + (LON_MAX - LON_MIN) * ((ix + 1) / nx)
+            tiles.append((x0, y0, x1, y1))
     elem_map = {}
     for ti, (x0, y0, x1, y1) in enumerate(tiles):
-        osm_url = f"https://api.openstreetmap.org/api/0.6/map.json?bbox={x0},{y0},{x1},{y1}"
+        osm_url = f"https://api.openstreetmap.org/api/0.6/map.json?bbox={x0:.5f},{y0:.5f},{x1:.5f},{y1:.5f}"
         req = urllib.request.Request(osm_url, headers={"User-Agent": "PentuSkiGame/1.0"})
-        with urllib.request.urlopen(req, timeout=45) as resp:
+        with urllib.request.urlopen(req, timeout=50) as resp:
             chunk = json.loads(resp.read().decode("utf-8"))
             elems = chunk.get("elements", [])
             for el in elems:
                 elem_map[(el.get("type"), el.get("id"))] = el
-            print(f"      Tile {ti+1}/4: {len(elems)} elements")
+            print(f"      Tile {ti+1}/{len(tiles)}: {len(elems)} elements")
     osm = {"elements": list(elem_map.values())}
     print(f"      Merged unique OSM elements: {len(osm['elements'])}")
 
@@ -200,8 +202,8 @@ if __name__ == "__main__":
     dem_path = os.path.join(OUT_DIR, "dem_grid.json")
     if os.path.exists(dem_path):
         d_chk = json.load(open(dem_path, encoding="utf-8"))
-        if d_chk.get("width") == GRID_W and d_chk.get("latMax") == LAT_MAX:
-            print("[1/2] Using cached 6.0x6.7 km IGN DEM")
+        if d_chk.get("width") == GRID_W and d_chk.get("latMax") == LAT_MAX and d_chk.get("lonMin") == LON_MIN:
+            print("[1/2] Using cached 7.9x9.3 km IGN DEM")
         else:
             fetch_ign_dem()
     else:
