@@ -424,8 +424,8 @@
         <input type="range" id="sl-grav" min="5.5" max="18" step="0.1" value="9.81" />
       </div>
       <div class="slider-group">
-        <div class="slider-label"><span>Impulsion Saut (Pop)</span><strong id="val-pop">6.5 m/s</strong></div>
-        <input type="range" id="sl-pop" min="3.0" max="12.0" step="0.25" value="6.5" />
+        <div class="slider-label"><span>Impulsion Saut (Pop)</span><strong id="val-pop">8.5 m/s</strong></div>
+        <input type="range" id="sl-pop" min="4.0" max="14.0" step="0.25" value="8.5" />
       </div>
       <div class="slider-group">
         <div class="slider-label"><span>Accroche Carres</span><strong id="val-grip">8.5</strong></div>
@@ -445,8 +445,8 @@
   <!-- Bottom Left: Controls -->
   <div class="hud-bottom-left">
     <div><span class="key">Q/D</span> ou <span class="key">A/D</span> / <span class="key">←→</span> Carve &amp; Spin en l'air</div>
-    <div><span class="key">Z/W</span> ou <span class="key">↑</span> Schuss (Tuck) / Frontflip &nbsp;·&nbsp; <span class="key">S</span> / <span class="key">↓</span> Freiner / Backflip</div>
-    <div><span class="key">Espace</span> Maintenir = charger, relâcher = Sauter (Pop)</div>
+    <div><span class="key">Z/W</span> ou <span class="key">↑</span> Schuss (vitesse) &nbsp;·&nbsp; <span class="key">S</span> / <span class="key">↓</span> Freiner / Backflip en l'air</div>
+    <div><span class="key">Espace</span> Sauter instantané (maintenir = saut plus haut)</div>
     <div><span class="key">Shift</span> / <span class="key">E</span> Grab en l'air &nbsp;·&nbsp; <span class="key">R</span> Respawn &nbsp;·&nbsp; <span class="key">1-4</span> Zones &nbsp;·&nbsp; <span class="key">C</span> Caméra</div>
   </div>
 
@@ -501,17 +501,17 @@
 
       const tuning = {
         gravity: 9.81,     // Real Earth gravity (m/s^2)
-        popPower: 6.5,     // Vertical leg-pop impulse velocity (m/s)
+        popPower: 8.5,     // Slope-perpendicular jump impulse velocity (m/s)
         carveGrip: 8.5,    // Lateral ski edge grip factor
-        snowMu: 0.032,     // Coulomb kinetic friction of waxed skis on snow
+        snowMu: 0.030,     // Coulomb kinetic friction of waxed skis on snow
         airSpinMult: 1.0,  // Air angular torque multiplier
         autoLevel: true
       };
 
       const PRESETS = {
-        newton: { gravity: 9.81, popPower: 6.5, carveGrip: 8.5,  snowMu: 0.032, airSpinMult: 1.0 },
-        steep:  { gravity: 12.2, popPower: 8.2, carveGrip: 11.0, snowMu: 0.025, airSpinMult: 1.25 },
-        moon:   { gravity: 6.8,  popPower: 7.4, carveGrip: 8.0,  snowMu: 0.026, airSpinMult: 1.15 }
+        newton: { gravity: 9.81, popPower: 8.5,  carveGrip: 8.5,  snowMu: 0.030, airSpinMult: 1.0 },
+        steep:  { gravity: 12.2, popPower: 10.0, carveGrip: 11.0, snowMu: 0.024, airSpinMult: 1.25 },
+        moon:   { gravity: 6.8,  popPower: 9.0,  carveGrip: 8.0,  snowMu: 0.025, airSpinMult: 1.15 }
       };
 
       // ============================================================
@@ -1484,9 +1484,7 @@
       // ============================================================
       const keys = {};
       let jumpHeld = false;
-      let jumpCharge = 0;
-      let jumpJustReleased = false;
-      let jumpReleaseCharge = 0;
+      let jumpBufferTimer = 0; // instant responsive jump buffer on Space press
 
       window.addEventListener('keydown', (e) => {
         ensureAudio();
@@ -1496,7 +1494,7 @@
         }
         if (code === 'Space' && !keys[code]) {
           jumpHeld = true;
-          jumpCharge = 0;
+          jumpBufferTimer = 0.16; // triggers jump immediately on press (or right on landing)
         }
         if (code === 'KeyR' && !keys[code]) respawnAt(currentSpawnIndex);
         if (code === 'Digit1' && !keys[code]) respawnAt(0);
@@ -1512,11 +1510,8 @@
 
       window.addEventListener('keyup', (e) => {
         const code = e.code;
-        if (code === 'Space' && jumpHeld) {
+        if (code === 'Space') {
           jumpHeld = false;
-          jumpJustReleased = true;
-          jumpReleaseCharge = jumpCharge;
-          jumpCharge = 0;
         }
         keys[code] = false;
       });
@@ -1558,6 +1553,9 @@
         state: 'ground',  // 'ground' | 'air' | 'grind' | 'crash'
         coyoteTimer: 0,
         takeoffGrace: 0,
+        jumpBoostTimer: 0,
+        flipLockUp: false, // prevents holding Z/W/Up for speed from causing accidental frontflips!
+        landCompress: 0,
         airTime: 0,
         crashTimer: 0,
         grindCooldown: 0,
@@ -1830,18 +1828,44 @@
         return false;
       }
 
+      const _jumpDir = new THREE.Vector3();
+
+      function enterAir(inp, isJumpPop, slopeNormal) {
+        player.state = 'air';
+        player.airTime = 0;
+        player.takeoffGrace = isJumpPop ? 0.12 : 0.09;
+        player.gForce = 0;
+        // CRITICAL: if player was holding Z/W/Up to go fast (Schuss), lock frontflip until they release & re-press in air!
+        player.flipLockUp = !!inp.tuck;
+        player.angVelPitch = 0;
+        player.angVelYaw = inp.steer * 2.1 * tuning.airSpinMult;
+
+        if (isJumpPop) {
+          // Uphill-safe slope-perpendicular jump impulse:
+          // - On downhill slopes: pushes UP and slightly forward perpendicular to the hill (clears downhill slope easily!)
+          // - On uphill kicker lips (n.z < 0): clamps n.z to 0 -> pure vertical +Y impulse, NEVER brakes forward speed!
+          if (slopeNormal) {
+            _jumpDir.set(slopeNormal.x * 0.5, Math.max(0.65, slopeNormal.y), Math.max(0, slopeNormal.z)).normalize();
+          } else {
+            _jumpDir.set(0, 1, 0);
+          }
+          player.vel.addScaledVector(_jumpDir, tuning.popPower);
+          player.pos.y += 0.12;
+          player.coyoteTimer = 0;
+          player.jumpBoostTimer = 0.16;
+          jumpBufferTimer = 0;
+          burstParticles(player.pos, 18, 5.0, false);
+          playOneShot('pop');
+        }
+      }
+
       function stepPhysics(dt) {
         const inp = getInputs();
         if (player.grindCooldown > 0) player.grindCooldown -= dt;
+        if (jumpBufferTimer > 0) jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
+        if (player.landCompress > 0) player.landCompress = Math.max(0, player.landCompress - dt * 3.8);
 
-        // Jump preload bar
-        if (jumpHeld && (player.state === 'ground' || player.state === 'grind' || player.coyoteTimer > 0)) {
-          jumpCharge = clamp(jumpCharge + dt * 2.1, 0, 1);
-          elChargeWrap.classList.add('visible');
-          elChargeBar.style.width = (jumpCharge * 100) + '%';
-        } else {
-          elChargeWrap.classList.remove('visible');
-        }
+        elChargeWrap.classList.remove('visible');
 
         // ---- CRASH STATE ----
         if (player.state === 'crash') {
@@ -1862,9 +1886,11 @@
             player.state = 'ground';
             player.airPitch = 0;
             player.airRoll = 0;
+            player.angVelYaw = 0;
+            player.angVelPitch = 0;
             player.vel.set(Math.sin(player.yaw) * 6, 0, Math.cos(player.yaw) * 6);
           }
-          jumpJustReleased = false;
+          jumpBufferTimer = 0;
           return;
         }
 
@@ -1902,17 +1928,11 @@
 
           // Pop off rail OR ride off end with full conserved momentum
           const offEnd = player.railT < 0 || player.railT > r.len;
-          if (jumpJustReleased || offEnd) {
-            player.state = 'air';
+          if (jumpBufferTimer > 0 || offEnd) {
+            const didPop = jumpBufferTimer > 0;
             player.rail = null;
             player.grindCooldown = 0.28;
-            player.takeoffGrace = 0.08;
-            if (jumpJustReleased) {
-              const popV = tuning.popPower * (0.62 + 0.38 * jumpReleaseCharge);
-              player.vel.y += popV;
-              playOneShot('pop');
-            }
-            jumpJustReleased = false;
+            enterAir(inp, didPop, null);
           }
           return;
         }
@@ -1932,9 +1952,7 @@
             _vHat.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
           }
 
-          // 1) Compute directional surface curvature kappa along travel path:
-          //    kappa > 0 : concave transition (bottom of ramp / halfpipe) -> higher G-force, curves velocity UP
-          //    kappa < 0 : convex crest / kicker lip -> normal force drops -> natural ballistic takeoff!
+          // 1) Compute directional surface curvature kappa along travel path
           let kappa = 0;
           if (vTanMag > 3.5) {
             const ds = clamp(vTanMag * dt * 2.8, 0.32, 1.25);
@@ -1947,17 +1965,9 @@
           const aNormal = tuning.gravity * _normal.y + kappa * vTanMag * vTanMag;
 
           // UNILATERAL CONTACT (Newton's 1st Law): Snow can ONLY push outward (aNormal > 0), NEVER pull you down!
-          // Crossing a kicker lip or sharp crest makes aNormal <= 0 -> detach with 100% of your 3D velocity!
           if (aNormal <= 0.15 && vTanMag > 5.5) {
-            player.state = 'air';
-            player.airTime = 0;
-            player.takeoffGrace = 0.09;
-            player.gForce = 0;
-            // Preserve exact tangential ramp velocity into ballistic flight!
             player.vel.copy(_vTan);
-            // Carry slight rotational impulse if already steering/pitching at lip
-            player.angVelYaw = inp.steer * 2.4 * tuning.airSpinMult;
-            player.angVelPitch = inp.pitch * 2.0 * tuning.airSpinMult;
+            enterAir(inp, jumpBufferTimer > 0, _normal);
             return;
           }
 
@@ -1989,8 +1999,8 @@
           _force.addScaledVector(_vHat, -(fFriction + fDrag));
 
           // Light skating / pole push at low speeds when holding Tuck (Z/W/Up)
-          if (inp.tuck && vTanMag < 12.5) {
-            _force.addScaledVector(_forward, SKIER_MASS * 4.8);
+          if (inp.tuck && vTanMag < 13.5) {
+            _force.addScaledVector(_forward, SKIER_MASS * 5.2);
           }
 
           // Integrate velocity strictly in tangential plane (concave normal curves trajectory smoothly!)
@@ -2001,13 +2011,13 @@
           let vSide = _vTan.dot(_right);
           const speedBeforeCarve = Math.hypot(vFwd, vSide);
 
-          // Edge bite scales realistically with normal pressure (higher G-force = sharper carve!)
+          // Edge bite scales realistically with normal pressure
           const pressureFactor = clamp(aNormal / Math.max(1, tuning.gravity), 0.35, 2.3);
           const edgeGrip = (inp.brake ? tuning.carveGrip * 0.38 : tuning.carveGrip) * pressureFactor;
           const prevSide = vSide;
           vSide *= Math.exp(-edgeGrip * dt);
 
-          // Clean carving redirects lateral momentum into forward direction (centripetal force does ~zero work!)
+          // Clean carving redirects lateral momentum into forward direction
           if (!inp.brake && vFwd >= -0.5) {
             const skidEnergyLoss = Math.abs(prevSide - vSide) * 0.14;
             const targetSpeed = Math.max(0, speedBeforeCarve - skidEnergyLoss);
@@ -2018,17 +2028,23 @@
           // Reconstruct 3D tangential velocity along slope
           player.vel.copy(_forward).multiplyScalar(vFwd).addScaledVector(_right, vSide);
 
-          // Visual carve lean & powerslide angle
+          // Visual carve lean, powerslide angle & cushioned landing crouch
           const targetLean = -inp.steer * clamp(horizSpeed / 22, 0.15, 1) * 0.55;
           player.carveLean = THREE.MathUtils.lerp(player.carveLean, targetLean, dt * 10);
           const targetSlip = inp.brake ? (inp.steer !== 0 ? inp.steer * 0.95 : 0.85) : clamp(-vSide * 0.045, -0.35, 0.35);
           player.slipAngle = THREE.MathUtils.lerp(player.slipAngle, targetSlip, dt * 9);
-          player.crouch = THREE.MathUtils.lerp(player.crouch, (jumpHeld ? 0.95 : inp.tuck ? 0.72 : 0.12), dt * 12);
+          const targetCrouch = clamp((inp.tuck ? 0.70 : 0.12) + player.landCompress * 0.65, 0, 1);
+          player.crouch = THREE.MathUtils.lerp(player.crouch, targetCrouch, dt * 14);
 
-          // 5) Advance Position & Secondary Ballistic Separation Check
+          // 5) Instant Newtonian Jump on Space press (buffered!)
+          if (jumpBufferTimer > 0) {
+            enterAir(inp, true, _normal);
+            return;
+          }
+
+          // 6) Advance Position & Secondary Ballistic Separation Check
           player.pos.addScaledVector(player.vel, dt);
 
-          // Keep within canyon walls
           if (Math.abs(player.pos.x) > MOUNTAIN_HALF_W - 14) {
             player.pos.x = Math.sign(player.pos.x) * (MOUNTAIN_HALF_W - 14);
             player.vel.x *= -0.4;
@@ -2044,32 +2060,9 @@
 
           // If inertia carried us cleanly above the dropping surface, launch into pure air!
           if (gap > 0.06 && player.vel.dot(_normalAfter) > 0.05 && vTanMag > 5.0) {
-            player.state = 'air';
-            player.airTime = 0;
-            player.takeoffGrace = 0.08;
-            player.gForce = 0;
-            player.angVelYaw = inp.steer * 2.4 * tuning.airSpinMult;
-            player.angVelPitch = inp.pitch * 2.0 * tuning.airSpinMult;
+            enterAir(inp, false, _normalAfter);
           } else {
             player.pos.y = surfY;
-          }
-
-          // 6) Explicit Jump / Ollie Impulse on Space release (NEVER subtracts forward/upward ramp velocity!)
-          if (jumpJustReleased) {
-            const popV = tuning.popPower * (0.60 + 0.40 * jumpReleaseCharge);
-            player.state = 'air';
-            player.airTime = 0;
-            player.coyoteTimer = 0;
-            player.takeoffGrace = 0.11;
-            player.gForce = 0;
-            player.pos.y += 0.08;
-            // Pure Newtonian upward leg-extension impulse added directly to existing 3D velocity!
-            player.vel.y += popV;
-            player.angVelYaw = inp.steer * 2.8 * tuning.airSpinMult;
-            player.angVelPitch = inp.pitch * 2.2 * tuning.airSpinMult;
-            burstParticles(player.pos, 16, 4.5, false);
-            playOneShot('pop');
-            jumpJustReleased = false;
           }
 
           // Snow spray when carving hard or braking
@@ -2110,30 +2103,43 @@
           if (player.takeoffGrace > 0) player.takeoffGrace -= dt;
           player.gForce = THREE.MathUtils.lerp(player.gForce, 0.0, Math.min(1, dt * 16));
 
-          // Coyote-time pop if player releases Space right after leaving a kicker lip!
+          // Unlock frontflip as soon as player releases Z/W/Up in mid-air
+          if (!inp.tuck) player.flipLockUp = false;
+
+          // Coyote-time jump if player taps Space right after leaving a kicker lip!
           if (player.coyoteTimer > 0) {
             player.coyoteTimer -= dt;
-            if (jumpJustReleased) {
-              const popV = tuning.popPower * (0.60 + 0.40 * jumpReleaseCharge);
-              player.vel.y += popV;
+            if (jumpBufferTimer > 0) {
+              player.vel.y += tuning.popPower * 0.9;
               player.coyoteTimer = 0;
+              player.jumpBoostTimer = 0.14;
               player.takeoffGrace = 0.10;
+              jumpBufferTimer = 0;
+              burstParticles(player.pos, 14, 4.5, false);
               playOneShot('pop');
-              jumpJustReleased = false;
             }
           }
-          jumpJustReleased = false;
 
-          // Pure Newtonian ballistic forces: F_g = (0, -m*g, 0) + quadratic aero drag F_d = -0.5 * rho * CdA * |v| * v
+          // Smooth hold-Space leg follow-through boost during initial ascent
+          if (player.jumpBoostTimer > 0) {
+            if (jumpHeld) {
+              player.vel.y += 12.5 * dt;
+              player.jumpBoostTimer -= dt;
+            } else {
+              player.jumpBoostTimer = 0;
+            }
+          }
+
+          // Pure Newtonian ballistic forces: F_g = (0, -m*g, 0) + quadratic aero drag
           const vMag = player.vel.length();
-          const airCdA = inp.grab ? 0.28 : 0.42;
+          const airCdA = (inp.grab || inp.tuck) ? 0.26 : 0.40;
           const dragOverM = (0.5 * AIR_DENSITY * airCdA * vMag) / SKIER_MASS;
           player.vel.x -= player.vel.x * dragOverM * dt;
           player.vel.y -= (tuning.gravity + player.vel.y * dragOverM) * dt;
           player.vel.z -= player.vel.z * dragOverM * dt;
           player.pos.addScaledVector(player.vel, dt);
 
-          // Angular momentum & torque in mid-air
+          // Angular momentum & torque in mid-air (with flipLockUp preventing accidental Z-held frontflips!)
           const maxSpin = 6.4 * tuning.airSpinMult;
           const maxFlip = 5.8 * tuning.airSpinMult;
           const yawTorque = 18.0 * tuning.airSpinMult;
@@ -2142,24 +2148,25 @@
           if (inp.steer !== 0) {
             player.angVelYaw = clamp(player.angVelYaw + inp.steer * yawTorque * dt, -maxSpin, maxSpin);
           } else {
-            // Opening arms/legs damps spin to spot landing
-            player.angVelYaw *= Math.exp(-5.2 * dt);
+            player.angVelYaw *= Math.exp(-5.4 * dt);
           }
 
-          if (inp.pitch !== 0) {
-            player.angVelPitch = clamp(player.angVelPitch + inp.pitch * pitchTorque * dt, -maxFlip, maxFlip);
+          // Only apply pitch torque for intentional flips (S/Down anytime, or fresh Z/W/Up press in mid-air!)
+          const effectivePitchInput = (inp.pitch > 0 && player.flipLockUp) ? 0 : inp.pitch;
+          if (effectivePitchInput !== 0) {
+            player.angVelPitch = clamp(player.angVelPitch + effectivePitchInput * pitchTorque * dt, -maxFlip, maxFlip);
           } else {
-            player.angVelPitch *= Math.exp(-5.4 * dt);
-            if (tuning.autoLevel && Math.abs(player.angVelPitch) < 1.8) {
+            player.angVelPitch *= Math.exp(-6.0 * dt);
+            if (tuning.autoLevel && Math.abs(player.angVelPitch) < 2.2) {
               const nearest = Math.round(player.airPitch / (Math.PI * 2)) * Math.PI * 2;
               const diff = nearest - player.airPitch;
-              if (Math.abs(diff) < 1.05) {
-                player.airPitch += diff * Math.min(1, dt * 4.2);
+              if (Math.abs(diff) < 1.45) {
+                player.airPitch += diff * Math.min(1, dt * 5.2);
               }
             }
           }
 
-          // Conservation of angular momentum (L = I * omega): tucking into a Grab lowers moment of inertia -> spins faster!
+          // Conservation of angular momentum (L = I * omega): Grab tucks body -> spins faster!
           const isGrabActive = inp.grab && player.airTime > 0.12;
           const inertiaFactor = isGrabActive ? 1.32 : 1.0;
 
@@ -2232,9 +2239,9 @@
         }
 
         // True Newtonian normal impact velocity (perpendicular to landing slope!)
-        // Landing on a matching downhill transition has low normalImpact -> silky smooth!
+        // Only wipe out if genuinely landing upside-down (on your head, > 100 degrees tilted)!
         const normalImpact = Math.max(0, -player.vel.dot(_normal));
-        const isCrash = (pitchErr > 1.05) || (normalImpact > 21 && pitchErr > 0.55);
+        const isCrash = (pitchErr > 1.75);
 
         if (isCrash) {
           triggerWipeout('CRASH ATTERRISSAGE!');
@@ -2247,6 +2254,8 @@
         player.airRoll = 0;
         player.angVelYaw = 0;
         player.angVelPitch = 0;
+        player.flipLockUp = false;
+        player.landCompress = clamp(normalImpact / 14, 0.2, 1.0);
         player.gForce = clamp(1.0 + normalImpact * 0.24, 1.0, 4.5);
 
         // Realign skis cleanly with travel vector if landed switch
@@ -2268,12 +2277,12 @@
         // Feedback & score
         const trk = computeTrickLabelAndPoints();
         const heavy = clamp(normalImpact / 14, 0.15, 1.0);
-        camShake = Math.max(camShake, heavy * 0.32);
+        camShake = Math.max(camShake, heavy * 0.30);
         burstParticles(player.pos, Math.round(12 + heavy * 22), 3.5 + heavy * 4.5, false);
         playOneShot('land');
 
         if (trk.points > 0 && trk.label) {
-          const bonus = (pitchErr < 0.28 && yawErr < 0.35 && normalImpact < 12) ? 1.25 : 1.0;
+          const bonus = (pitchErr < 0.35 && yawErr < 0.40 && normalImpact < 14) ? 1.25 : 1.0;
           const finalPts = Math.round(trk.points * bonus);
           player.totalScore += finalPts;
           if (finalPts > player.bestTrick) player.bestTrick = finalPts;
@@ -2343,8 +2352,14 @@
           skierRoot.quaternion.slerp(_yawQuat, Math.min(1, dt * 18));
           skierBody.rotation.set(0, 0, player.carveLean);
         } else {
-          // Air or crash: full 3D trick orientation!
-          _trickEuler.set(player.airPitch, player.yaw, player.airRoll, 'YXZ');
+          // Air or crash: full 3D trick orientation (with natural flight slope tilt when not flipping!)
+          let visualPitch = player.airPitch;
+          if (player.state === 'air' && Math.abs(player.angVelPitch) < 0.4 && Math.abs(player.flipAccum) < 0.4) {
+            const hSpd = Math.hypot(player.vel.x, player.vel.z);
+            const flightAngle = clamp(-Math.atan2(player.vel.y, Math.max(8, hSpd)) * 0.45, -0.35, 0.35);
+            visualPitch += flightAngle;
+          }
+          _trickEuler.set(visualPitch, player.yaw, player.airRoll, 'YXZ');
           _targetQuat.setFromEuler(_trickEuler);
           skierRoot.quaternion.slerp(_targetQuat, Math.min(1, dt * 18));
           skierBody.rotation.set(0, 0, 0);

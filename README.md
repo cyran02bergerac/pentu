@@ -13,9 +13,9 @@ Prototype de jeu de ski 3D dans le navigateur (inspiré de *Steep*) pour tester 
 | Touche | Action |
 | --- | --- |
 | `Q` / `D` (ou `A` / `D` ou `←` / `→`) | Carve au sol / Spin en l'air |
-| `Z` / `W` / `↑` | Schuss (vitesse) / Frontflip |
-| `S` / `↓` | Freiner (dérapage) / Backflip |
-| `Espace` | Maintenir pour charger, relâcher pour sauter (Pop) |
+| `Z` / `W` / `↑` | Schuss (vitesse) / Frontflip (ré-appuyer en l'air) |
+| `S` / `↓` | Freiner (dérapage) / Backflip en l'air |
+| `Espace` | Sauter instantané (maintenir = saut plus haut) |
 | `Shift` ou `E` | Grab en l'air |
 | `1` `2` `3` `4` | Téléportation (Sommet / Snowpark / Big Air / Halfpipe) |
 | `R` | Respawn rapide |
