@@ -1325,9 +1325,9 @@
       const container = document.getElementById('canvas-container');
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x9fd3ff);
-      scene.fog = new THREE.FogExp2(0xc4e2fb, 0.00014);
+      scene.fog = new THREE.FogExp2(0xc4e2fb, 0.000095);
 
-      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 14500);
+      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 22000);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1442,11 +1442,61 @@
       // 3B. DYNAMIC OPEN-WORLD CHUNK STREAMING ENGINE (4x4 = 16 CHUNKS)
       // ============================================================
       let worldManifest = null;
-      let CHUNK_COLS = 4, CHUNK_ROWS = 4, CHUNK_W = 5000, CHUNK_H = 5600;
+      let CHUNK_COLS = 5, CHUNK_ROWS = 10, CHUNK_W = 6630, CHUNK_H = 6870;
       let fallbackDem = null;
+      let distantHorizonMesh = null;
       const chunkMap = new Map(); // "cx_cz" -> { meta, status, group, tris, grid }
       let lastStreamChunkKey = '';
+      let lastStreamCheckMs = 0;
       let streamStartedLoop = false;
+
+      // Permanent low-poly 33x69 km IGN horizon terrain underneath HD chunks so there are NEVER empty voids!
+      function buildDistantHorizonMesh() {
+        if (!fallbackDem) return;
+        if (distantHorizonMesh) {
+          scene.remove(distantHorizonMesh);
+          distantHorizonMesh.geometry.dispose();
+          distantHorizonMesh.material.dispose();
+        }
+        const w = fallbackDem.w, h = fallbackDem.h, vals = fallbackDem.elev;
+        const geo = new THREE.PlaneGeometry(X_MAX - X_MIN, Z_MAX - Z_MIN, w - 1, h - 1);
+        geo.rotateX(-Math.PI / 2);
+        const pos = geo.attributes.position;
+        const cols = new Float32Array(pos.count * 3);
+        const cxMid = (X_MIN + X_MAX) * 0.5;
+        const czMid = (Z_MIN + Z_MAX) * 0.5;
+        for (let r = 0; r < h; r++) {
+          for (let c = 0; c < w; c++) {
+            const idx = r * w + c;
+            const alt = vals[idx];
+            const wx = X_MIN + (c / (w - 1)) * (X_MAX - X_MIN);
+            const wz = Z_MAX - (r / (h - 1)) * (Z_MAX - Z_MIN);
+            // Sit 4.2m underneath HD chunks so HD chunks always render cleanly on top with zero z-fighting!
+            const wy = (alt - ALT_BASE) - 4.2;
+            pos.setXYZ(idx, wx - cxMid, wy, wz - czMid);
+            let cr = 0.92, cg = 0.95, cb = 0.99;
+            if (wz < -27400 && alt >= 772 && alt <= 783.5) {
+              cr = 0.04; cg = 0.54; cb = 0.80;
+            } else if (alt < 1380) {
+              const vt = clamp((1380 - alt) / 380, 0, 0.82);
+              cr = cr * (1 - vt) + 0.42 * vt;
+              cg = cg * (1 - vt) + 0.62 * vt;
+              cb = cb * (1 - vt) + 0.36 * vt;
+            }
+            cols[idx * 3] = cr; cols[idx * 3 + 1] = cg; cols[idx * 3 + 2] = cb;
+          }
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        geo.computeVertexNormals();
+        const mat = new THREE.MeshStandardMaterial({
+          vertexColors: true, roughness: 0.86, metalness: 0.04,
+          polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4
+        });
+        distantHorizonMesh = new THREE.Mesh(geo, mat);
+        distantHorizonMesh.position.set(cxMid, 0, czMid);
+        distantHorizonMesh.receiveShadow = false;
+        scene.add(distantHorizonMesh);
+      }
 
       function sampleFallbackDemHeight(x, z) {
         if (!fallbackDem) return fallbackHeight(x, z);
@@ -1649,26 +1699,37 @@
         const pcx = clamp(Math.floor((player.pos.x - X_MIN) / CHUNK_W), 0, CHUNK_COLS - 1);
         const pcz = clamp(Math.floor((player.pos.z - Z_MIN) / CHUNK_H), 0, CHUNK_ROWS - 1);
         const curKey = `${pcx}_${pcz}`;
-        if (!force && curKey === lastStreamChunkKey) return;
+        const nowMs = performance.now();
+        // Re-check periodically (every 650ms) so fast direction changes or transient network retries ALWAYS complete!
+        if (!force && curKey === lastStreamChunkKey && (nowMs - lastStreamCheckMs) < 650) return;
         lastStreamChunkKey = curKey;
+        lastStreamCheckMs = nowMs;
 
-        // Build target set: 3x3 around player + 2-chunk lookahead when flying/hoverboarding fast (>180 km/h)!
+        // Build target list: full 5x5 neighborhood around player (radius 2 = ~16 km HD in every direction!), sorted nearest-first!
+        const targetSet = new Set();
         const targets = [];
-        for (let dz = -1; dz <= 1; dz++) {
-          for (let dx = -1; dx <= 1; dx++) targets.push([pcx + dx, pcz + dz]);
+        const addTarget = (cx, cz) => {
+          if (cx < 0 || cx >= CHUNK_COLS || cz < 0 || cz >= CHUNK_ROWS) return;
+          const k = `${cx}_${cz}`;
+          if (targetSet.has(k)) return;
+          targetSet.add(k);
+          targets.push([cx, cz, Math.hypot(cx - pcx, cz - pcz)]);
+        };
+        for (let dz = -2; dz <= 2; dz++) {
+          for (let dx = -2; dx <= 2; dx++) addTarget(pcx + dx, pcz + dz);
         }
         const hSpd = Math.hypot(player.vel.x, player.vel.z);
-        if (hSpd > 50) {
-          const lx = Math.round((player.vel.x / hSpd) * 2);
-          const lz = Math.round((player.vel.z / hSpd) * 2);
-          targets.push([pcx + lx, pcz + lz]);
-          targets.push([pcx + Math.sign(lx) * 2, pcz]);
-          targets.push([pcx, pcz + Math.sign(lz) * 2]);
+        if (hSpd > 45) {
+          const lx = Math.round((player.vel.x / hSpd) * 3);
+          const lz = Math.round((player.vel.z / hSpd) * 3);
+          addTarget(pcx + lx, pcz + lz);
+          addTarget(pcx + Math.sign(lx) * 3, pcz);
+          addTarget(pcx, pcz + Math.sign(lz) * 3);
         }
+        targets.sort((a, b) => a[2] - b[2]);
 
         for (let ti = 0; ti < targets.length; ti++) {
           const cx = targets[ti][0], cz = targets[ti][1];
-          if (cx < 0 || cx >= CHUNK_COLS || cz < 0 || cz >= CHUNK_ROWS) continue;
           const key = `${cx}_${cz}`;
           if (chunkMap.has(key)) continue;
           const cMeta = worldManifest.chunks.find(c => c.cx === cx && c.cz === cz);
@@ -1702,7 +1763,6 @@
               resnapEntitiesInBounds(cMeta.xMin, cMeta.xMax, cMeta.zMin, cMeta.zMax);
               updateChunkStatusText();
 
-              // Start the game loop immediately once the player's starting chunk arrives!
               if (!streamStartedLoop && key === curKey) {
                 streamStartedLoop = true;
                 startLoop();
@@ -1710,16 +1770,16 @@
             },
             undefined,
             (err) => {
-              console.warn('Chunk load failed:', cMeta.file, err);
+              console.warn('Chunk load failed (will auto-retry):', cMeta.file, err);
               chunkMap.delete(key);
             }
           );
         }
 
-        // Unload distant chunks (>= 3 chunks away) to keep browser RAM light!
+        // Unload distant chunks (>= 4 chunks away) to keep RAM smooth while maintaining full panoramic view!
         for (const [key, ch] of Array.from(chunkMap.entries())) {
           const dist = Math.max(Math.abs(ch.meta.cx - pcx), Math.abs(ch.meta.cz - pcz));
-          if (dist >= 3 && ch.status === 'loaded') {
+          if (dist >= 4 && ch.status === 'loaded') {
             disposeChunkGroup(ch.group);
             chunkMap.delete(key);
           }
@@ -7530,7 +7590,10 @@
         if (meta.chunkRows) CHUNK_ROWS = meta.chunkRows;
         if (meta.chunkW) CHUNK_W = meta.chunkW;
         if (meta.chunkH) CHUNK_H = meta.chunkH;
-        if (meta.fallbackDem) fallbackDem = meta.fallbackDem;
+        if (meta.fallbackDem) {
+          fallbackDem = meta.fallbackDem;
+          buildDistantHorizonMesh();
+        }
         if (meta.rails) {
           railRuntime = meta.rails.map(r => {
             const p0 = new THREE.Vector3(...r.p0);
