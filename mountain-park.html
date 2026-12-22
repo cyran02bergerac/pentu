@@ -98,6 +98,127 @@
     .mode-pill.foot { background: #4ade80; color: #052e16; }
     .mode-pill.gondola { background: #facc15; color: #422006; }
     .mode-pill.snowmobile { background: #f97316; color: #fff; }
+    .mode-pill.heli { background: #ef4444; color: #fff; }
+
+    /* Combat, Crosshair, Sniper Scope & Damage Flash */
+    #damage-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 42%, rgba(220, 38, 38, 0.72) 100%);
+      opacity: 0;
+      transition: opacity 0.14s ease-out;
+      z-index: 40;
+    }
+    #crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: none;
+      z-index: 45;
+    }
+    #crosshair.visible { display: block; }
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
+    }
+    #crosshair::before { left: 11px; top: 3px; width: 2px; height: 18px; }
+    #crosshair::after  { top: 11px; left: 3px; width: 18px; height: 2px; }
+    #hitmarker {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      font-size: 26px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 8px rgba(0,0,0,0.9);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s, transform 0.12s;
+      z-index: 48;
+    }
+    #hitmarker.show { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+    #hitmarker.head { color: #f87171; }
+    #sniper-scope {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 44;
+      background: radial-gradient(circle at center, transparent 27%, rgba(3, 7, 15, 0.98) 29.5%);
+    }
+    #sniper-scope.active { display: block; }
+    #sniper-scope .scope-h {
+      position: absolute; left: 0; right: 0; top: 50%; height: 1.5px;
+      background: rgba(15, 23, 42, 0.9);
+    }
+    #sniper-scope .scope-v {
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px;
+      background: rgba(15, 23, 42, 0.9);
+    }
+    #sniper-scope .scope-dot {
+      position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+    }
+    #weapon-hud {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10, 18, 32, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 14px;
+      padding: 8px 16px;
+      display: none;
+      align-items: center;
+      gap: 14px;
+      pointer-events: none;
+      z-index: 30;
+    }
+    #weapon-hud.visible { display: flex; }
+    .hp-bar-wrap {
+      width: 96px;
+      height: 8px;
+      background: rgba(255,255,255,0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    #hp-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.15s;
+    }
+    #heli-hud {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(12, 22, 38, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      border-radius: 12px;
+      padding: 7px 14px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      display: none;
+      pointer-events: none;
+      z-index: 25;
+      white-space: nowrap;
+    }
+    #heli-hud.visible { display: block; }
     .map-source {
       font-size: 10px;
       opacity: 0.72;
@@ -595,6 +716,28 @@
 <body>
   <div id="canvas-container"></div>
   <div id="speed-vignette"></div>
+  <div id="damage-flash"></div>
+  <div id="crosshair"></div>
+  <div id="hitmarker">✕</div>
+  <div id="sniper-scope">
+    <div class="scope-h"></div>
+    <div class="scope-v"></div>
+    <div class="scope-dot"></div>
+  </div>
+  <div id="heli-hud">🚁 HÉLICO 320 KM/H · [Espace] Monter · [Ctrl / E] Descendre · [Z/S/Q/D] Voler · [Shift] Boost · [F] Sauter en ski</div>
+  <div id="weapon-hud">
+    <div>
+      <div style="font-size:10px;opacity:0.65;letter-spacing:1px;text-transform:uppercase;">Santé (Tir allié ON)</div>
+      <div style="display:flex;align-items:center;gap:7px;margin-top:2px;">
+        <div class="hp-bar-wrap"><div id="hp-bar-fill"></div></div>
+        <strong id="hp-val" style="font-size:12px;">100</strong>
+      </div>
+    </div>
+    <div id="weapon-slot-info" style="border-left:1px solid rgba(255,255,255,0.16);padding-left:12px;display:none;">
+      <div style="font-size:12px;font-weight:900;" id="weapon-name">🔫 Pistolet</div>
+      <div style="font-size:11px;opacity:0.85;"><strong id="ammo-val">12 / 12</strong> &nbsp;·&nbsp; Clic G Tirer · Clic D/V Viser · T Recharger · G Poser</div>
+    </div>
+  </div>
 
   <!-- Loading Overlay -->
   <div id="loading-overlay">
@@ -639,7 +782,7 @@
     <div class="btn-row">
       <button class="hud-btn active" data-spawn="0" title="Touche 1">1 · PSV 1400</button>
       <button class="hud-btn" data-spawn="1" title="Touche 2">2 · PSV 1600</button>
-      <button class="hud-btn" data-spawn="2" title="Touche 3">3 · PSV 1800 (Motos)</button>
+      <button class="hud-btn" data-spawn="2" title="Touche 3">3 · PSV 1800 (Motos &amp; Hélico)</button>
       <button class="hud-btn" data-spawn="3" title="Touche 4">4 · Snowpark</button>
       <button class="hud-btn" data-spawn="4" title="Touche 5">5 · La Pendine</button>
       <button class="hud-btn" data-spawn="5" title="Touche 6">6 · Vallouise</button>
@@ -722,10 +865,10 @@
 
   <!-- Bottom Left: Dynamic Controls -->
   <div class="hud-bottom-left" id="controls-hint">
-    <div><span class="key">Z/Q/S/D</span> ou <span class="key">Flèches</span> Se déplacer / Carve / Conduire</div>
-    <div><span class="key">F</span> Prendre les Œufs / Moto Route &amp; Motoneige (Conducteur ou Passager)</div>
-    <div><span class="key">X</span> Mode Pied ↔ Ski &nbsp;·&nbsp; <span class="key">P</span> Téléphone / Plan des pistes GPS</div>
-    <div><span class="key">Espace</span> Sauter / Turbo Œufs &nbsp;·&nbsp; <span class="key">Shift</span> Sprint / Grab / Turbo (170–250 km/h)</div>
+    <div><span class="key">Z/Q/S/D</span> ou <span class="key">Flèches</span> Déplacer / Carve / Conduire / Voler</div>
+    <div><span class="key">F</span> Œufs / Hélico / Motos (Conducteur &amp; Passager) / Armes (Église PSV)</div>
+    <div><span class="key">X</span> Pied ↔ Ski &nbsp;·&nbsp; <span class="key">P</span> Téléphone GPS &nbsp;·&nbsp; <span class="key">Clic G/D</span> Tirer / Lunette Sniper</div>
+    <div><span class="key">Espace</span> Sauter / Monter Hélico &nbsp;·&nbsp; <span class="key">Ctrl/E</span> Descendre Hélico &nbsp;·&nbsp; <span class="key">Shift</span> Boost</div>
   </div>
 
   <!-- Smartphone Ski-GPS App (Plan des pistes Puy-Saint-Vincent + Position live) -->
@@ -996,6 +1139,8 @@
           const isTerrain = (name === 'Mountain_Terrain')
             || (name === 'Mountain_Roads_Deck')
             || (name === 'Mountain_Roads_Embankment')
+            || (name === 'PSV_Church_Floor')
+            || (name === 'Helipad_1800_Deck')
             || (name.startsWith('Kicker_') && !name.includes('_Lip') && !name.includes('_Flag') && !name.includes('_Pole'));
           if (!isTerrain) return;
 
@@ -1093,6 +1238,8 @@
       }
 
       function getZoneName(x, z, alt) {
+        if (Math.hypot(x - 1352, z - 548) < 24) return '⛪ Église · Puy-Saint-Vincent';
+        if (Math.hypot(x - 162, z - (-485)) < 18) return '🚁 Héliport · Station 1800';
         if (Math.hypot(x - 627, z - 2702) < 420) return 'Vallouise · Village (1168 m)';
         if (Math.hypot(x - 423, z - 994) < 260) return 'Le Puy · Hameau';
         if (Math.hypot(x - 1080, z - 670) < 290) return 'PSV Village · Les Alberts';
@@ -1116,6 +1263,10 @@
       let obstacles = [];
       const gondolaLifts = [];
       const snowmobiles = [];
+      const helicopters = [];
+      const worldWeapons = [];
+      const tracers = [];
+      let churchMeta = { x: 1352, y: 361, z: 548 };
 
       const SPAWNS = [
         { name: 'PSV 1400 · Les Prés',  x: 1402,  z: 522,   yaw: -2.35, mode: 'foot' },
@@ -1481,6 +1632,224 @@
       }
 
       // ============================================================
+      // 6C. ALPINE RESCUE HELICOPTER (320 KM/H · MULTI-PASSENGER!)
+      // ============================================================
+      function buildHelicopterMesh(accentHex = 0xdc2626) {
+        const g = new THREE.Group();
+        const body = new THREE.Group();
+        g.add(body);
+
+        const paintMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.30, metalness: 0.25 });
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.12 });
+        const darkMat  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.45 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.10, metalness: 0.78, transparent: true, opacity: 0.68 });
+        const bladeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.55 });
+        const strobeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 2.2 });
+
+        // Twin steel landing skids
+        [-1.08, 1.08].forEach(sx => {
+          const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.4, 8), darkMat);
+          skid.rotation.x = Math.PI / 2;
+          skid.position.set(sx, 0.08, 0.2);
+          body.add(skid);
+          [-0.9, 1.1].forEach(sz => {
+            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.85, 6), darkMat);
+            strut.position.set(sx * 0.82, 0.45, sz);
+            strut.rotation.z = sx > 0 ? 0.36 : -0.36;
+            body.add(strut);
+          });
+        });
+
+        // Main cabin fuselage + white rescue stripe
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.65, 3.85), paintMat);
+        cabin.position.set(0, 1.55, 0.05);
+        cabin.castShadow = true;
+        body.add(cabin);
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.34, 3.60), whiteMat);
+        stripe.position.set(0, 1.32, 0.05);
+        body.add(stripe);
+
+        // Aerodynamic nose + wrap-around cockpit canopy
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.15, 1.45), paintMat);
+        nose.position.set(0, 1.25, 2.35);
+        nose.rotation.x = 0.22;
+        nose.castShadow = true;
+        body.add(nose);
+
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.92, 1.75), glassMat);
+        canopy.position.set(0, 1.88, 1.92);
+        canopy.rotation.x = 0.38;
+        body.add(canopy);
+
+        // Roof turbine cowling & rotor mast
+        const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.52, 2.35), whiteMat);
+        cowl.position.set(0, 2.58, -0.15);
+        body.add(cowl);
+
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.72, 8), darkMat);
+        mast.position.set(0, 3.05, 0.15);
+        body.add(mast);
+
+        // Tapered tail boom + vertical fin + horizontal stabilizers
+        const tailBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.44, 5.2, 8), paintMat);
+        tailBoom.rotation.x = Math.PI / 2;
+        tailBoom.position.set(0, 1.88, -4.1);
+        tailBoom.castShadow = true;
+        body.add(tailBoom);
+
+        const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.75, 0.95), whiteMat);
+        tailFin.position.set(0, 2.42, -6.55);
+        tailFin.rotation.x = -0.25;
+        body.add(tailFin);
+
+        const hStab = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.10, 0.55), paintMat);
+        hStab.position.set(0, 1.88, -5.2);
+        body.add(hStab);
+
+        const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), strobeMat);
+        strobe.position.set(0, 3.32, -6.65);
+        body.add(strobe);
+
+        // 4-blade Main Rotor
+        const mainRotor = new THREE.Group();
+        mainRotor.position.set(0, 3.38, 0.15);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 10), darkMat);
+        mainRotor.add(hub);
+        for (let b = 0; b < 4; b++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 4.65), bladeMat);
+          const pivot = new THREE.Group();
+          pivot.rotation.y = (b * Math.PI) / 2;
+          blade.position.z = 2.35;
+          pivot.add(blade);
+          mainRotor.add(pivot);
+        }
+        body.add(mainRotor);
+
+        // Tail Rotor
+        const tailRotor = new THREE.Group();
+        tailRotor.position.set(0.24, 2.45, -6.55);
+        for (let b = 0; b < 2; b++) {
+          const tb = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.45, 0.14), bladeMat);
+          tb.rotation.x = (b * Math.PI) / 2;
+          tailRotor.add(tb);
+        }
+        body.add(tailRotor);
+
+        return { group: g, body, mainRotor, tailRotor, strobe };
+      }
+
+      function setupHelicopterFromMeta(cfg) {
+        if (!cfg) return;
+        const built = buildHelicopterMesh(0xdc2626);
+        const y = Math.max(getSurfaceHeight(cfg.x, cfg.z), cfg.y || 0);
+        built.group.position.set(cfg.x, y, cfg.z);
+        built.group.rotation.y = cfg.yaw || -2.35;
+        scene.add(built.group);
+
+        helicopters.push({
+          id: 0,
+          mesh: built.group,
+          body: built.body,
+          mainRotor: built.mainRotor,
+          tailRotor: built.tailRotor,
+          strobe: built.strobe,
+          pos: new THREE.Vector3(cfg.x, y, cfg.z),
+          vel: new THREE.Vector3(),
+          yaw: cfg.yaw || -2.35,
+          pitchVis: 0,
+          rollVis: 0,
+          rotorAngle: 0,
+          rotorRpm: 0.4
+        });
+      }
+
+      // ============================================================
+      // 6D. WEAPONS (2 PISTOLS + 2 SNIPERS HIDDEN IN PSV CHURCH!)
+      // ============================================================
+      const WEAPON_DEFS = {
+        pistol: { name: 'Pistolet', icon: '🔫', mag: 12, fireRate: 0.26, reloadTime: 1.15, dmg: 25, headDmg: 45, range: 260, zoomFov: 48 },
+        sniper: { name: 'Sniper',   icon: '🎯', mag: 5,  fireRate: 1.10, reloadTime: 1.95, dmg: 75, headDmg: 100, range: 1900, zoomFov: 15 }
+      };
+
+      function buildWeaponMesh(kind, withHalo = false) {
+        const g = new THREE.Group();
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.78 });
+        const darkMat  = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65, metalness: 0.3 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: kind === 'sniper' ? 0x38bdf8 : 0xf59e0b, emissive: kind === 'sniper' ? 0x0ea5e9 : 0xf59e0b, emissiveIntensity: 0.9 });
+
+        if (kind === 'sniper') {
+          // Precision long-barrel sniper rifle + optical scope!
+          const stock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.56), darkMat);
+          stock.position.set(0, 0, -0.18);
+          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 1.05, 8), metalMat);
+          barrel.rotation.x = Math.PI / 2;
+          barrel.position.set(0, 0.04, 0.52);
+          const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.044, 0.38, 8), metalMat);
+          scope.rotation.x = Math.PI / 2;
+          scope.position.set(0, 0.13, 0.12);
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 8), accentMat);
+          lens.rotation.x = Math.PI / 2;
+          lens.position.set(0, 0.13, 0.32);
+          g.add(stock, barrel, scope, lens);
+        } else {
+          // Tactical semi-auto pistol
+          const slide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.34), metalMat);
+          slide.position.set(0, 0.06, 0.10);
+          const grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.17, 0.09), darkMat);
+          grip.position.set(0, -0.04, -0.02);
+          grip.rotation.x = -0.22;
+          const sight = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.04), accentMat);
+          sight.position.set(0, 0.11, 0.25);
+          g.add(slide, grip, sight);
+        }
+
+        let ring = null;
+        if (withHalo) {
+          ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.45, 0.58, 18),
+            new THREE.MeshBasicMaterial({ color: kind === 'sniper' ? 0x38bdf8 : 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = -0.18;
+          g.add(ring);
+        }
+        return { group: g, ring };
+      }
+
+      function setupChurchWeaponsFromMeta(list) {
+        if (!Array.isArray(list)) return;
+        list.forEach((cfg) => {
+          const built = buildWeaponMesh(cfg.kind, true);
+          built.group.position.set(cfg.x, cfg.y, cfg.z);
+          built.group.scale.setScalar(1.35);
+          scene.add(built.group);
+          worldWeapons.push({
+            id: cfg.id,
+            kind: cfg.kind,
+            homePos: new THREE.Vector3(cfg.x, cfg.y, cfg.z),
+            pos: new THREE.Vector3(cfg.x, cfg.y, cfg.z),
+            mesh: built.group,
+            ring: built.ring,
+            takenLocal: false
+          });
+        });
+      }
+
+      function spawnBulletTracer(p0, p1, isSniper) {
+        const geo = new THREE.BufferGeometry().setFromPoints([p0.clone(), p1.clone()]);
+        const mat = new THREE.LineBasicMaterial({
+          color: isSniper ? 0x38bdf8 : 0xfde047,
+          transparent: true,
+          opacity: 0.95
+        });
+        const line = new THREE.Line(geo, mat);
+        line.frustumCulled = false;
+        scene.add(line);
+        tracers.push({ line, mat, geo, life: isSniper ? 0.34 : 0.18, maxLife: isSniper ? 0.34 : 0.18 });
+      }
+
+      // ============================================================
       // 7. EXPRESSIVE PRIMITIVE PLAYER CHARACTER (SKIS + ON-FOOT)
       // ============================================================
       const skierRoot = new THREE.Group();
@@ -1570,7 +1939,20 @@
         upperGroup.add(armR);
         const poleR = armR.children[1];
 
-        return { skiGroup, backSkis, upperGroup, legL, legR, armL, armR, poleL, poleR, jacketMat };
+        // Held weapon meshes attached cleanly to right hand!
+        const handPistol = buildWeaponMesh('pistol', false).group;
+        handPistol.position.set(0, -0.44, 0.12);
+        handPistol.rotation.x = Math.PI / 2;
+        handPistol.visible = false;
+        armR.add(handPistol);
+
+        const handSniper = buildWeaponMesh('sniper', false).group;
+        handSniper.position.set(0, -0.44, 0.18);
+        handSniper.rotation.x = Math.PI / 2;
+        handSniper.visible = false;
+        armR.add(handSniper);
+
+        return { skiGroup, backSkis, upperGroup, legL, legR, armL, armR, poleL, poleR, jacketMat, handPistol, handSniper };
       }
       const parts = buildSkier();
 
@@ -1764,6 +2146,27 @@
           gain.gain.setValueAtTime(0.09, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
           osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'pistol') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(68, now + 0.11);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now); osc.stop(now + 0.13);
+        } else if (type === 'sniper') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(34, now + 0.32);
+          gain.gain.setValueAtTime(0.34, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.start(now); osc.stop(now + 0.38);
+        } else if (type === 'hit' || type === 'headshot') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(type === 'headshot' ? 1480 : 980, now);
+          osc.frequency.exponentialRampToValueAtTime(type === 'headshot' ? 2100 : 1220, now + 0.08);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          osc.start(now); osc.stop(now + 0.12);
         }
       }
 
@@ -1789,13 +2192,19 @@
         grindGain.gain.setTargetAtTime(state === 'grind' ? 0.075 : 0, t, 0.03);
         if (state === 'grind') grindOsc.frequency.setTargetAtTime(170 + speed * 4, t, 0.04);
 
-        const isMoto = (state === 'snowmobile' || state === 'bike');
-        engineGain.gain.setTargetAtTime(isMoto ? (0.065 + Math.abs(throttle) * 0.055) : 0, t, 0.05);
-        if (state === 'bike') {
-          // High-revving inline-4 sportbike scream up to 250 km/h!
-          engineOsc.frequency.setTargetAtTime(84 + speed * 4.7 + Math.abs(throttle) * 58, t, 0.04);
-        } else if (state === 'snowmobile') {
-          engineOsc.frequency.setTargetAtTime(48 + speed * 3.1 + Math.abs(throttle) * 32, t, 0.05);
+        const isMoto = (state === 'snowmobile' || state === 'bike' || state === 'heli');
+        if (state === 'heli') {
+          // Deep alpine helicopter rotor chop!
+          const chop = 0.055 + Math.abs(Math.sin(t * 26.0)) * 0.055 + Math.abs(throttle) * 0.03;
+          engineGain.gain.setTargetAtTime(chop, t, 0.02);
+          engineOsc.frequency.setTargetAtTime(36 + speed * 0.45 + Math.abs(throttle) * 16, t, 0.04);
+        } else {
+          engineGain.gain.setTargetAtTime(isMoto ? (0.065 + Math.abs(throttle) * 0.055) : 0, t, 0.05);
+          if (state === 'bike') {
+            engineOsc.frequency.setTargetAtTime(84 + speed * 4.7 + Math.abs(throttle) * 58, t, 0.04);
+          } else if (state === 'snowmobile') {
+            engineOsc.frequency.setTargetAtTime(48 + speed * 3.1 + Math.abs(throttle) * 32, t, 0.05);
+          }
         }
       }
 
@@ -1805,6 +2214,9 @@
       const keys = {};
       let jumpHeld = false;
       let jumpBufferTimer = 0;
+      const mouseNdc = new THREE.Vector2(0, 0);
+      let rightMouseDown = false;
+      let lastAimMouseX = null, lastAimMouseY = null;
 
       window.addEventListener('keydown', (e) => {
         if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
@@ -1817,6 +2229,10 @@
         }
         if (code === 'KeyF' && !keys[code]) handleInteract();
         if (code === 'KeyX' && !keys[code]) toggleSkiFootMode();
+        if (code === 'KeyG' && !keys[code]) dropEquippedWeapon();
+        if (code === 'KeyT' && !keys[code]) startReloadWeapon();
+        if (code === 'KeyV' && !keys[code]) toggleAimScope();
+        if (code === 'Escape' && player.isAiming) setAimScope(false);
         if (code === 'KeyR' && !keys[code]) respawnAt(currentSpawnIndex);
         if (code === 'Digit1' && !keys[code]) respawnAt(0);
         if (code === 'Digit2' && !keys[code]) respawnAt(1);
@@ -1837,12 +2253,51 @@
         keys[e.code] = false;
       });
 
+      renderer.domElement.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+      window.addEventListener('mousemove', (e) => {
+        mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        if (player.isAiming && player.weapon) {
+          const sens = player.weapon === 'sniper' ? 0.0018 : 0.0038;
+          let dx = 0, dy = 0;
+          if (document.pointerLockElement === renderer.domElement) {
+            dx = e.movementX; dy = e.movementY;
+          } else if (lastAimMouseX !== null) {
+            dx = e.clientX - lastAimMouseX; dy = e.clientY - lastAimMouseY;
+          }
+          lastAimMouseX = e.clientX; lastAimMouseY = e.clientY;
+          player.aimYaw -= dx * sens;
+          player.aimPitch = clamp(player.aimPitch - dy * sens, -1.05, 1.05);
+          if (player.mode === 'foot') player.yaw = player.aimYaw;
+        } else {
+          lastAimMouseX = null; lastAimMouseY = null;
+        }
+      });
+      renderer.domElement.addEventListener('mousedown', (e) => {
+        ensureAudio();
+        if (e.button === 2) {
+          if (player.weapon) {
+            rightMouseDown = true;
+            setAimScope(true);
+          }
+        } else if (e.button === 0) {
+          if (player.weapon && !phoneMap.open) fireWeapon();
+        }
+      });
+      window.addEventListener('mouseup', (e) => {
+        if (e.button === 2 && rightMouseDown) {
+          rightMouseDown = false;
+          setAimScope(false);
+        }
+      });
+
       function getInputs() {
         const left  = !!(keys['KeyA'] || keys['ArrowLeft']);
         const right = !!(keys['KeyD'] || keys['ArrowRight']);
         const up    = !!(keys['KeyW'] || keys['ArrowUp']);
         const down  = !!(keys['KeyS'] || keys['ArrowDown']);
         const shift = !!(keys['ShiftLeft'] || keys['ShiftRight']);
+        const descend = !!(keys['ControlLeft'] || keys['ControlRight'] || keys['KeyE']);
         const grab  = !!(shift || keys['KeyE']);
         return {
           steer: (left ? 1 : 0) - (right ? 1 : 0),
@@ -1850,6 +2305,7 @@
           tuck: up,
           brake: down,
           shift,
+          descend,
           grab
         };
       }
@@ -1887,9 +2343,23 @@
         gondolaGoingUp: true,
         gondolaCamYaw: 0,
 
-        // Snowmobile & Passenger state
+        // Snowmobile, Helicopter & Passenger state
         moto: null,
-        passengerOf: null, // remote peerId whose snowmobile we're riding behind!
+        heli: null,
+        passengerOf: null, // remote peerId whose vehicle we're riding!
+
+        // Combat & Weapons (2 Pistols + 2 Snipers hidden in PSV Church, Friendly Fire ON!)
+        hp: 100,
+        koTimer: 0,
+        lastDamageTime: 0,
+        weapon: null,      // null | 'pistol' | 'sniper'
+        weaponSlot: -1,
+        ammo: 0,
+        fireCd: 0,
+        reloadTimer: 0,
+        isAiming: false,
+        aimYaw: 0,
+        aimPitch: 0,
 
         // Rail grind state
         rail: null,
@@ -1930,6 +2400,277 @@
       const elGondolaStatus = document.getElementById('gondola-status');
       const elGondolaFill   = document.getElementById('gondola-bar-fill');
       const elVignette  = document.getElementById('speed-vignette');
+      const elHeliHud   = document.getElementById('heli-hud');
+      const elWeaponHud = document.getElementById('weapon-hud');
+      const elWeaponSlotInfo = document.getElementById('weapon-slot-info');
+      const elWeaponName = document.getElementById('weapon-name');
+      const elAmmoVal   = document.getElementById('ammo-val');
+      const elHpVal     = document.getElementById('hp-val');
+      const elHpFill    = document.getElementById('hp-bar-fill');
+      const elCrosshair = document.getElementById('crosshair');
+      const elHitmarker = document.getElementById('hitmarker');
+      const elSniperScope = document.getElementById('sniper-scope');
+      const elDamageFlash = document.getElementById('damage-flash');
+      let hitmarkerTimer = 0, damageFlashTimer = 0;
+
+      function updateWeaponUI() {
+        const showHud = !!player.weapon || player.hp < 100 || player.koTimer > 0;
+        elWeaponHud.classList.toggle('visible', showHud);
+        elHpVal.textContent = Math.max(0, Math.round(player.hp));
+        elHpFill.style.width = clamp(player.hp, 0, 100) + '%';
+        elHpFill.style.background = player.hp > 50 ? 'linear-gradient(90deg,#22c55e,#4ade80)'
+          : player.hp > 25 ? 'linear-gradient(90deg,#f59e0b,#facc15)'
+          : 'linear-gradient(90deg,#dc2626,#ef4444)';
+        if (player.weapon) {
+          const def = WEAPON_DEFS[player.weapon];
+          elWeaponSlotInfo.style.display = 'block';
+          elWeaponName.textContent = `${def.icon} ${def.name}`;
+          elAmmoVal.textContent = player.reloadTimer > 0 ? 'RECHARGEMENT…' : `${player.ammo} / ${def.mag}`;
+        } else {
+          elWeaponSlotInfo.style.display = 'none';
+        }
+        const canAim = !!player.weapon && player.mode !== 'gondola' && player.mode !== 'heli';
+        elCrosshair.classList.toggle('visible', canAim && !(player.isAiming && player.weapon === 'sniper'));
+        elSniperScope.classList.toggle('active', canAim && player.isAiming && player.weapon === 'sniper');
+      }
+
+      function setAimScope(active) {
+        if (!player.weapon || player.mode === 'gondola' || player.mode === 'heli') active = false;
+        if (player.isAiming === active) return;
+        player.isAiming = active;
+        if (active) {
+          player.aimYaw = player.yaw;
+          player.aimPitch = 0;
+          lastAimMouseX = null; lastAimMouseY = null;
+        } else if (document.pointerLockElement === renderer.domElement) {
+          try { document.exitPointerLock(); } catch (e) {}
+        }
+        updateWeaponUI();
+      }
+      function toggleAimScope() {
+        if (!player.weapon) return;
+        setAimScope(!player.isAiming);
+        if (player.isAiming && renderer.domElement.requestPointerLock) {
+          try { renderer.domElement.requestPointerLock(); } catch (e) {}
+        }
+      }
+      function startReloadWeapon() {
+        if (!player.weapon || player.reloadTimer > 0) return;
+        const def = WEAPON_DEFS[player.weapon];
+        if (player.ammo >= def.mag) return;
+        player.reloadTimer = def.reloadTime;
+        playOneShot('click');
+        updateWeaponUI();
+      }
+      function dropEquippedWeapon() {
+        if (!player.weapon) return;
+        const slot = worldWeapons.find(w => w.id === player.weaponSlot);
+        if (slot) {
+          slot.takenLocal = false;
+          slot.pos.set(player.pos.x + Math.sin(player.yaw) * 1.4, player.pos.y + 0.55, player.pos.z + Math.cos(player.yaw) * 1.4);
+          slot.mesh.position.copy(slot.pos);
+          slot.mesh.visible = true;
+        }
+        const nm = WEAPON_DEFS[player.weapon].name;
+        player.weapon = null;
+        player.weaponSlot = -1;
+        player.ammo = 0;
+        player.reloadTimer = 0;
+        setAimScope(false);
+        playOneShot('click');
+        showToast(`${nm} posé au sol`, 'info');
+        updateWeaponUI();
+      }
+
+      function sendCombatPacket(pkt) {
+        if (mp.role === 'host') {
+          mp.guestConns.forEach(entry => {
+            if (entry.conn.open) { try { entry.conn.send(pkt); } catch (e) {} }
+          });
+        } else if (mp.role === 'guest' && mp.hostConn && mp.hostConn.open) {
+          try { mp.hostConn.send(pkt); } catch (e) {}
+        }
+      }
+
+      function applyLocalHit(dmg, head, fromName, wpn) {
+        if (player.koTimer > 0) return;
+        player.hp = Math.max(0, player.hp - dmg);
+        player.lastDamageTime = performance.now();
+        damageFlashTimer = 0.45;
+        elDamageFlash.style.opacity = '1';
+        camShake = Math.max(camShake, head ? 0.55 : 0.30);
+        playOneShot('crash');
+        const wLabel = wpn === 'sniper' ? 'Sniper' : 'Pistolet';
+        if (player.hp <= 0) {
+          player.koTimer = 3.2;
+          setAimScope(false);
+          if (player.mode === 'snowmobile' && player.moto) { player.moto.vel.set(0, 0, 0); player.moto = null; }
+          if (player.mode === 'heli' && player.heli) { player.heli = null; }
+          player.passengerOf = null;
+          player.cabin = null;
+          player.mode = 'ski';
+          triggerWipeout(`💀 ÉLIMINÉ par ${fromName} (${wLabel}${head ? ' HEADSHOT' : ''}) !`);
+        } else {
+          showToast(`Touché par ${fromName} (-${dmg} HP${head ? ' HEADSHOT!' : ''})`, 'fail');
+        }
+        updateWeaponUI();
+      }
+
+      const _shootRaycaster = new THREE.Raycaster();
+      const _shootOrigin = new THREE.Vector3();
+      const _shootDir = new THREE.Vector3();
+      const _shootEnd = new THREE.Vector3();
+
+      function fireWeapon() {
+        if (!player.weapon || player.koTimer > 0 || player.fireCd > 0 || player.reloadTimer > 0) return;
+        if (player.mode === 'gondola' || player.mode === 'heli') return;
+        const def = WEAPON_DEFS[player.weapon];
+        if (player.ammo <= 0) { startReloadWeapon(); return; }
+
+        player.ammo--;
+        player.fireCd = def.fireRate;
+        if (player.ammo === 0) player.reloadTimer = def.reloadTime;
+        playOneShot(player.weapon);
+        camShake = Math.max(camShake, player.weapon === 'sniper' ? 0.24 : 0.08);
+        updateWeaponUI();
+
+        // Compute exact aim ray (center crosshair when scoped/ADS, mouse cursor raycast in hip-fire!)
+        if (player.isAiming) {
+          _shootRaycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+        } else {
+          _shootRaycaster.setFromCamera(mouseNdc, camera);
+        }
+        _shootOrigin.set(player.pos.x, player.pos.y + 1.48, player.pos.z);
+        // Aim point far along camera ray so 3rd-person hip-fire hits exactly where you clicked!
+        const aimFar = _shootRaycaster.ray.origin.clone().addScaledVector(_shootRaycaster.ray.direction, 450);
+        // Refine aim point against terrain along camera ray
+        for (let d = 6; d <= 360; d += 8) {
+          const px = _shootRaycaster.ray.origin.x + _shootRaycaster.ray.direction.x * d;
+          const py = _shootRaycaster.ray.origin.y + _shootRaycaster.ray.direction.y * d;
+          const pz = _shootRaycaster.ray.origin.z + _shootRaycaster.ray.direction.z * d;
+          if (py <= getSurfaceHeight(px, pz) + 0.1) { aimFar.set(px, py, pz); break; }
+        }
+        _shootDir.subVectors(aimFar, _shootOrigin).normalize();
+        if (player.mode === 'foot' && !player.isAiming) {
+          player.yaw = Math.atan2(_shootDir.x, _shootDir.z);
+        }
+
+        // Check terrain hit distance
+        let hitDist = def.range;
+        const stepM = player.weapon === 'sniper' ? 6.0 : 3.5;
+        for (let d = 2.0; d <= def.range; d += stepM) {
+          const px = _shootOrigin.x + _shootDir.x * d;
+          const py = _shootOrigin.y + _shootDir.y * d;
+          const pz = _shootOrigin.z + _shootDir.z * d;
+          if (px < X_MIN || px > X_MAX || pz < Z_MIN || pz > Z_MAX) { hitDist = d; break; }
+          if (py <= getSurfaceHeight(px, pz)) { hitDist = d; break; }
+        }
+
+        // Friendly Fire ON: test hit against every remote player in P2P room!
+        let bestTarget = null, bestHitD = hitDist, bestHead = false;
+        mp.remotes.forEach((av) => {
+          const baseY = av.pos.y + (av.mode === 'heli' ? 1.5 : av.mode === 'snowmobile' ? 0.5 : 0.0);
+          const bodyCenter = new THREE.Vector3(av.pos.x, baseY + 0.95, av.pos.z);
+          const toTarget = bodyCenter.clone().sub(_shootOrigin);
+          const proj = toTarget.dot(_shootDir);
+          if (proj < 1.2 || proj > bestHitD) return;
+          const closest = _shootOrigin.clone().addScaledVector(_shootDir, proj);
+
+          // Headshot check
+          const headPos = new THREE.Vector3(av.pos.x, baseY + 1.62, av.pos.z);
+          const headD = closest.distanceTo(headPos);
+          const bodyHoriz = Math.hypot(closest.x - av.pos.x, closest.z - av.pos.z);
+          const bodyVert = closest.y - baseY;
+          const hitRadius = (av.mode === 'heli') ? 1.8 : (av.mode === 'snowmobile' || av.mode === 'passenger') ? 0.95 : 0.72;
+
+          if (headD < 0.48) {
+            bestHitD = proj; bestTarget = av; bestHead = true;
+          } else if (bodyHoriz < hitRadius && bodyVert >= -0.1 && bodyVert <= 1.95) {
+            bestHitD = proj; bestTarget = av; bestHead = false;
+          }
+        });
+
+        _shootEnd.copy(_shootOrigin).addScaledVector(_shootDir, bestHitD);
+        spawnBulletTracer(_shootOrigin, _shootEnd, player.weapon === 'sniper');
+        burstParticles(_shootEnd, bestTarget ? 14 : 8, 4.5, !!bestTarget);
+
+        // Broadcast shot tracer to room
+        sendCombatPacket({
+          type: 'shot',
+          fromId: mp.myId,
+          wpn: player.weapon,
+          x0: Math.round(_shootOrigin.x * 10) / 10, y0: Math.round(_shootOrigin.y * 10) / 10, z0: Math.round(_shootOrigin.z * 10) / 10,
+          x1: Math.round(_shootEnd.x * 10) / 10,    y1: Math.round(_shootEnd.y * 10) / 10,    z1: Math.round(_shootEnd.z * 10) / 10
+        });
+
+        if (bestTarget) {
+          const dmg = bestHead ? def.headDmg : def.dmg;
+          playOneShot(bestHead ? 'headshot' : 'hit');
+          hitmarkerTimer = 0.25;
+          elHitmarker.className = bestHead ? 'show head' : 'show';
+          showToast(bestHead ? `🎯 HEADSHOT sur ${bestTarget.name} (-${dmg} HP) !` : `Touché ${bestTarget.name} (-${dmg} HP)`, bestHead ? 'epic' : 'good');
+          sendCombatPacket({
+            type: 'hit',
+            fromId: mp.myId,
+            fromName: mp.myName,
+            targetId: bestTarget.id,
+            dmg,
+            head: bestHead,
+            wpn: player.weapon
+          });
+        }
+      }
+
+      function stepCombat(dt) {
+        if (player.fireCd > 0) player.fireCd = Math.max(0, player.fireCd - dt);
+        if (player.reloadTimer > 0) {
+          player.reloadTimer -= dt;
+          if (player.reloadTimer <= 0 && player.weapon) {
+            player.reloadTimer = 0;
+            player.ammo = WEAPON_DEFS[player.weapon].mag;
+            playOneShot('click');
+            updateWeaponUI();
+          }
+        }
+        if (hitmarkerTimer > 0) {
+          hitmarkerTimer -= dt;
+          if (hitmarkerTimer <= 0) elHitmarker.className = '';
+        }
+        if (damageFlashTimer > 0) {
+          damageFlashTimer -= dt;
+          elDamageFlash.style.opacity = clamp(damageFlashTimer / 0.45, 0, 1).toFixed(2);
+        }
+        if (player.koTimer > 0) {
+          player.koTimer -= dt;
+          if (player.koTimer <= 0) {
+            player.koTimer = 0;
+            player.hp = 100;
+            player.state = 'ground';
+            player.mode = 'foot';
+            player.vel.set(0, 0, 0);
+            player.pos.y = getSurfaceHeight(player.pos.x, player.pos.z);
+            showToast('De retour sur pied (100 HP) !', 'good');
+            updateModeUI();
+            updateWeaponUI();
+          }
+        } else if (player.hp < 100 && performance.now() - player.lastDamageTime > 8000) {
+          player.hp = Math.min(100, player.hp + 9 * dt);
+          updateWeaponUI();
+        }
+        // Fade bullet tracers
+        for (let i = tracers.length - 1; i >= 0; i--) {
+          const tr = tracers[i];
+          tr.life -= dt;
+          if (tr.life <= 0) {
+            scene.remove(tr.line);
+            tr.geo.dispose();
+            tr.mat.dispose();
+            tracers.splice(i, 1);
+          } else {
+            tr.mat.opacity = tr.life / tr.maxLife;
+          }
+        }
+      }
 
       let toastTimer = 0;
       function showToast(text, style = 'good') {
@@ -1944,16 +2685,20 @@
           foot:       { pill: 'À PIED',    cls: 'mode-pill foot',       btn: 'Mode : À pied (X)' },
           ski:        { pill: 'SKI',       cls: 'mode-pill',            btn: 'Mode : Ski (X)' },
           gondola:    { pill: 'ŒUFS',      cls: 'mode-pill gondola',    btn: 'Dans les Œufs (F)' },
+          heli:       { pill: 'HÉLICO',    cls: 'mode-pill heli',       btn: 'Hélico 320 (F)' },
           snowmobile: isBike
             ? { pill: 'MOTO ROUTE', cls: 'mode-pill snowmobile', btn: 'Moto Route (F)' }
             : { pill: 'MOTONEIGE',  cls: 'mode-pill snowmobile', btn: 'Motoneige (F)' },
-          passenger:  { pill: 'PASSAGER',  cls: 'mode-pill snowmobile', btn: 'Passager Moto (F)' }
+          passenger:  { pill: 'PASSAGER',  cls: 'mode-pill snowmobile', btn: 'Passager (F)' }
         };
         const m = map[player.mode];
         elModePill.textContent = m.pill;
         elModePill.className = m.cls;
         elBtnMode.textContent = m.btn;
         elGondolaHud.classList.toggle('visible', player.mode === 'gondola');
+        elHeliHud.classList.toggle('visible', player.mode === 'heli');
+        if (player.mode === 'gondola' || player.mode === 'heli') setAimScope(false);
+        updateWeaponUI();
       }
 
       function resetTrickState() {
@@ -1967,7 +2712,7 @@
       }
 
       function toggleSkiFootMode() {
-        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'passenger') return;
+        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'passenger') return;
         if (player.state === 'crash') return;
         if (player.mode === 'ski') {
           player.mode = 'foot';
@@ -1993,58 +2738,84 @@
 
         if (player.mode === 'gondola') {
           activeInteraction = { type: 'exit_gondola', label: 'Sortir de la cabine (sauter / descendre)' };
+        } else if (player.mode === 'heli') {
+          const altAbove = player.pos.y - getSurfaceHeight(player.pos.x, player.pos.z);
+          activeInteraction = { type: 'exit_heli', label: altAbove > 3.5 ? 'Sauter en ski depuis l\'Hélico !' : 'Sortir de l\'Hélicoptère' };
         } else if (player.mode === 'snowmobile') {
           const isBike = player.moto && player.moto.kind === 'bike';
           activeInteraction = { type: 'exit_moto', label: isBike ? 'Descendre de la Moto Route' : 'Descendre de la Motoneige' };
         } else if (player.mode === 'passenger') {
-          activeInteraction = { type: 'exit_passenger', label: 'Sauter de la Moto (en ski !)' };
+          activeInteraction = { type: 'exit_passenger', label: 'Sauter en ski !' };
         } else {
-          // 1) Check if a multiplayer friend is driving a snowmobile or road bike nearby -> ride as PASSENGER!
-          let bestFriendMoto = null, bestFriendDist = 8.0;
-          mp.remotes.forEach(av => {
-            if (av.mode === 'snowmobile') {
-              const d = player.pos.distanceTo(av.pos);
-              if (d < bestFriendDist) { bestFriendDist = d; bestFriendMoto = av; }
-            }
-          });
-          if (bestFriendMoto) {
-            const vLabel = bestFriendMoto.vehKind === 'b' ? 'Moto Route' : 'Motoneige';
-            activeInteraction = {
-              type: 'board_passenger',
-              driver: bestFriendMoto,
-              label: `Monter en passager (${vLabel} de ${bestFriendMoto.name})`
-            };
+          // 0) Check hidden weapons in Eglise de Puy-Saint-Vincent (2 Pistols + 2 Snipers)!
+          let bestWpn = null, bestWpnD = 3.6;
+          for (let i = 0; i < worldWeapons.length; i++) {
+            const w = worldWeapons[i];
+            if (!w.mesh.visible) continue;
+            const d = player.pos.distanceTo(w.pos);
+            if (d < bestWpnD) { bestWpnD = d; bestWpn = w; }
+          }
+          if (bestWpn) {
+            const def = WEAPON_DEFS[bestWpn.kind];
+            activeInteraction = { type: 'weapon', target: bestWpn, label: `Ramasser ${def.icon} ${def.name}` };
           } else {
-            // 2) Check parked local vehicles (Snowmobiles & 250 km/h Sport Road Motorbikes!)
-            let closestMoto = null, bestMotoDist = 5.8;
-            for (let i = 0; i < snowmobiles.length; i++) {
-              const d = player.pos.distanceTo(snowmobiles[i].pos);
-              if (d < bestMotoDist) { bestMotoDist = d; closestMoto = snowmobiles[i]; }
-            }
-            if (closestMoto) {
-              const isBike = closestMoto.kind === 'bike';
-              activeInteraction = {
-                type: 'moto',
-                target: closestMoto,
-                label: isBike ? 'Conduire la Moto Route (250 km/h !)' : 'Conduire la Motoneige (170 km/h)'
-              };
-            } else if (gondolaLifts.length > 0) {
-              let bestLift = null, bestType = null, bestD = 18.0;
-              for (let i = 0; i < gondolaLifts.length; i++) {
-                const lf = gondolaLifts[i];
-                const dBase = player.pos.distanceTo(new THREE.Vector3(...lf.baseStation));
-                const dTop  = player.pos.distanceTo(new THREE.Vector3(...lf.summitStation));
-                if (dBase < bestD) { bestD = dBase; bestLift = lf; bestType = 'gondola_up'; }
-                if (dTop  < bestD) { bestD = dTop;  bestLift = lf; bestType = 'gondola_down'; }
+            // 1) Check if a multiplayer friend is driving a moto/bike OR flying the helicopter nearby -> PASSENGER!
+            let bestFriendVeh = null, bestFriendDist = 9.5;
+            mp.remotes.forEach(av => {
+              if (av.mode === 'snowmobile' || av.mode === 'heli') {
+                const d = player.pos.distanceTo(av.pos);
+                if (d < bestFriendDist) { bestFriendDist = d; bestFriendVeh = av; }
               }
-              if (bestLift) {
-                activeInteraction = {
-                  type: bestType,
-                  lift: bestLift,
-                  label: bestType === 'gondola_up'
-                    ? `Prendre ${bestLift.name}`
-                    : `Descendre via ${bestLift.name}`
-                };
+            });
+            if (bestFriendVeh) {
+              const vLabel = bestFriendVeh.mode === 'heli' ? 'Hélico' : (bestFriendVeh.vehKind === 'b' ? 'Moto Route' : 'Motoneige');
+              activeInteraction = {
+                type: 'board_passenger',
+                driver: bestFriendVeh,
+                label: `Monter en passager (${vLabel} de ${bestFriendVeh.name})`
+              };
+            } else {
+              // 2) Check parked local Helicopter (320 km/h!)
+              let closestHeli = null, bestHeliD = 8.5;
+              for (let i = 0; i < helicopters.length; i++) {
+                const d = player.pos.distanceTo(helicopters[i].pos);
+                if (d < bestHeliD) { bestHeliD = d; closestHeli = helicopters[i]; }
+              }
+              if (closestHeli) {
+                activeInteraction = { type: 'heli', target: closestHeli, label: 'Piloter l\'Hélicoptère (320 km/h !)' };
+              } else {
+                // 3) Check parked local vehicles (Snowmobiles & 250 km/h Sport Road Motorbikes!)
+                let closestMoto = null, bestMotoDist = 5.8;
+                for (let i = 0; i < snowmobiles.length; i++) {
+                  const d = player.pos.distanceTo(snowmobiles[i].pos);
+                  if (d < bestMotoDist) { bestMotoDist = d; closestMoto = snowmobiles[i]; }
+                }
+                if (closestMoto) {
+                  const isBike = closestMoto.kind === 'bike';
+                  activeInteraction = {
+                    type: 'moto',
+                    target: closestMoto,
+                    label: isBike ? 'Conduire la Moto Route (250 km/h !)' : 'Conduire la Motoneige (170 km/h)'
+                  };
+                } else if (gondolaLifts.length > 0) {
+                  let bestLift = null, bestType = null, bestD = 18.0;
+                  for (let i = 0; i < gondolaLifts.length; i++) {
+                    const lf = gondolaLifts[i];
+                    const dBase = player.pos.distanceTo(new THREE.Vector3(...lf.baseStation));
+                    const dTop  = player.pos.distanceTo(new THREE.Vector3(...lf.summitStation));
+                    if (dBase < bestD) { bestD = dBase; bestLift = lf; bestType = 'gondola_up'; }
+                    if (dTop  < bestD) { bestD = dTop;  bestLift = lf; bestType = 'gondola_down'; }
+                  }
+                  if (bestLift) {
+                    activeInteraction = {
+                      type: bestType,
+                      lift: bestLift,
+                      label: bestType === 'gondola_up'
+                        ? `Prendre ${bestLift.name}`
+                        : `Descendre via ${bestLift.name}`
+                    };
+                  }
+                }
               }
             }
           }
@@ -2061,6 +2832,70 @@
       function handleInteract() {
         updateAvailableInteraction();
         if (!activeInteraction) return;
+
+        if (activeInteraction.type === 'weapon') {
+          const w = activeInteraction.target;
+          if (player.weapon) dropEquippedWeapon();
+          w.takenLocal = true;
+          w.mesh.visible = false;
+          const def = WEAPON_DEFS[w.kind];
+          player.weapon = w.kind;
+          player.weaponSlot = w.id;
+          player.ammo = def.mag;
+          player.reloadTimer = 0;
+          playOneShot('click');
+          showToast(`${def.icon} ${def.name} équipé ! (Clic G = Tirer · Clic D/V = Viser · Tir allié ON)`, 'epic');
+          updateWeaponUI();
+          return;
+        }
+
+        if (activeInteraction.type === 'heli') {
+          const h = activeInteraction.target;
+          setAimScope(false);
+          player.mode = 'heli';
+          player.heli = h;
+          player.pos.copy(h.pos);
+          player.vel.copy(h.vel);
+          player.yaw = h.yaw;
+          player.state = 'ground';
+          resetTrickState();
+          playOneShot('click');
+          showToast('🚁 Hélico 320 km/h ! ([Espace] Monter · [Ctrl/E] Descendre · [Z] 320 km/h)', 'epic');
+          updateModeUI();
+          return;
+        }
+
+        if (activeInteraction.type === 'exit_heli') {
+          const h = player.heli;
+          player.heli = null;
+          const sy = getSurfaceHeight(player.pos.x, player.pos.z);
+          if (player.pos.y - sy > 3.5) {
+            // Skydive out of the helicopter onto skis!
+            h.vel.set(0, 0, 0);
+            player.mode = 'ski';
+            player.state = 'air';
+            player.airTime = 0;
+            player.takeoffGrace = 0.18;
+            player.pos.x += Math.cos(player.yaw) * 3.0;
+            player.pos.z -= Math.sin(player.yaw) * 3.0;
+            playOneShot('pop');
+            showToast('🪂 Saut hors de l\'Hélico — Skis chaussés !', 'epic');
+          } else {
+            h.pos.set(player.pos.x, sy, player.pos.z);
+            h.vel.set(0, 0, 0);
+            h.yaw = player.yaw;
+            player.mode = 'foot';
+            player.state = 'ground';
+            player.pos.x += Math.cos(player.yaw) * 3.4;
+            player.pos.z -= Math.sin(player.yaw) * 3.4;
+            player.pos.y = getSurfaceHeight(player.pos.x, player.pos.z);
+            player.vel.set(0, 0, 0);
+            playOneShot('click');
+            showToast('Descendu de l\'Hélicoptère', 'info');
+          }
+          updateModeUI();
+          return;
+        }
 
         if (activeInteraction.type === 'board_passenger') {
           const drv = activeInteraction.driver;
@@ -2228,6 +3063,13 @@
           player.moto.vel.set(0, 0, 0);
           player.moto = null;
         }
+        if (player.mode === 'heli' && player.heli) {
+          player.heli.vel.set(0, 0, 0);
+          player.heli = null;
+        }
+        setAimScope(false);
+        player.hp = 100;
+        player.koTimer = 0;
         player.cabin = null;
         player.passengerOf = null;
         player.mode = sp.mode;
@@ -2280,7 +3122,7 @@
         btn.addEventListener('click', () => { ensureAudio(); respawnAt(Number(btn.dataset.spawn)); btn.blur(); });
       });
       document.getElementById('btn-mode').addEventListener('click', (e) => {
-        if (player.mode === 'gondola' || player.mode === 'snowmobile') handleInteract();
+        if (player.mode === 'gondola' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'passenger') handleInteract();
         else toggleSkiFootMode();
         e.target.blur();
       });
@@ -2428,6 +3270,23 @@
         }
       }
 
+      function constrainChurchWalls(pos) {
+        // Keep player from clipping through the side/back stone walls of PSV Church (1352, 548)
+        // while keeping the wide front doorway (+X, z in [545.6..550.4]) 100% open!
+        const cx = churchMeta.x, cz = churchMeta.z;
+        if (pos.y > churchMeta.y + 7.6) return;
+        const dx = pos.x - cx, dz = pos.z - cz;
+        if (Math.abs(dx) > 11.2 || Math.abs(dz) > 7.6) return;
+        // Back wall (-X at dx = -9.8)
+        if (dx < -8.9 && dx > -10.8 && Math.abs(dz) < 6.8) pos.x = (dx > -9.8) ? cx - 8.9 : cx - 10.8;
+        // North wall (dz = -6.3)
+        if (dz < -5.4 && dz > -7.2 && Math.abs(dx) < 10.4) pos.z = (dz > -6.3) ? cz - 5.4 : cz - 7.2;
+        // South wall (dz = +6.3)
+        if (dz > 5.4 && dz < 7.2 && Math.abs(dx) < 10.4) pos.z = (dz < 6.3) ? cz + 5.4 : cz + 7.2;
+        // Front wall (+X at dx = +9.8) EXCEPT open doorway (|dz| < 2.2)
+        if (dx > 8.9 && dx < 10.8 && Math.abs(dz) >= 2.2 && Math.abs(dz) < 6.8) pos.x = (dx < 9.8) ? cx + 8.9 : cx + 10.8;
+      }
+
       // ---- MODE A: ON-FOOT WALKING (Strictly follows mountain terrain uphill AND downhill!) ----
       function stepFoot(dt, inp) {
         if (jumpBufferTimer > 0) jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
@@ -2489,7 +3348,73 @@
         player.crouch = THREE.MathUtils.lerp(player.crouch, 0, dt * 10);
 
         checkObstacles(hSpd, false);
+        constrainChurchWalls(player.pos);
         updateAudio(0, 0, 'foot');
+      }
+
+      // ---- MODE B2: ALPINE RESCUE HELICOPTER (320 KM/H · 173 KT!) ----
+      function stepHelicopter(dt, inp) {
+        const h = player.heli;
+        if (!h) return;
+
+        // Smooth helicopter yaw + banking turn
+        player.yaw += inp.steer * 1.85 * dt;
+        const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+        const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+
+        const fwdInput = (inp.tuck ? 1 : 0) - (inp.brake ? 1 : 0);
+        const maxFwd = 88.9; // 320.0 km/h (172.8 knots)!
+        const accel = inp.shift ? 42.0 : 26.0;
+
+        // Current forward & sideways velocity components
+        let vFwd = player.vel.x * fx + player.vel.z * fz;
+        let vSide = player.vel.x * rx + player.vel.z * rz;
+
+        if (fwdInput > 0) {
+          vFwd = Math.min(maxFwd, vFwd + accel * dt);
+        } else if (fwdInput < 0) {
+          vFwd = Math.max(-22.0, vFwd - (vFwd > 0 ? 44.0 : 18.0) * dt);
+        } else {
+          // Gentle aerodynamic hover damping
+          vFwd *= Math.exp(-1.15 * dt);
+        }
+        vSide *= Math.exp(-3.5 * dt);
+
+        // Collective vertical control: Space = Climb, Ctrl or E = Descend!
+        const climbInput = (jumpHeld ? 1 : 0) - (inp.descend ? 1 : 0);
+        const targetVy = climbInput > 0 ? (inp.shift ? 26.0 : 17.5) : climbInput < 0 ? -16.5 : 0;
+        player.vel.y = THREE.MathUtils.lerp(player.vel.y, targetVy, Math.min(1, dt * 4.5));
+
+        player.vel.x = fx * vFwd + rx * vSide;
+        player.vel.z = fz * vFwd + rz * vSide;
+
+        player.pos.x = clamp(player.pos.x + player.vel.x * dt, X_MIN + 40, X_MAX - 40);
+        player.pos.z = clamp(player.pos.z + player.vel.z * dt, Z_MIN + 40, Z_MAX - 40);
+        player.pos.y = clamp(player.pos.y + player.vel.y * dt, -50, 2250);
+
+        const sy = getSurfaceHeight(player.pos.x, player.pos.z);
+        if (player.pos.y <= sy) {
+          player.pos.y = sy;
+          if (player.vel.y < 0) player.vel.y = 0;
+          player.vel.x *= Math.exp(-4.0 * dt);
+          player.vel.z *= Math.exp(-4.0 * dt);
+          player.state = 'ground';
+        } else {
+          player.state = 'air';
+        }
+
+        // Visual attitude: nose pitches forward with speed, banks cleanly into turns!
+        const targetPitch = clamp(vFwd / maxFwd * 0.34 + fwdInput * 0.08, -0.22, 0.38);
+        const targetRoll  = -inp.steer * (0.28 + clamp(Math.abs(vFwd) / 55, 0, 0.32));
+        h.pitchVis = THREE.MathUtils.lerp(h.pitchVis, player.state === 'ground' ? 0 : targetPitch, Math.min(1, dt * 6));
+        h.rollVis  = THREE.MathUtils.lerp(h.rollVis,  player.state === 'ground' ? 0 : targetRoll,  Math.min(1, dt * 6));
+        h.rotorRpm = THREE.MathUtils.lerp(h.rotorRpm, 1.0, Math.min(1, dt * 3));
+
+        h.pos.copy(player.pos);
+        h.vel.copy(player.vel);
+        h.yaw = player.yaw;
+        player.gForce = THREE.MathUtils.lerp(player.gForce, 1.0 + Math.abs(inp.steer) * clamp(vFwd / 50, 0, 1.2), dt * 6);
+        updateAudio(player.vel.length(), 0, 'heli', Math.max(Math.abs(fwdInput), Math.abs(climbInput)));
       }
 
       // ---- MODE B: GONDOLA ("LES ŒUFS") ----
@@ -2673,10 +3598,10 @@
         updateAudio(player.vel.length(), 0, isBike ? 'bike' : 'snowmobile', throttle);
       }
 
-      // ---- MODE C2: PASSENGER ON A FRIEND'S SNOWMOBILE OR ROAD BIKE ----
+      // ---- MODE C2: PASSENGER ON A FRIEND'S SNOWMOBILE, ROAD BIKE OR HELICOPTER ----
       function stepPassenger(dt) {
         const drv = mp.remotes.get(player.passengerOf);
-        if (!drv || drv.mode !== 'snowmobile') {
+        if (!drv || (drv.mode !== 'snowmobile' && drv.mode !== 'heli')) {
           // Driver dismounted or disconnected -> hop cleanly onto ground!
           player.passengerOf = null;
           player.mode = 'foot';
@@ -2688,11 +3613,12 @@
           return;
         }
         player.pos.copy(drv.pos);
-        player.yaw = drv.yaw;
+        if (!player.isAiming) player.yaw = drv.yaw;
         const spdMs = (drv.speed || 0) / 3.6;
         player.vel.set(Math.sin(drv.yaw) * spdMs, 0, Math.cos(drv.yaw) * spdMs);
         player.gForce = 1.0;
-        updateAudio(spdMs, 0, drv.vehKind === 'b' ? 'bike' : 'snowmobile', spdMs > 5 ? 0.6 : 0.1);
+        const sndMode = drv.mode === 'heli' ? 'heli' : (drv.vehKind === 'b' ? 'bike' : 'snowmobile');
+        updateAudio(spdMs, 0, sndMode, spdMs > 5 ? 0.6 : 0.1);
       }
 
       // ---- MODE D: NEWTONIAN SKIING ----
@@ -3012,6 +3938,7 @@
       const _trickEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
       function updateVisuals(dt) {
+        const nowSec = performance.now() * 0.001;
         // Update all Snowmobile & Sport Road Bike meshes aligned cleanly to terrain
         snowmobiles.forEach(m => {
           m.mesh.position.copy(m.pos);
@@ -3035,18 +3962,54 @@
           }
         });
 
-        // Show/hide skis on feet vs strapped to backpack
+        // Update Helicopters (spinning rotors, strobe, gentle landing if abandoned mid-air!)
+        helicopters.forEach(h => {
+          if (player.heli !== h) {
+            const sy = getSurfaceHeight(h.pos.x, h.pos.z);
+            if (h.pos.y > sy + 0.05) {
+              h.pos.y = Math.max(sy, h.pos.y - 6.5 * dt);
+              h.rotorRpm = THREE.MathUtils.lerp(h.rotorRpm, 0.75, Math.min(1, dt * 2));
+            } else {
+              h.rotorRpm = THREE.MathUtils.lerp(h.rotorRpm, 0.25, Math.min(1, dt * 1.5));
+            }
+            h.pitchVis = THREE.MathUtils.lerp(h.pitchVis, 0, Math.min(1, dt * 4));
+            h.rollVis  = THREE.MathUtils.lerp(h.rollVis,  0, Math.min(1, dt * 4));
+          }
+          h.mesh.position.copy(h.pos);
+          h.mesh.rotation.set(0, h.yaw, 0);
+          h.body.rotation.set(h.pitchVis, 0, h.rollVis);
+          h.rotorAngle += dt * (4.0 + h.rotorRpm * 24.0);
+          h.mainRotor.rotation.y = h.rotorAngle;
+          h.tailRotor.rotation.x = h.rotorAngle * 1.9;
+          h.strobe.visible = (Math.sin(nowSec * 9.0) > 0.35);
+        });
+
+        // Update hidden Church Weapon Pickups (gentle hover bob & P2P claimed visibility)
+        const remoteClaimed = new Set();
+        mp.remotes.forEach(av => { if (av.weaponSlot >= 0) remoteClaimed.add(av.weaponSlot); });
+        worldWeapons.forEach((w, idx) => {
+          const isHeld = w.takenLocal || remoteClaimed.has(w.id);
+          w.mesh.visible = !isHeld;
+          if (!isHeld) {
+            w.mesh.position.set(w.pos.x, w.pos.y + Math.sin(nowSec * 2.4 + idx) * 0.12, w.pos.z);
+            w.mesh.rotation.y = nowSec * 1.15 + idx;
+          }
+        });
+
+        // Show/hide skis on feet vs strapped to backpack & equipped hand weapon!
         const isSki = (player.mode === 'ski');
         parts.skiGroup.visible = isSki;
         parts.poleL.visible = isSki;
-        parts.poleR.visible = isSki;
+        parts.poleR.visible = isSki && !player.weapon;
         parts.backSkis.visible = !isSki;
+        parts.handPistol.visible = (player.weapon === 'pistol');
+        parts.handSniper.visible = (player.weapon === 'sniper');
 
-        if (player.mode === 'gondola') {
+        if (player.mode === 'gondola' || player.mode === 'heli') {
           skierRoot.visible = false;
         } else if (player.mode === 'snowmobile' && player.moto) {
           const isBike = (player.moto.kind === 'bike');
-          skierRoot.visible = (camMode !== 2);
+          skierRoot.visible = (camMode !== 2) && !player.isAiming;
           skierRoot.position.copy(player.moto.mesh.position);
           skierRoot.quaternion.copy(player.moto.mesh.quaternion);
           if (isBike) {
@@ -3072,23 +4035,23 @@
           }
         } else if (player.mode === 'passenger' && mp.remotes.has(player.passengerOf)) {
           const drv = mp.remotes.get(player.passengerOf);
-          const isBike = (drv.vehKind === 'b');
-          const seatRef = isBike ? drv.bike.group : drv.moto.group;
-          skierRoot.visible = (camMode !== 2);
-          // Sit passenger cleanly behind the driver on the rear seat!
+          const isHeli = (drv.mode === 'heli');
+          const isBike = (!isHeli && drv.vehKind === 'b');
+          const seatRef = isHeli ? drv.heli.group : (isBike ? drv.bike.group : drv.moto.group);
+          skierRoot.visible = (camMode !== 2) && !player.isAiming && !isHeli;
           skierRoot.position.copy(seatRef.position);
           skierRoot.quaternion.copy(seatRef.quaternion);
-          skierRoot.translateY(isBike ? 0.50 : 0.48);
-          skierRoot.translateZ(isBike ? -0.82 : -0.96);
+          skierRoot.translateY(isHeli ? 1.15 : (isBike ? 0.50 : 0.48));
+          skierRoot.translateZ(isHeli ? 0.25 : (isBike ? -0.82 : -0.96));
           skierBody.rotation.set(0, 0, isBike ? drv.lean : (-drv.motoSteer * 0.35));
           parts.upperGroup.position.y = 0.64;
           parts.upperGroup.rotation.x = isBike ? 0.36 : 0.22;
           parts.armL.rotation.set(-0.75, 0, -0.18);
-          parts.armR.rotation.set(-0.75, 0, 0.18);
+          parts.armR.rotation.set(player.weapon ? -1.45 : -0.75, 0, 0.18);
           parts.legL.rotation.x = -0.35;
           parts.legR.rotation.x = -0.35;
         } else {
-          skierRoot.visible = (camMode !== 2);
+          skierRoot.visible = (camMode !== 2) && !(player.isAiming && player.weapon === 'sniper');
           skierRoot.position.copy(player.pos);
 
           if (player.mode === 'foot') {
@@ -3100,7 +4063,7 @@
             parts.legL.rotation.x = swing;
             parts.legR.rotation.x = -swing;
             parts.armL.rotation.set(-swing * 0.7, 0, -0.15);
-            parts.armR.rotation.set(swing * 0.7, 0, 0.15);
+            parts.armR.rotation.set(player.weapon ? -1.48 : (swing * 0.7), 0, 0.15);
             parts.upperGroup.position.y = 0.72 + Math.abs(swing) * 0.04;
             parts.upperGroup.rotation.x = hSpd > 6 ? 0.18 : 0.04;
             parts.legL.scale.y = 1; parts.legR.scale.y = 1;
@@ -3139,7 +4102,7 @@
 
             const isGrab = (player.state === 'air' && getInputs().grab && player.airTime > 0.12);
             parts.armL.rotation.set(isGrab ? -1.15 : c * 0.65, 0, isGrab ? 0.35 : -0.18 - Math.abs(player.carveLean) * 0.6);
-            parts.armR.rotation.set(isGrab ? -1.15 : c * 0.65, 0, isGrab ? -0.35 : 0.18 + Math.abs(player.carveLean) * 0.6);
+            parts.armR.rotation.set(player.weapon ? -1.45 : (isGrab ? -1.15 : c * 0.65), 0, isGrab ? -0.35 : 0.18 + Math.abs(player.carveLean) * 0.6);
           }
         }
 
@@ -3148,12 +4111,11 @@
         sunLight.target.position.copy(player.pos);
         sunLight.target.updateMatrixWorld();
 
-        // Camera follow
+        // Camera follow (Gondola, Scope/ADS, Helicopter, FPV, Chase)
         const speed = player.mode === 'gondola' ? (jumpHeld ? 38 : 14) : player.vel.length();
         const kmh = Math.round(speed * 3.6);
 
         if (player.mode === 'gondola' && player.cabin) {
-          // Scenic camera orbiting around the Egg Cabin!
           const a = player.gondolaCamYaw + (player.gondolaGoingUp ? 0.45 : Math.PI - 0.45);
           const desiredPos = new THREE.Vector3(
             player.cabin.pos.x + Math.sin(a) * 14.0,
@@ -3166,6 +4128,40 @@
           camera.position.copy(camPosSmooth);
           camera.lookAt(camLookSmooth);
           camera.fov = THREE.MathUtils.lerp(camera.fov, 66, dt * 5);
+        } else if (player.isAiming && player.weapon) {
+          // Tactical Sniper 4x Optical Scope / Pistol Over-the-Shoulder ADS!
+          const def = WEAPON_DEFS[player.weapon];
+          const isSnip = (player.weapon === 'sniper');
+          const eyeY = player.pos.y + (player.mode === 'passenger' ? 1.85 : 1.62);
+          const cosP = Math.cos(player.aimPitch), sinP = Math.sin(player.aimPitch);
+          const fx = Math.sin(player.aimYaw) * cosP;
+          const fy = sinP;
+          const fz = Math.cos(player.aimYaw) * cosP;
+          const backOff = isSnip ? -0.15 : 1.9;
+          const sideOff = isSnip ? 0 : 0.45;
+          const camP = new THREE.Vector3(
+            player.pos.x - Math.sin(player.aimYaw) * backOff - Math.cos(player.aimYaw) * sideOff,
+            eyeY,
+            player.pos.z - Math.cos(player.aimYaw) * backOff + Math.sin(player.aimYaw) * sideOff
+          );
+          camera.position.copy(camP);
+          camera.lookAt(camP.x + fx * 120, camP.y + fy * 120, camP.z + fz * 120);
+          camera.fov = THREE.MathUtils.lerp(camera.fov, def.zoomFov, Math.min(1, dt * 16));
+        } else if (player.mode === 'heli' && player.heli) {
+          const dirX = Math.sin(player.yaw), dirZ = Math.cos(player.yaw);
+          const dist = camMode === 2 ? -2.2 : (camMode === 1 ? 13.5 : 18.5 + clamp(speed * 0.06, 0, 5.0));
+          const height = camMode === 2 ? 1.85 : (camMode === 1 ? 5.2 : 7.2);
+          const desiredPos = new THREE.Vector3(player.pos.x - dirX * dist, player.pos.y + height, player.pos.z - dirZ * dist);
+          if (camMode !== 2) {
+            const camGnd = getSurfaceHeight(desiredPos.x, desiredPos.z) + 1.5;
+            if (desiredPos.y < camGnd) desiredPos.y = camGnd;
+          }
+          const desiredLook = new THREE.Vector3(player.pos.x + dirX * 22, player.pos.y + 1.5, player.pos.z + dirZ * 22);
+          camPosSmooth.lerp(desiredPos, Math.min(1, dt * (camMode === 2 ? 18 : 7.5)));
+          camLookSmooth.lerp(desiredLook, Math.min(1, dt * 10));
+          camera.position.copy(camPosSmooth);
+          camera.lookAt(camLookSmooth);
+          camera.fov = THREE.MathUtils.lerp(camera.fov, 66 + clamp((speed - 15) * 0.32, 0, 22), dt * 5);
         } else if (camMode === 2) {
           const eyeY = player.mode === 'snowmobile' ? 1.85 : (1.55 - player.crouch * 0.3);
           const eyePos = player.pos.clone().add(new THREE.Vector3(0, eyeY, 0));
@@ -3201,8 +4197,8 @@
         }
         camera.updateProjectionMatrix();
 
-        elVignette.style.opacity = (player.mode === 'ski' || player.mode === 'snowmobile' || player.mode === 'passenger')
-          ? clamp((speed - 22) / 38, 0, 0.90).toFixed(2)
+        elVignette.style.opacity = (player.mode === 'ski' || player.mode === 'snowmobile' || player.mode === 'heli' || player.mode === 'passenger')
+          ? clamp((speed - 22) / 48, 0, 0.85).toFixed(2)
           : '0';
 
         // Telemetry HUD (Real 1:1 IGN Puy-Saint-Vincent altitudes!)
@@ -3210,11 +4206,12 @@
         elSpeed.textContent = kmh;
         elAlt.textContent = realAlt + ' m';
         elGForce.textContent = player.gForce.toFixed(1) + ' G';
-        elAir.textContent = (player.state === 'air' && player.mode !== 'gondola') ? player.airTime.toFixed(1) + ' s' : '0.0 s';
+        elAir.textContent = (player.state === 'air' && player.mode !== 'gondola' && player.mode !== 'heli') ? player.airTime.toFixed(1) + ' s' : '0.0 s';
         elZone.textContent = getZoneName(player.pos.x, player.pos.z, realAlt);
 
         let stText = 'À PIED';
         if (player.mode === 'gondola') stText = 'TÉLÉCABINE';
+        else if (player.mode === 'heli') stText = `HÉLICO · ${Math.round(kmh * 0.54)} KT`;
         else if (player.mode === 'snowmobile') {
           const isBike = (player.moto && player.moto.kind === 'bike');
           stText = player.state === 'air' ? 'SAUT MOTO' : isBike ? (getInputs().shift ? 'BOOST 250' : 'MOTO 250') : (getInputs().shift ? 'TURBO 170' : 'MOTONEIGE');
@@ -3374,10 +4371,14 @@
         return { sprite, canvas, tex, lastText: '' };
       }
 
-      function updateNameplate(np, name, colorCss, mode, trickText, vehKind = 'm') {
-        const icon = mode === 'ski' ? '🎿'
+      function updateNameplate(np, name, colorCss, mode, trickText, vehKind = 'm', weapon = '') {
+        const icon = mode === 'heli' ? '🚁'
+          : mode === 'ski' ? '🎿'
           : (mode === 'snowmobile' || mode === 'passenger') ? (vehKind === 'b' ? '🏍️' : '🛵')
-          : mode === 'gondola' ? '🚡' : '🥾';
+          : mode === 'gondola' ? '🚡'
+          : weapon === 'sniper' ? '🎯'
+          : weapon === 'pistol' ? '🔫'
+          : '🥾';
         const key = `${name}|${colorCss}|${icon}|${trickText || ''}`;
         if (np.lastText === key) return;
         np.lastText = key;
@@ -3464,6 +4465,16 @@
         goggles.position.set(0, 0.88, 0.21);
         upper.add(goggles);
 
+        const handPistol = buildWeaponMesh('pistol', false).group;
+        handPistol.position.set(0.38, 0.36, 0.38);
+        handPistol.visible = false;
+        upper.add(handPistol);
+
+        const handSniper = buildWeaponMesh('sniper', false).group;
+        handSniper.position.set(0.38, 0.36, 0.44);
+        handSniper.visible = false;
+        upper.add(handSniper);
+
         const motoBuilt = buildSnowmobileMesh(hex);
         motoBuilt.group.visible = false;
         scene.add(motoBuilt.group);
@@ -3472,9 +4483,13 @@
         bikeBuilt.group.visible = false;
         scene.add(bikeBuilt.group);
 
+        const heliBuilt = buildHelicopterMesh(hex);
+        heliBuilt.group.visible = false;
+        scene.add(heliBuilt.group);
+
         const nameplate = createNameplateSprite();
         root.add(nameplate.sprite);
-        updateNameplate(nameplate, name, css, 'foot', '', 'm');
+        updateNameplate(nameplate, name, css, 'foot', '', 'm', '');
 
         scene.add(root);
 
@@ -3489,10 +4504,16 @@
           backSkis,
           legL,
           legR,
+          handPistol,
+          handSniper,
           moto: motoBuilt,
           bike: bikeBuilt,
+          heli: heliBuilt,
           vehKind: 'm',
+          weapon: '',
+          weaponSlot: -1,
           wheelRot: 0,
+          rotorAngle: 0,
           nameplate,
           pos: new THREE.Vector3(0, 20, 1898),
           targetPos: new THREE.Vector3(0, 20, 1898),
@@ -3519,6 +4540,7 @@
         scene.remove(av.root);
         scene.remove(av.moto.group);
         scene.remove(av.bike.group);
+        scene.remove(av.heli.group);
         av.nameplate.tex.dispose();
         mp.remotes.delete(id);
       }
@@ -3530,6 +4552,7 @@
       function buildLocalStatePacket() {
         const trk = (player.mode === 'ski' && player.state === 'air') ? computeTrickLabelAndPoints().label : '';
         const isBike = (player.mode === 'snowmobile' && player.moto && player.moto.kind === 'bike');
+        const isHeli = (player.mode === 'heli' && player.heli);
         const pDrv = (player.mode === 'passenger' && player.passengerOf) ? mp.remotes.get(player.passengerOf) : null;
         const leanVal = isBike ? (player.moto.leanVis || 0) : player.carveLean;
         return {
@@ -3540,8 +4563,8 @@
           y: Math.round(player.pos.y * 100) / 100,
           z: Math.round(player.pos.z * 100) / 100,
           yaw: Math.round(player.yaw * 1000) / 1000,
-          p: Math.round(player.airPitch * 1000) / 1000,
-          r: Math.round(player.airRoll * 1000) / 1000,
+          p: Math.round((isHeli ? player.heli.pitchVis : player.airPitch) * 1000) / 1000,
+          r: Math.round((isHeli ? player.heli.rollVis : player.airRoll) * 1000) / 1000,
           ln: Math.round(leanVal * 100) / 100,
           cr: Math.round(player.crouch * 100) / 100,
           m: player.mode,
@@ -3552,7 +4575,9 @@
           wp: Math.round(player.walkPhase * 100) / 100,
           ms: player.moto ? Math.round(player.moto.steerVis * 100) / 100 : 0,
           po: player.passengerOf || '',
-          vk: (isBike || (pDrv && pDrv.vehKind === 'b')) ? 'b' : 'm'
+          vk: (isBike || (pDrv && pDrv.vehKind === 'b')) ? 'b' : 'm',
+          wpn: player.weapon || '',
+          ws: player.weaponSlot
         };
       }
 
@@ -3585,8 +4610,10 @@
         av.motoSteer = s.ms || 0;
         av.passengerOf = s.po || '';
         av.vehKind = s.vk || 'm';
+        av.weapon = s.wpn || '';
+        av.weaponSlot = (s.ws !== undefined ? s.ws : -1);
         av.lastSeen = performance.now();
-        updateNameplate(av.nameplate, av.name, PLAYER_CSS[av.colorIdx % PLAYER_CSS.length], av.mode, av.trick, av.vehKind);
+        updateNameplate(av.nameplate, av.name, PLAYER_CSS[av.colorIdx % PLAYER_CSS.length], av.mode, av.trick, av.vehKind, av.weapon);
       }
 
       function teleportToFriend(id) {
@@ -3726,6 +4753,22 @@
                 entry.state = msg.s;
                 applyRemoteState(msg.s);
               }
+            } else if (msg.type === 'shot') {
+              const p0 = new THREE.Vector3(msg.x0, msg.y0, msg.z0);
+              const p1 = new THREE.Vector3(msg.x1, msg.y1, msg.z1);
+              spawnBulletTracer(p0, p1, msg.wpn === 'sniper');
+              if (player.pos.distanceTo(p0) < 420) playOneShot(msg.wpn === 'sniper' ? 'sniper' : 'pistol');
+              // Relay shot tracer to all other guests
+              mp.guestConns.forEach((entry, pid) => {
+                if (pid !== conn.peer && entry.conn.open) { try { entry.conn.send(msg); } catch (e) {} }
+              });
+            } else if (msg.type === 'hit') {
+              if (msg.targetId === mp.myId) {
+                applyLocalHit(msg.dmg || 25, !!msg.head, msg.fromName || 'Ami', msg.wpn || 'pistol');
+              } else {
+                const targetEntry = mp.guestConns.get(msg.targetId);
+                if (targetEntry && targetEntry.conn.open) { try { targetEntry.conn.send(msg); } catch (e) {} }
+              }
             }
           });
 
@@ -3786,6 +4829,17 @@
               mp.myId = msg.yourId || mp.myId;
               setMyColorIndex(msg.yourColor || 1);
               renderRoster();
+              return;
+            }
+            if (msg.type === 'shot') {
+              const p0 = new THREE.Vector3(msg.x0, msg.y0, msg.z0);
+              const p1 = new THREE.Vector3(msg.x1, msg.y1, msg.z1);
+              spawnBulletTracer(p0, p1, msg.wpn === 'sniper');
+              if (player.pos.distanceTo(p0) < 420) playOneShot(msg.wpn === 'sniper' ? 'sniper' : 'pistol');
+              return;
+            }
+            if (msg.type === 'hit' && msg.targetId === mp.myId) {
+              applyLocalHit(msg.dmg || 25, !!msg.head, msg.fromName || 'Ami', msg.wpn || 'pistol');
               return;
             }
             if (msg.type === 'world' && Array.isArray(msg.players)) {
@@ -3889,21 +4943,41 @@
           const isSki  = av.mode === 'ski';
           const isMoto = av.mode === 'snowmobile';
           const isBike = isMoto && (av.vehKind === 'b');
+          const isHeli = av.mode === 'heli';
           const isGond = av.mode === 'gondola';
 
-          av.root.visible = !isGond;
+          av.root.visible = !isGond && !isHeli;
           av.skiGroup.visible = isSki;
           av.backSkis.visible = !isSki;
+          av.handPistol.visible = (av.weapon === 'pistol');
+          av.handSniper.visible = (av.weapon === 'sniper');
           av.moto.group.visible = isMoto && !isBike;
           av.bike.group.visible = isBike;
+          av.heli.group.visible = isHeli;
 
           // Scale nameplate slightly with camera distance so friends stay readable across the massif!
           const camDist = camera.position.distanceTo(av.pos);
           const npScale = clamp(1.0 + camDist * 0.012, 1.0, 5.5);
           av.nameplate.sprite.scale.set(4.2 * npScale, 1.2 * npScale, 1);
-          av.nameplate.sprite.position.y = 2.6 + npScale * 0.35;
+          av.nameplate.sprite.position.y = (isHeli ? 4.4 : 2.6) + npScale * 0.35;
 
-          if (isMoto) {
+          if (isHeli) {
+            av.heli.group.position.copy(av.pos);
+            av.heli.group.rotation.set(0, av.yaw, 0);
+            av.heli.body.rotation.set(av.pitch, 0, av.roll);
+            av.rotorAngle = (av.rotorAngle || 0) + dt * 26.0;
+            av.heli.mainRotor.rotation.y = av.rotorAngle;
+            av.heli.tailRotor.rotation.x = av.rotorAngle * 1.9;
+            av.root.position.copy(av.pos);
+            av.root.visible = true;
+            av.body.visible = false;
+          } else {
+            av.body.visible = true;
+          }
+
+          if (isHeli) {
+            // Handled above
+          } else if (isMoto) {
             const vehGroup = isBike ? av.bike.group : av.moto.group;
             vehGroup.position.copy(av.pos);
             getSurfaceNormal(av.pos.x, av.pos.z, _remNormal);
@@ -3930,23 +5004,27 @@
             av.upper.rotation.x = isBike ? 0.46 : 0.25;
             av.legL.rotation.x = isBike ? -0.45 : -0.35; av.legR.rotation.x = isBike ? -0.45 : -0.35;
           } else if (av.mode === 'passenger') {
-            // Remote passenger riding on our local vehicle OR another friend's snowmobile / road bike!
-            let seatRef = null, seatIsBike = false, seatLean = 0;
+            // Remote passenger riding on our local vehicle OR another friend's snowmobile / road bike / helicopter!
+            let seatRef = null, seatIsBike = false, seatIsHeli = false, seatLean = 0;
             if (av.passengerOf === mp.myId && player.mode === 'snowmobile' && player.moto) {
               seatRef = player.moto.mesh;
               seatIsBike = (player.moto.kind === 'bike');
               seatLean = seatIsBike ? (player.moto.leanVis || 0) : 0;
+            } else if (av.passengerOf === mp.myId && player.mode === 'heli' && player.heli) {
+              seatRef = player.heli.mesh;
+              seatIsHeli = true;
             } else if (mp.remotes.has(av.passengerOf)) {
               const drv = mp.remotes.get(av.passengerOf);
-              seatIsBike = (drv.vehKind === 'b');
-              seatRef = seatIsBike ? drv.bike.group : drv.moto.group;
+              seatIsHeli = (drv.mode === 'heli');
+              seatIsBike = (!seatIsHeli && drv.vehKind === 'b');
+              seatRef = seatIsHeli ? drv.heli.group : (seatIsBike ? drv.bike.group : drv.moto.group);
               seatLean = seatIsBike ? drv.lean : 0;
             }
             if (seatRef) {
               av.root.position.copy(seatRef.position);
               av.root.quaternion.copy(seatRef.quaternion);
-              av.root.translateY(seatIsBike ? 0.50 : 0.48);
-              av.root.translateZ(seatIsBike ? -0.82 : -0.96);
+              av.root.translateY(seatIsHeli ? 1.1 : (seatIsBike ? 0.50 : 0.48));
+              av.root.translateZ(seatIsHeli ? 0.25 : (seatIsBike ? -0.82 : -0.96));
               av.body.rotation.set(0, 0, seatLean);
               av.upper.rotation.x = seatIsBike ? 0.36 : 0.22;
               av.legL.rotation.x = -0.35; av.legR.rotation.x = -0.35;
@@ -4470,6 +5548,9 @@
           setupGondolaLift(meta.gondola);
         }
         if (meta.snowmobiles) setupSnowmobilesFromMeta(meta.snowmobiles);
+        if (meta.church) churchMeta = meta.church;
+        if (meta.helicopter) setupHelicopterFromMeta(meta.helicopter);
+        if (meta.weapons) setupChurchWeaponsFromMeta(meta.weapons);
       }
 
       // Procedural fallback if opened directly via file:// without HTTP server
@@ -4544,11 +5625,13 @@
           for (let i = 0; i < steps; i++) {
             if (player.mode === 'foot') stepFoot(subDt, inp);
             else if (player.mode === 'gondola') stepGondola(subDt, inp);
+            else if (player.mode === 'heli') stepHelicopter(subDt, inp);
             else if (player.mode === 'snowmobile') stepSnowmobile(subDt, inp);
             else if (player.mode === 'passenger') stepPassenger(subDt);
             else stepSki(subDt, inp);
           }
 
+          stepCombat(dt);
           stepMultiplayer(dt);
           updateRemoteAvatars(dt);
           updateParticles(dt);
@@ -4568,9 +5651,9 @@
           gltf.scene.traverse(obj => {
             if (obj.isMesh) {
               const nm = obj.name || '';
-              if (nm === 'Mountain_Terrain' || nm === 'Mountain_Roads_Deck' || nm.startsWith('Kicker_')) {
+              if (nm === 'Mountain_Terrain' || nm === 'Mountain_Roads_Deck' || nm === 'PSV_Church_Floor' || nm === 'Helipad_1800_Deck' || nm.startsWith('Kicker_')) {
                 obj.receiveShadow = true;
-              } else if (nm === 'Mountain_Roads_Lines') {
+              } else if (nm === 'Mountain_Roads_Lines' || nm === 'Helipad_1800_Markings') {
                 obj.castShadow = false;
                 obj.receiveShadow = false;
               } else {

@@ -361,6 +361,12 @@ def build_real_ign_terrain(col, mat_terrain):
                 w = 1.0 - smoothstep(rhw + 2.0, rhw + 20.0, rdist)
                 target_y = rdeck_y - 0.42
                 y = y * (1.0 - w) + target_y * w
+            # Flatten ground smoothly under the enterable PSV Church (1352, 548) so floor is snow-free!
+            cdist = math.hypot(x - 1352.0, z - 548.0)
+            if cdist < 28.0:
+                cw = 1.0 - smoothstep(12.0, 28.0, cdist)
+                church_base_y = get_world_y(1352.0, 548.0) + 0.10
+                y = y * (1.0 - cw) + church_base_y * cw
             row.append(bm.verts.new(to_blender(x, y, z)))
         grid.append(row)
 
@@ -804,11 +810,13 @@ def build_villages_and_forest(col_props):
     obstacles = []
     bm_walls, bm_roofs = bmesh.new(), bmesh.new()
 
-    # Keep Snowmobile/Bike pads & spawn plazas clear of buildings!
+    # Keep Snowmobile/Bike pads, Helipad, Church & spawn plazas clear of random OSM buildings!
     clear_zones = [
         (132.0, -482.0, 28.0),  # Station 1800 Motos Pad
+        (162.0, -485.0, 26.0),  # Station 1800 Helipad
         (638.0, 2710.0, 30.0),  # Vallouise Village Plaza + Motos Pad
         (1387.0, 508.0, 28.0),  # PSV 1400 Les Pres Lift
+        (1352.0, 548.0, 28.0),  # Eglise de Puy-Saint-Vincent (Enterable!)
         (1432.0, 559.0, 24.0),  # PSV 1400 Road Bike Pad
         (446.0, -320.0, 24.0),  # Station 1600
     ]
@@ -868,6 +876,141 @@ def build_villages_and_forest(col_props):
     create_box("Snowmobile_Pad_1800", col_props, (132.0, get_world_y(132.0, -482.0) + 0.25, -482.0), (26.0, 1.4, 12.0), mat_pad)
     create_box("Snowmobile_Pad_Vallouise", col_props, (640.0, get_world_y(640.0, 2710.0) + 0.25, 2710.0), (18.0, 1.4, 10.0), mat_pad)
 
+    # ============================================================
+    # 5B. ENTERABLE CHURCH IN PUY-SAINT-VINCENT (WEAPON STASH INSIDE!)
+    # ============================================================
+    cx, cz = 1352.0, 548.0
+    fy = get_world_y(cx, cz) + 0.42
+    mat_ch_stone = make_material("Mat_Church_Stone", (0.86, 0.82, 0.75, 1.0), roughness=0.88)
+    mat_ch_floor = make_material("Mat_Church_Floor", (0.46, 0.44, 0.42, 1.0), roughness=0.82)
+    mat_ch_wood  = make_material("Mat_Church_Wood",  (0.42, 0.24, 0.13, 1.0), roughness=0.80)
+    mat_ch_roof  = make_material("Mat_Church_Roof",  (0.24, 0.27, 0.33, 1.0), roughness=0.72)
+    mat_ch_glass = make_material("Mat_Church_Glass", (0.98, 0.78, 0.28, 1.0), roughness=0.25, emission=(0.98, 0.72, 0.22, 1.0))
+    mat_ch_gold  = make_material("Mat_Church_Gold",  (0.98, 0.80, 0.18, 1.0), roughness=0.25, metallic=0.85, emission=(0.95, 0.75, 0.12, 1.0))
+
+    # Flat walkable stone floor + entrance ramp (included in Three.js collider!)
+    bm_fl = bmesh.new()
+    bmesh.ops.create_cube(bm_fl, size=1.0, matrix=Matrix.Translation(to_blender(cx, fy - 1.2, cz)) @ Matrix.Diagonal((21.6, 14.0, 2.4, 1.0)))
+    bmesh.ops.create_cube(bm_fl, size=1.0, matrix=Matrix.Translation(to_blender(cx + 12.0, fy - 1.35, cz)) @ Matrix.Diagonal((4.0, 6.2, 2.2, 1.0)))
+    mesh_fl = bpy.data.meshes.new("PSV_Church_Floor")
+    bm_fl.to_mesh(mesh_fl)
+    bm_fl.free()
+    obj_fl = bpy.data.objects.new("PSV_Church_Floor", mesh_fl)
+    obj_fl.data.materials.append(mat_ch_floor)
+    link_obj(obj_fl, col_props)
+
+    # Hollow Nave Walls with wide open doorway on +X facing PSV 1400 plaza!
+    bm_ch_w = bmesh.new()
+    def add_ch_box(bm_t, px, py, pz, sx, sy, sz, rx=0.0):
+        mx = Matrix.Translation(to_blender(px, py, pz)) @ Matrix.Rotation(rx, 4, 'X') @ Matrix.Diagonal((sx, sz, sy, 1.0))
+        bmesh.ops.create_cube(bm_t, size=1.0, matrix=mx)
+
+    add_ch_box(bm_ch_w, cx - 9.8, fy + 4.0, cz,       0.9, 8.0, 13.0)  # Back wall (West)
+    add_ch_box(bm_ch_w, cx,       fy + 4.0, cz - 6.3, 20.4, 8.0, 0.9)  # North wall
+    add_ch_box(bm_ch_w, cx,       fy + 4.0, cz + 6.3, 20.4, 8.0, 0.9)  # South wall
+    # Front facade (+X) with 4.8m wide x 5.2m tall OPEN DOORWAY!
+    add_ch_box(bm_ch_w, cx + 9.8, fy + 4.0, cz - 4.45, 0.9, 8.0, 4.1)
+    add_ch_box(bm_ch_w, cx + 9.8, fy + 4.0, cz + 4.45, 0.9, 8.0, 4.1)
+    add_ch_box(bm_ch_w, cx + 9.8, fy + 6.6, cz,        1.0, 2.8, 5.2)
+    # Iconic Bell Tower (Clocher) at back-north corner
+    add_ch_box(bm_ch_w, cx - 7.8, fy + 10.5, cz - 5.2, 5.0, 21.0, 5.0)
+    # Stone Altar inside near back wall
+    add_ch_box(bm_ch_w, cx - 6.4, fy + 0.65, cz, 2.2, 1.3, 4.6)
+
+    mesh_cw = bpy.data.meshes.new("PSV_Church_Walls")
+    bm_ch_w.to_mesh(mesh_cw)
+    bm_ch_w.free()
+    obj_cw = bpy.data.objects.new("PSV_Church_Walls", mesh_cw)
+    obj_cw.data.materials.append(mat_ch_stone)
+    link_obj(obj_cw, col_props)
+
+    # Pitched Slate Roof + Tall Pointed Bell Tower Spire
+    bm_ch_r = bmesh.new()
+    add_ch_box(bm_ch_r, cx, fy + 9.6, cz - 3.6, 22.0, 0.7, 8.2, rx=0.48)
+    add_ch_box(bm_ch_r, cx, fy + 9.6, cz + 3.6, 22.0, 0.7, 8.2, rx=-0.48)
+    bmesh.ops.create_cone(
+        bm_ch_r, cap_ends=True, segments=4, radius1=3.8, radius2=0.0, depth=12.0,
+        matrix=Matrix.Translation(to_blender(cx - 7.8, fy + 27.0, cz - 5.2)) @ Matrix.Rotation(math.pi / 4.0, 4, 'Z')
+    )
+    mesh_cr = bpy.data.meshes.new("PSV_Church_Roof")
+    bm_ch_r.to_mesh(mesh_cr)
+    bm_ch_r.free()
+    obj_cr = bpy.data.objects.new("PSV_Church_Roof", mesh_cr)
+    obj_cr.data.materials.append(mat_ch_roof)
+    link_obj(obj_cr, col_props)
+
+    # Interior Wooden Pews, Door Frame & Stash Crates
+    bm_ch_wd = bmesh.new()
+    for px_off in (-1.2, 2.8):
+        for pz_off in (-3.6, 3.6):
+            add_ch_box(bm_ch_wd, cx + px_off, fy + 0.45, cz + pz_off, 1.1, 0.9, 3.8)
+    # Secret wooden weapon crates tucked behind pews & altar
+    add_ch_box(bm_ch_wd, cx + 1.8, fy + 0.35, cz - 5.0, 1.2, 0.7, 1.0)
+    add_ch_box(bm_ch_wd, cx - 2.2, fy + 0.35, cz + 5.0, 1.2, 0.7, 1.0)
+    add_ch_box(bm_ch_wd, cx - 8.4, fy + 0.40, cz - 2.4, 1.4, 0.8, 1.4)
+    add_ch_box(bm_ch_wd, cx - 8.4, fy + 0.40, cz + 2.4, 1.4, 0.8, 1.4)
+    mesh_cwd = bpy.data.meshes.new("PSV_Church_Interior_Wood")
+    bm_ch_wd.to_mesh(mesh_cwd)
+    bm_ch_wd.free()
+    obj_cwd = bpy.data.objects.new("PSV_Church_Interior_Wood", mesh_cwd)
+    obj_cwd.data.materials.append(mat_ch_wood)
+    link_obj(obj_cwd, col_props)
+
+    # Glowing Stained Glass Windows + Golden Cross on Bell Tower
+    bm_gl = bmesh.new()
+    for wx_off in (-4.5, 0.0, 4.5):
+        add_ch_box(bm_gl, cx + wx_off, fy + 4.8, cz - 6.3, 1.8, 3.2, 1.1)
+        add_ch_box(bm_gl, cx + wx_off, fy + 4.8, cz + 6.3, 1.8, 3.2, 1.1)
+    add_ch_box(bm_gl, cx + 9.8, fy + 6.8, cz, 1.15, 1.7, 1.7)  # Front rose window
+    mesh_gl = bpy.data.meshes.new("PSV_Church_Windows")
+    bm_gl.to_mesh(mesh_gl)
+    bm_gl.free()
+    obj_gl = bpy.data.objects.new("PSV_Church_Windows", mesh_gl)
+    obj_gl.data.materials.append(mat_ch_glass)
+    link_obj(obj_gl, col_props)
+
+    bm_gld = bmesh.new()
+    add_ch_box(bm_gld, cx - 7.8, fy + 33.8, cz - 5.2, 0.35, 3.2, 0.35)
+    add_ch_box(bm_gld, cx - 7.8, fy + 34.4, cz - 5.2, 0.35, 0.35, 2.0)
+    mesh_gld = bpy.data.meshes.new("PSV_Church_Cross")
+    bm_gld.to_mesh(mesh_gld)
+    bm_gld.free()
+    obj_gld = bpy.data.objects.new("PSV_Church_Cross", mesh_gld)
+    obj_gld.data.materials.append(mat_ch_gold)
+    link_obj(obj_gld, col_props)
+
+    # ============================================================
+    # 5C. STATION 1800 ALPINE HELIPAD (FOR 320 KM/H HELICOPTER!)
+    # ============================================================
+    hx, hz = 162.0, -485.0
+    hy = get_world_y(hx, hz) + 1.4
+    mat_heli_pad = make_material("Mat_Helipad_Concrete", (0.26, 0.29, 0.34, 1.0), roughness=0.82)
+    mat_heli_yel = make_material("Mat_Helipad_Yellow",   (0.98, 0.80, 0.12, 1.0), roughness=0.45, emission=(0.95, 0.72, 0.08, 1.0))
+
+    bm_hp = bmesh.new()
+    bmesh.ops.create_cone(
+        bm_hp, cap_ends=True, segments=16, radius1=11.0, radius2=10.2, depth=5.6,
+        matrix=Matrix.Translation(to_blender(hx, hy - 2.8, hz))
+    )
+    mesh_hp = bpy.data.meshes.new("Helipad_1800_Deck")
+    bm_hp.to_mesh(mesh_hp)
+    bm_hp.free()
+    obj_hp = bpy.data.objects.new("Helipad_1800_Deck", mesh_hp)
+    obj_hp.data.materials.append(mat_heli_pad)
+    link_obj(obj_hp, col_props)
+
+    # Big painted Yellow 'H' on the Helipad!
+    bm_hm = bmesh.new()
+    add_ch_box(bm_hm, hx - 2.2, hy + 0.06, hz, 1.1, 0.12, 6.2)
+    add_ch_box(bm_hm, hx + 2.2, hy + 0.06, hz, 1.1, 0.12, 6.2)
+    add_ch_box(bm_hm, hx,       hy + 0.06, hz, 4.4, 0.12, 1.1)
+    mesh_hm = bpy.data.meshes.new("Helipad_1800_Markings")
+    bm_hm.to_mesh(mesh_hm)
+    bm_hm.free()
+    obj_hm = bpy.data.objects.new("Helipad_1800_Markings", mesh_hm)
+    obj_hm.data.materials.append(mat_heli_yel)
+    link_obj(obj_hm, col_props)
+
     # Merged Meleze / Pine Forest across the 6km mountainside (outside pistes, roads & villages!)
     mat_trunk = make_material("Mat_Meleze_Trunk", (0.36, 0.23, 0.13, 1.0), roughness=0.92)
     mat_fol   = make_material("Mat_Meleze_Fol",   (0.11, 0.34, 0.19, 1.0), roughness=0.85)
@@ -893,6 +1036,8 @@ def build_villages_and_forest(col_props):
         if pdist < 28.0:
             continue
         if nearest_road_dist(x, z) < 20.0:
+            continue
+        if math.hypot(x - 1352.0, z - 548.0) < 28.0 or math.hypot(x - 162.0, z + 485.0) < 26.0:
             continue
         if any(abs(x - px) < 22.0 and abs(z - pz) < 22.0 for px, pz, _ in placed):
             continue
@@ -966,6 +1111,19 @@ def main():
     for sp in spawns:
         create_empty(f"Spawn_{sp['name']}", col_meta, (sp["x"], get_world_y(sp["x"], sp["z"]), sp["z"]))
 
+    # Hidden weapons inside Eglise de Puy-Saint-Vincent (2 Pistols + 2 Snipers!)
+    ch_x, ch_z = 1352.0, 548.0
+    ch_fy = round(get_world_y(ch_x, ch_z) + 0.42, 2)
+    church_weapons = [
+        {"id": 0, "kind": "pistol", "x": round(ch_x + 1.8, 1), "y": round(ch_fy + 0.92, 2), "z": round(ch_z - 5.0, 1)},
+        {"id": 1, "kind": "pistol", "x": round(ch_x - 2.2, 1), "y": round(ch_fy + 0.92, 2), "z": round(ch_z + 5.0, 1)},
+        {"id": 2, "kind": "sniper", "x": round(ch_x - 8.4, 1), "y": round(ch_fy + 1.02, 2), "z": round(ch_z - 2.4, 1)},
+        {"id": 3, "kind": "sniper", "x": round(ch_x - 8.4, 1), "y": round(ch_fy + 1.02, 2), "z": round(ch_z + 2.4, 1)},
+    ]
+
+    heli_x, heli_z = 162.0, -485.0
+    heli_y = round(get_world_y(heli_x, heli_z) + 1.4, 2)
+
     meta_payload = {
         "resort": "Puy-Saint-Vincent + Vallouise 1:1 (6.7 km · IGN + OSM)",
         "xMin": round(X_MIN, 1), "xMax": round(X_MAX, 1),
@@ -974,6 +1132,9 @@ def main():
         "altScale": 1.0,
         "spawns": spawns,
         "snowmobiles": snowmobiles,
+        "helicopter": {"x": heli_x, "y": heli_y, "z": heli_z, "yaw": -2.35},
+        "church": {"x": ch_x, "y": ch_fy, "z": ch_z},
+        "weapons": church_weapons,
         "lifts": lifts_meta,
         "rails": rails_meta,
         "obstacles": obstacles
